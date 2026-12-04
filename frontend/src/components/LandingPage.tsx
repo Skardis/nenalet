@@ -738,7 +738,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
           <p className="hero-subtitle">Interaktivní simulátor digitální bezpečnosti a kritického myšlení</p>
         </div>
 
-        <img src={`${base}podvody-na-internetu.jpg`} alt="Podvody na internetu" />
+        <img src={`${base}hero_hacker_4k.webp`} alt="Podvody na internetu" />
       </div>
 
       {/* Bottom Controls */}
