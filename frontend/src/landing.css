@@ -145,7 +145,7 @@
 
 .top-title-container {
   position: absolute;
-  top: 68px;
+  top: 86px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
@@ -157,7 +157,7 @@
 
 @media (min-width: 768px) {
   .top-title-container {
-    top: 24px;
+    top: 84px;
   }
 }
 

@@ -715,12 +715,15 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
       {/* Hero Banner */}
       <div className="hero-banner">
         <div className="top-left-bar">
+          <div className="inline-flex items-center rounded-2xl bg-[#070042]/75 border border-[#7F7FF0]/45 backdrop-blur-md px-3.5 py-1.5 shadow-lg">
+            <NenaletLogo className="h-8 sm:h-10 w-auto text-[#EDEDFE]" />
+          </div>
+        </div>
+
+        <div className="top-right-bar flex items-center gap-2">
           <button type="button" onClick={() => setOverlay("about")} className="top-corner-btn">
             <Users className="size-4 text-[#FFD621]" /> O nás
           </button>
-        </div>
-
-        <div className="top-right-bar">
           <button
             type="button"
             onClick={() => setOverlay("rules")}
@@ -731,7 +734,6 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         </div>
 
         <div className="top-title-container flex flex-col items-center">
-          <NenaletLogo className="h-14 sm:h-20 w-auto text-[#EDEDFE] drop-shadow-[0_4px_20px_rgba(127,127,240,0.55)] mb-1" />
           <h1 className="hero-title">Manipulace a podvodné zprávy</h1>
           <p className="hero-subtitle">Interaktivní simulátor digitální bezpečnosti a kritického myšlení</p>
         </div>

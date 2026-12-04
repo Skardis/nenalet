@@ -782,14 +782,14 @@ async fn get_leaderboard(
             .await
         } else {
             sqlx::query_as(
-                "SELECT * FROM users WHERE role = 'student' AND room_id IS NULL ORDER BY xp DESC, runs_won DESC, created_at ASC LIMIT 3",
+                "SELECT * FROM users WHERE role = 'student' AND room_id IS NULL AND LOWER(username) != 'host' AND xp > 0 ORDER BY xp DESC, runs_won DESC, created_at ASC LIMIT 3",
             )
             .fetch_all(&state.db)
             .await
         }
     } else {
         sqlx::query_as(
-            "SELECT * FROM users WHERE role = 'student' AND room_id IS NULL ORDER BY xp DESC, runs_won DESC, created_at ASC LIMIT 3",
+            "SELECT * FROM users WHERE role = 'student' AND room_id IS NULL AND LOWER(username) != 'host' AND xp > 0 ORDER BY xp DESC, runs_won DESC, created_at ASC LIMIT 3",
         )
         .fetch_all(&state.db)
         .await
