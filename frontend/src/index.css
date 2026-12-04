@@ -67,10 +67,10 @@ body {
   font-family: 'Montserrat', 'Inter', system-ui, -apple-system, sans-serif;
 }
 
-/* Smooth Aiček SVG Mascot Animations (fill-box + continuous layers avoid choppy snaps) */
+/* Smooth Aiček SVG Mascot Animations (GPU-composited translate3d + backface-hidden for 60fps on iPadOS/Safari) */
 @keyframes aicekFloat {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
+  0%, 100% { transform: translate3d(0, 0px, 0); }
+  50% { transform: translate3d(0, -3px, 0); }
 }
 
 @keyframes aicekEarLeft {
@@ -110,6 +110,8 @@ body {
 
 .aicek-float {
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   animation: aicekFloat 3.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 

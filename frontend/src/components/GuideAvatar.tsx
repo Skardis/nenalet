@@ -53,25 +53,20 @@ export function AicekSvg({
         isFlying ? "-rotate-6 scale-105" : "rotate-0 scale-100"
       }`}
     >
-      <svg
-        viewBox="0 0 140 140"
-        className={`${className} aicek-float`}
-        aria-label="Aiček"
-      >
-      <defs>
-        <filter id="ledGlow" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="2.2" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-        <linearGradient id="aicekTagGold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#ffe478" />
-          <stop offset="55%" stopColor="#f5c842" />
-          <stop offset="100%" stopColor="#c7951e" />
-        </linearGradient>
-      </defs>
+      <div className="w-full h-full aicek-float">
+        <svg
+          viewBox="0 0 140 140"
+          className={className}
+          shapeRendering="geometricPrecision"
+          aria-label="Aiček"
+        >
+        <defs>
+          <linearGradient id="aicekTagGold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ffe478" />
+            <stop offset="55%" stopColor="#f5c842" />
+            <stop offset="100%" stopColor="#c7951e" />
+          </linearGradient>
+        </defs>
 
       {/* Teal Collar + Hanging Gold "Aiček" Tag */}
       <path
@@ -145,8 +140,8 @@ export function AicekSvg({
         strokeWidth="2.4"
       />
 
-      {/* Glowing Yellow LED Eyes by Mood */}
-      <g filter="url(#ledGlow)" className={mood === "thinking" ? "" : "aicek-eyes-blink"}>
+      {/* Glowing Yellow LED Eyes by Mood (lightweight layered strokes for 60fps on iPadOS) */}
+      <g className={mood === "thinking" ? "" : "aicek-eyes-blink"}>
         {mood === "thinking" ? (
           <>
             <g className="aicek-spin">
@@ -192,6 +187,8 @@ export function AicekSvg({
         ) : (
           /* Happy / Talk / Hint / Pointing / Idle `n n` LED eyes */
           <>
+            <path d="M47 67 C47 57, 59 57, 59 67" stroke="#FFE033" strokeOpacity="0.28" strokeWidth="7.5" fill="none" strokeLinecap="round" />
+            <path d="M81 67 C81 57, 93 57, 93 67" stroke="#FFE033" strokeOpacity="0.28" strokeWidth="7.5" fill="none" strokeLinecap="round" />
             <path d="M47 67 C47 57, 59 57, 59 67" stroke="#FFE033" strokeWidth="4" fill="none" strokeLinecap="round" />
             <path d="M81 67 C81 57, 93 57, 93 67" stroke="#FFE033" strokeWidth="4" fill="none" strokeLinecap="round" />
           </>
@@ -287,7 +284,8 @@ export function AicekSvg({
           <rect x="115" y="31" width="6" height="4" rx="1" fill="#94a3b8" stroke="#2b2126" strokeWidth="1.6" />
         </g>
       )}
-      </svg>
+        </svg>
+      </div>
     </div>
   )
 }
