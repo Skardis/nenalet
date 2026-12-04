@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: nenalet-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:/tmp/game.db?mode=rwc
+      - key: AI_PROVIDER
+        value: openai_compat
+      - key: AI_BASE_URL
+        value: https://ai-api.k8s-dev.plzen.eu/v1
+      - key: AI_MODEL
+        value: gemma-4-31b
+      - key: AI_API_KEY
+        sync: false

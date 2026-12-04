@@ -1,7 +1,38 @@
 import { staticEngine } from "./staticEngine"
 
-const API_BASE = import.meta.env.VITE_API_URL || "/api"
-const USE_STATIC = import.meta.env.VITE_STATIC_MODE === "true" && !import.meta.env.VITE_API_URL
+function detectApiOrigin(): string {
+  // Optional ?api=https://... override for instant testing
+  if (typeof window !== "undefined") {
+    const param = new URLSearchParams(window.location.search).get("api")
+    if (param) {
+      const cleaned = param.trim().replace(/\/+$/, "").replace(/\/api$/, "")
+      localStorage.setItem("nenalet_api_origin", cleaned)
+      return cleaned
+    }
+    const saved = localStorage.getItem("nenalet_api_origin")
+    if (saved) return saved
+  }
+  const envUrl = (import.meta.env.VITE_API_URL || "").trim()
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, "").replace(/\/api$/, "")
+  }
+  return ""
+}
+
+const API_ORIGIN = detectApiOrigin()
+const API_BASE = API_ORIGIN ? `${API_ORIGIN}/api` : "/api"
+const USE_STATIC = import.meta.env.VITE_STATIC_MODE === "true" && !API_ORIGIN
+
+export function resolveMediaUrl(url: string): string {
+  if (!url) return url
+  if (url.startsWith("data:") || url.startsWith("http://") || url.startsWith("https://")) {
+    return url
+  }
+  if (API_ORIGIN && url.startsWith("/")) {
+    return `${API_ORIGIN}${url}`
+  }
+  return url
+}
 
 export interface EarnedBadge {
   id: string

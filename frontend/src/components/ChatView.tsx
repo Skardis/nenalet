@@ -18,6 +18,7 @@ import { PlatformLogo, PLATFORM_META } from "@/components/PlatformLogos"
 import { PhotoVerifierModal } from "@/components/PhotoVerifierModal"
 import {
   api,
+  resolveMediaUrl,
   type ActiveRunSession,
   type ChatMessage,
   type ParodyPlatform,
@@ -241,7 +242,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
               title="Klikni pro ověření fotky!"
             >
               <img
-                src={session.listing.photo.url}
+                src={resolveMediaUrl(session.listing.photo.url)}
                 alt={session.listing.title}
                 className="w-full h-full object-cover group-hover:scale-105 transition"
               />
@@ -296,7 +297,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                       className="mt-2.5 block w-full text-left group relative rounded-xl overflow-hidden border border-white/20 bg-black/30 cursor-pointer"
                     >
                       <img
-                        src={m.image.url}
+                        src={resolveMediaUrl(m.image.url)}
                         alt={m.image.caption}
                         className="w-full max-w-xs h-40 object-cover group-hover:brightness-110 transition"
                       />

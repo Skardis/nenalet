@@ -11,7 +11,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import type { PhotoAttachment } from "@/lib/api"
+import { resolveMediaUrl, type PhotoAttachment } from "@/lib/api"
 
 interface Props {
   photo: PhotoAttachment | null
@@ -69,7 +69,7 @@ export function PhotoVerifierModal({ photo, onClose }: Props) {
         <div className="p-5 space-y-4">
           <div className="relative rounded-xl overflow-hidden border border-border bg-black/40">
             <img
-              src={photo.url}
+              src={resolveMediaUrl(photo.url)}
               alt={photo.caption}
               className="w-full max-h-72 object-contain mx-auto"
             />
