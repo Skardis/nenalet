@@ -1,132 +1,6 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Check, Copy, Download, ExternalLink, Maximize2, X } from "lucide-react"
 import { resolveMediaUrl } from "@/lib/api"
-
-function drawProofNoteSlip(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  proofNote: string
-) {
-  const lines = proofNote
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean)
-  if (lines.length === 0) return
-
-  const noteW = Math.round(Math.max(190, Math.min(width * 0.34, 340)))
-  const lineH = Math.round(noteW * 0.16)
-  const noteH = Math.round(Math.max(96, lines.length * lineH + noteW * 0.24))
-  const padX = Math.round(width * 0.04)
-  const padY = Math.round(height * 0.05)
-
-  const cx = width - padX - noteW / 2
-  const cy = height - padY - noteH / 2
-
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.rotate(-0.065)
-
-  // Soft realistic drop shadow on the desk
-  ctx.shadowColor = "rgba(10, 12, 20, 0.42)"
-  ctx.shadowBlur = Math.round(noteW * 0.08)
-  ctx.shadowOffsetX = Math.round(noteW * 0.025)
-  ctx.shadowOffsetY = Math.round(noteW * 0.035)
-
-  // Warm slightly off-white torn/cut paper rectangle
-  const x0 = -noteW / 2
-  const y0 = -noteH / 2
-  ctx.fillStyle = "#f9f6ec"
-  ctx.beginPath()
-  ctx.roundRect(x0, y0, noteW, noteH, 6)
-  ctx.fill()
-
-  // Reset shadow for paper details & ink
-  ctx.shadowColor = "transparent"
-  ctx.strokeStyle = "#dfd9c8"
-  ctx.lineWidth = 1.5
-  ctx.stroke()
-
-  // Faint ruled lines on the paper
-  ctx.strokeStyle = "rgba(148, 175, 214, 0.38)"
-  ctx.lineWidth = 1
-  for (let i = 1; i <= lines.length + 1; i++) {
-    const ly = y0 + Math.round(noteH * 0.22) + (i - 1) * lineH + 4
-    if (ly < y0 + noteH - 8) {
-      ctx.beginPath()
-      ctx.moveTo(x0 + 12, ly)
-      ctx.lineTo(x0 + noteW - 12, ly)
-      ctx.stroke()
-    }
-  }
-
-  // Ballpoint pen handwriting style
-  const fontSize = Math.round(noteW * 0.11)
-  ctx.fillStyle = "#162a5c"
-  ctx.textAlign = "center"
-  ctx.textBaseline = "middle"
-  lines.forEach((line, idx) => {
-    ctx.font =
-      idx === 0
-        ? `700 ${fontSize}px 'Segoe Print', 'Comic Sans MS', cursive, sans-serif`
-        : `600 ${Math.round(fontSize * 0.88)}px 'Segoe Print', 'Comic Sans MS', cursive, sans-serif`
-    const ly = y0 + Math.round(noteH * 0.36) + idx * lineH
-    ctx.fillText(line, 0, ly, noteW - 22)
-  })
-
-  ctx.restore()
-}
-
-export function useCompositedPhotoUrl(
-  photoUrl?: string | null,
-  proofNote?: string | null
-): string {
-  const baseResolved = photoUrl ? resolveMediaUrl(photoUrl) : ""
-  const [composited, setComposited] = useState<string>(baseResolved)
-
-  useEffect(() => {
-    if (!baseResolved) {
-      setComposited("")
-      return
-    }
-    if (!proofNote) {
-      setComposited(baseResolved)
-      return
-    }
-
-    let cancelled = false
-    const img = new Image()
-    img.crossOrigin = "anonymous"
-    img.onload = () => {
-      if (cancelled) return
-      const canvas = document.createElement("canvas")
-      canvas.width = img.naturalWidth || 900
-      canvas.height = img.naturalHeight || 675
-      const ctx = canvas.getContext("2d")
-      if (!ctx) {
-        setComposited(baseResolved)
-        return
-      }
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      drawProofNoteSlip(ctx, canvas.width, canvas.height, proofNote)
-      try {
-        setComposited(canvas.toDataURL("image/png"))
-      } catch {
-        setComposited(baseResolved)
-      }
-    }
-    img.onerror = () => {
-      if (!cancelled) setComposited(baseResolved)
-    }
-    img.src = baseResolved
-
-    return () => {
-      cancelled = true
-    }
-  }, [baseResolved, proofNote])
-
-  return composited || baseResolved
-}
 
 async function copyImageAsPngToClipboard(src: string): Promise<boolean> {
   try {
@@ -162,15 +36,13 @@ async function copyImageAsPngToClipboard(src: string): Promise<boolean> {
 
 export function CopyPhotoButton({
   photoUrl,
-  proofNote,
   compact = false,
 }: {
   photoUrl: string
-  proofNote?: string | null
   compact?: boolean
 }) {
   const [copied, setCopied] = useState(false)
-  const resolved = useCompositedPhotoUrl(photoUrl, proofNote)
+  const resolved = resolveMediaUrl(photoUrl)
 
   async function handleCopy(e: React.MouseEvent) {
     e.stopPropagation()
@@ -205,16 +77,14 @@ export function CopyPhotoButton({
 
 export function PhotoLightboxModal({
   photoUrl,
-  proofNote,
   caption,
   onClose,
 }: {
   photoUrl: string | null
-  proofNote?: string | null
   caption?: string
   onClose: () => void
 }) {
-  const resolved = useCompositedPhotoUrl(photoUrl, proofNote)
+  const resolved = photoUrl ? resolveMediaUrl(photoUrl) : ""
   if (!photoUrl) return null
 
   return (
@@ -251,10 +121,10 @@ export function PhotoLightboxModal({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <CopyPhotoButton photoUrl={photoUrl} proofNote={proofNote} />
+              <CopyPhotoButton photoUrl={photoUrl} />
               <a
                 href={resolved}
-                download="obrazek-bazar.png"
+                download="obrazek-bazar.jpg"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#7F7FF0]/40 bg-[#070042]/60 hover:bg-[#19126a] px-3 py-1.5 text-xs font-semibold text-[#EDEDFE]"
               >
                 <Download className="size-3.5" /> Stáhnout

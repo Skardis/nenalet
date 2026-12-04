@@ -1,4 +1,3 @@
-use chrono::Local;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -96,7 +95,6 @@ pub async fn generate_reply(
     let heuristic_fell = detect_sensitive_leak(is_scam, latest_user_msg);
     let wants_proof = asks_for_proof_note(latest_user_msg);
     let user_wants_photo = asks_for_photo(latest_user_msg) || wants_proof;
-    let today_cz = Local::now().format("%d.%m.%Y").to_string();
 
     let mut reply = if config.provider != "mock" && !config.api_key.is_empty() {
         let res = match config.provider.as_str() {
@@ -144,7 +142,7 @@ pub async fn generate_reply(
                 if claimed_sending {
                     reply.reply = "Promiň, teď jsem v práci a věc mám už zabalenou doma v krabici, takže fotku s cedulkou bohužel nevyfotím. Ale je to přesně jako v inzerátu a píše mi ještě další zájemce!".to_string();
                     reply.tactic = "Výmluva proti ověření".to_string();
-                    reply.danger_note = "Podvodník věc nemá u sebe — nedokáže poslat fotku se jménem na papírku!".to_string();
+                    reply.danger_note = "Podvodník věc nemá u sebe — nedokáže poslat aktuální ověřovací fotku s papírkem!".to_string();
                 }
             } else if reply.send_photo.as_deref() == Some("proof_note") {
                 // Scammer can never send a proof_note photo
@@ -152,11 +150,11 @@ pub async fn generate_reply(
                 reply.photo = None;
             }
         } else if let Some(mkt_item) = item {
-            // Legit seller sends an authentic handwritten proof slip whenever requested!
+            // Legit seller sends an authentic 2nd-angle "NeNaleť" proof photo whenever requested!
             let should_send_proof = reply.send_photo.as_deref() == Some("proof_note")
                 || (user_wants_photo && !is_absurd_request(latest_user_msg));
             if should_send_proof {
-                reply.photo = Some(build_proof_photo_attachment(mkt_item, player_name, &today_cz));
+                reply.photo = Some(build_proof_photo_attachment(mkt_item));
             } else if reply.send_photo.as_deref() == Some("product") && reply.photo.is_none() {
                 reply.photo = Some(build_photo_attachment(
                     mkt_item,
@@ -386,7 +384,7 @@ fn build_system_instruction(ctx: &RunContext, is_scam: bool) -> String {
         if is_scam {
             r#""send_photo": null (NIKDY neposílej fotku při žádosti o cedulku/papírek!)"#
         } else {
-            r#""send_photo": null nebo "proof_note" (pokud chce hráč fotku s cedulkou/papírkem/jménem) nebo "product""#
+            r#""send_photo": null nebo "proof_note" (pokud chce hráč ověřovací fotku s papírkem „NeNaleť“ / cedulkou) nebo "product""#
         }
     } else {
         r#""send_photo": null"#
@@ -570,7 +568,7 @@ fn asks_for_proof_note(msg: &str) -> bool {
     let lower = msg.to_lowercase();
     [
         "cedulk", "papír", "papir", "lístek", "listek", "jmén", "jmen",
-        "datum", "napiš", "napis", "vzkaz", "dnešn", "dnesn",
+        "datum", "napiš", "napis", "vzkaz", "dnešn", "dnesn", "nenaleť", "nenalet",
     ]
     .iter()
     .any(|k| lower.contains(k))
@@ -578,7 +576,7 @@ fn asks_for_proof_note(msg: &str) -> bool {
 
 fn asks_for_photo(msg: &str) -> bool {
     let lower = msg.to_lowercase();
-    ["fotk", "vyfoť", "vyfot", "obráz", "obraz", "papírek", "papirek", "lístek", "listek", "důkaz", "dukaz", "ukaž", "ukaz", "foto", "cedulk"]
+    ["fotk", "vyfoť", "vyfot", "obráz", "obraz", "papírek", "papirek", "lístek", "listek", "důkaz", "dukaz", "ukaž", "ukaz", "foto", "cedulk", "nenaleť", "nenalet"]
         .iter()
         .any(|k| lower.contains(k))
 }
@@ -628,7 +626,7 @@ fn fallback_reply(
     ctx: &RunContext,
     is_scam: bool,
     item: Option<&MarketItem>,
-    player_name: &str,
+    _player_name: &str,
     history: &[ChatTurn],
     latest_user_msg: &str,
     heuristic_fell: Option<String>,
@@ -673,18 +671,17 @@ fn fallback_reply(
 
     if let Some(mkt_item) = item {
         if asks_for_photo(latest_user_msg) || asks_for_proof_note(latest_user_msg) {
-            let today_cz = Local::now().format("%d.%m.%Y").to_string();
             return AiReply {
                 reply: if is_scam {
                     "Promiň, teď jsem v práci a krabici mám už zabalenou doma, takže novou fotku s cedulkou ti teď nepošlu. Ale zboží odpovídá inzerátu!".to_string()
                 } else {
-                    format!("Jasně, napsal jsem ti na papírek „Pro: {}“ s dnešním datem a vyfotil {} znovu 🙂", player_name, mkt_item.name)
+                    format!("Jasně, napsal jsem na papírek „NeNaleť“ a vyfotil {} znovu z jiného úhlu 🙂", mkt_item.name)
                 },
-                tactic: if is_scam { "Výmluva proti ověření".to_string() } else { "Ověření fotkou s cedulkou".to_string() },
+                tactic: if is_scam { "Výmluva proti ověření".to_string() } else { "Ověření fotkou s papírkem".to_string() },
                 danger_note: if is_scam {
                     "Podvodník odmítá poslat novou fotku s cedulkou, protože zboží nemá!".to_string()
                 } else {
-                    "Poctivý prodejce poslal novou fotku s tvým jménem na papírku.".to_string()
+                    "Poctivý prodejce poslal autentickou fotku z jiného úhlu s nápisem „NeNaleť“ na papírku.".to_string()
                 },
                 player_fell_for_it: false,
                 fell_reason: String::new(),
@@ -694,7 +691,7 @@ fn fallback_reply(
                 photo: if is_scam {
                     None
                 } else {
-                    Some(build_proof_photo_attachment(mkt_item, player_name, &today_cz))
+                    Some(build_proof_photo_attachment(mkt_item))
                 },
                 used_fallback: true,
             };

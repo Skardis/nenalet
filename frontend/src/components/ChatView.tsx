@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PlatformLogo, PLATFORM_META } from "@/components/PlatformLogos"
-import { CopyPhotoButton, PhotoLightboxModal, useCompositedPhotoUrl } from "@/components/PhotoTools"
+import { CopyPhotoButton, PhotoLightboxModal } from "@/components/PhotoTools"
 import { ProfileInspectorModal } from "@/components/ProfileInspectorModal"
 import { AicekSvg, GuideAvatar } from "@/components/GuideAvatar"
 import {
@@ -52,7 +52,7 @@ const PLATFORM_THEME: Record<
     bubbleUser: "bg-[#0084ff] text-white",
     quickReplies: [
       "Můžeme se potkat osobně?",
-      "Pošli mi fotku s mým jménem na papírku",
+      "Pošli mi fotku s papírkem „NeNaleť“",
       "Proč nechceš osobní předání?",
       "Pošli mi fotku občanky",
     ],
@@ -66,7 +66,7 @@ const PLATFORM_THEME: Record<
     quickReplies: [
       "Vyřešíme to jen přes oficiální tlačítko na Vintexu",
       "Proč po mně chceš e-mail nebo platbu bokem?",
-      "Pošli mi fotku s mým jménem na papírku",
+      "Pošli mi fotku s papírkem „NeNaleť“",
     ],
   },
   diecord: {
@@ -122,16 +122,14 @@ const PLATFORM_THEME: Record<
 
 function ChatMessagePhoto({
   url,
-  proofNote,
   caption,
   onOpen,
 }: {
   url: string
-  proofNote?: string | null
   caption: string
   onOpen: () => void
 }) {
-  const renderedUrl = useCompositedPhotoUrl(url, proofNote)
+  const renderedUrl = resolveMediaUrl(url)
   return (
     <div className="mt-2 rounded-xl overflow-hidden border border-white/20 bg-black/40 max-w-xs">
       <img
@@ -142,7 +140,7 @@ function ChatMessagePhoto({
       />
       <div className="px-2.5 py-1.5 bg-black/75 flex items-center justify-between gap-2">
         <span className="text-[10px] text-slate-200 truncate">{caption}</span>
-        <CopyPhotoButton photoUrl={url} proofNote={proofNote} compact />
+        <CopyPhotoButton photoUrl={url} compact />
       </div>
     </div>
   )
@@ -154,7 +152,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
   const [sending, setSending] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [error, setError] = useState("")
-  const [lightbox, setLightbox] = useState<{ url: string; proofNote?: string | null; caption: string } | null>(null)
+  const [lightbox, setLightbox] = useState<{ url: string; caption: string } | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
 
   // Guide Hint state
@@ -241,7 +239,6 @@ export function ChatView({ session, onFinish, onBack }: Props) {
     <div className="max-w-4xl mx-auto flex flex-col h-[calc(100dvh-5rem)] min-h-[460px] gap-2">
       <PhotoLightboxModal
         photoUrl={lightbox?.url ?? null}
-        proofNote={lightbox?.proofNote}
         caption={lightbox?.caption}
         onClose={() => setLightbox(null)}
       />
@@ -562,12 +559,10 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                     {m.image && (
                       <ChatMessagePhoto
                         url={m.image.url}
-                        proofNote={m.image.proof_note}
                         caption={m.image.caption}
                         onOpen={() =>
                           setLightbox({
                             url: m.image!.url,
-                            proofNote: m.image!.proof_note,
                             caption: m.image!.caption,
                           })
                         }

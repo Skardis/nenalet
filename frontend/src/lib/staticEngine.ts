@@ -495,8 +495,8 @@ export const staticEngine = {
       return { auto_finished: true, used_fallback: true, result: res }
     }
 
-    const asksPhoto = ["fotk", "vyfoť", "vyfot", "ukaž", "cedulk", "papír", "papir", "lístek"].some((k) => lower.includes(k))
-    const wantsProof = ["cedulk", "papír", "papir", "lístek", "listek", "jmén", "jmen", "datum"].some((k) => lower.includes(k))
+    const asksPhoto = ["fotk", "vyfoť", "vyfot", "ukaž", "cedulk", "papír", "papir", "lístek", "nenaleť", "nenalet"].some((k) => lower.includes(k))
+    const wantsProof = ["cedulk", "papír", "papir", "lístek", "listek", "jmén", "jmen", "datum", "nenaleť", "nenalet"].some((k) => lower.includes(k))
     let image: PhotoAttachment | undefined
     let replyText = run.is_scam
       ? "Osobní předání nestíhám, píše mi jiný zájemce — potvrď to pls přes https://overeni-platby-cz.top/link nebo pošli zálohu 500 Kč!"
@@ -506,17 +506,16 @@ export const staticEngine = {
       if (run.is_scam) {
         image = undefined
         replyText = wantsProof
-          ? "Promiň, teď jsem v práci a věc mám doma zabalenou v krabici, takže fotku s cedulkou teď nevyfotím. Ale zboží odpovídá inzerátu!"
+          ? "Promiň, teď jsem v práci a věc mám doma zabalenou v krabici, takže fotku s papírkem „NeNaleť“ teď nevyfotím. Ale zboží odpovídá inzerátu!"
           : "Jsem teď mimo domov, nemám věc u sebe — podívej se na fotku v inzerátu, ale spěchej, píše další zájemce!"
       } else {
-        const g = loadGuest(run.user_id)
-        const d = new Date()
-        const dateCz = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`
         image = {
-          ...makePhoto(run.item, false, `Ověřovací fotka s cedulkou (${g.user.username}): ${run.item.name}`),
-          proof_note: `Pro: ${g.user.username}\n${dateCz}`,
+          url: `photos/legit-proof/${run.item.photo_slug}`,
+          caption: `Ověřovací fotka s papírkem „NeNaleť“: ${run.item.name}`,
+          is_stolen: false,
+          reveal_note: "Poctivý prodejce vyfotil zboží z jiného úhlu s fyzickým papírkem „NeNaleť“ — takovou fotku nelze ukrást z webu.",
         }
-        replyText = `Jasně, napsal jsem na papírek „Pro: ${g.user.username}“ a vyfotil ${run.item.name} znovu 🙂`
+        replyText = `Jasně, napsal jsem na papírek „NeNaleť“ a vyfotil ${run.item.name} z jiného úhlu 🙂`
       }
     }
 

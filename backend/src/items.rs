@@ -146,24 +146,12 @@ pub fn build_photo_attachment(item: &MarketItem, is_scam: bool, caption: &str) -
     }
 }
 
-pub fn build_proof_photo_attachment(
-    item: &MarketItem,
-    player_name: &str,
-    date_cz: &str,
-) -> PhotoAttachment {
-    let clean_player = if player_name.trim().is_empty() {
-        "Hráč"
-    } else {
-        player_name.trim()
-    };
+pub fn build_proof_photo_attachment(item: &MarketItem) -> PhotoAttachment {
     PhotoAttachment {
-        url: format!("photos/legit/{}", item.photo_slug),
-        caption: format!("Ověřovací fotka s cedulkou ({}): {}", clean_player, item.name),
+        url: format!("photos/legit-proof/{}", item.photo_slug),
+        caption: format!("Ověřovací fotka s papírkem „NeNaleť“: {}", item.name),
         is_stolen: false,
-        reveal_note: format!(
-            "Poctivý prodejce vyfotil zboží nově s ručně psanou cedulkou „Pro: {} ({})“ — tuto fotku nelze ukrást z webu.",
-            clean_player, date_cz
-        ),
-        proof_note: Some(format!("Pro: {}\n{}", clean_player, date_cz)),
+        reveal_note: "Poctivý prodejce vyfotil zboží z jiného úhlu s fyzickým papírkem „NeNaleť“ — takovou fotku nelze ukrást z webu.".to_string(),
+        proof_note: None,
     }
 }

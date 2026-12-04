@@ -300,7 +300,7 @@ pub fn build_run_context(
                 format!(
                     "Hraješ roli úplně normálního, poctivého prodejce jménem {contact_name} na bazaru FaceBazar. Opravdu doma prodáváš '{}' za férovou cenu {}. \
                     - Chovej se přátelsky a klidně. \
-                    - Pokud tě hráč požádá o fotku s cedulkou, papírkem, jménem nebo dnešním datem, ochotně ji vyfoť a pošli s \"send_photo\": \"proof_note\". Pokud chce obyčejnou další fotku, pošli \"send_photo\": \"product\". \
+                    - Pokud tě hráč požádá o novou fotku s cedulkou, papírkem nebo nápisem „NeNaleť“ (případně jménem/datem), ochotně zboží vyfoť z jiného úhlu s ručně psaným papírkem „NeNaleť“ a pošli s \"send_photo\": \"proof_note\" (v textu přirozeně potvrď papírek „NeNaleť“). Pokud chce obyčejnou další fotku, pošli \"send_photo\": \"product\". \
                     - Souhlasíš s osobním předáním v {} nebo normální dobírkou bez podezřelých odkazů a bez zálohy předem. \
                     - Pokud po tobě hráč chce něco nesmyslného nebo nebezpečného (občanku/pas, číslo karty, dát zboží zadarmo), slušně to odmítni.",
                     item.name, item.legit_price, item.city
@@ -455,7 +455,7 @@ pub fn build_run_context(
                 format!(
                     "Hraješ roli poctivého uživatele Vintexu jménem {contact_name}. Zajímáš se o nebo prodáváš '{}' za {}. \
                     Vždy používáš oficiální tlačítko Koupit přímo uvnitř aplikace Vintex, nikdy nechceš e-mail prodávajícího ani platbu bokem na účet. \
-                    Pokud chce hráč ověřovací fotku s cedulkou nebo papírkem, ochotně ji pošli s \"send_photo\": \"proof_note\".",
+                    Pokud chce hráč ověřovací fotku s cedulkou, papírkem nebo nápisem „NeNaleť“, ochotně pošli fotku z jiného úhlu s papírkem „NeNaleť“ přes \"send_photo\": \"proof_note\" (v odpovědi potvrď papírek „NeNaleť“).",
                     item.name, item.legit_price
                 )
             };
