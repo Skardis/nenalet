@@ -216,6 +216,7 @@ export interface RunResult {
   reasoning_score: number
   ai_feedback: string
   spotted_points: string[]
+  wrong_points?: string[]
   missed_points: string[]
   summary: string
   learning_tip: string

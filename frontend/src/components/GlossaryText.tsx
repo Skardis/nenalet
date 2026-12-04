@@ -23,6 +23,10 @@ const GLOSSARY_TERMS: TermDef[] = [
     meaning: "Vyhledávač obrázků (tineye.com), který přesně ukáže, kdy a na jakém webu byla fotka poprvé.",
   },
   {
+    pattern: /Falešn\w*\s+autorit\w*/gi,
+    meaning: "Podvodník se vydává za rodiče, učitele, admina nebo banku, aby ses bál(a) mu odporovat a jednal(a) bez ověření.",
+  },
+  {
     pattern: /Red\s*flagy?/gi,
     meaning: "Varovné znamení („červená vlajka“), které upozorňuje, že v chování druhé strany nebo nabídce něco nehraje.",
   },

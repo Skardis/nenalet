@@ -589,6 +589,7 @@ export const staticEngine = {
         ? "Dobré odůvodnění! Všiml(a) sis podstatných znaků."
         : "Zkus příště lépe ověřit profil, fotky a požadavky protistrany.",
       spotted_points: won ? ["Správně vyhodnoceno."] : [],
+      wrong_points: isTerminated ? [] : won ? [] : ["Špatně zvolený verdikt neodpovídá chování druhé strany."],
       missed_points: won ? [] : ["Podívej se na detaily v Rentgenu níže."],
       summary: isTerminated ? "Konverzace byla ukončena." : won ? "Mise splněna!" : "Tentokrát to nevyšlo.",
       learning_tip: run.is_scam ? run.learning_tip_scam : run.learning_tip_legit,

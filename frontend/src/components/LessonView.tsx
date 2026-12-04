@@ -69,9 +69,9 @@ const INTERACTIVE_EXAMPLES: Record<string, InteractiveExample> = {
     prefix: "",
     hotspots: [
       {
-        label: "Neznámé číslo",
+        label: "Falešná autorita",
         snippet: "Tady máma, rozbil se mi mobil.",
-        tip: "První Redflag: cizí neuložené číslo bez společných skupin. Vždy zavolej mámě na její staré číslo nebo pošli kontrolní otázku!",
+        tip: "Tohle je Falešná autorita: podvodník se vydává za rodiče, učitele nebo admina z neznámého čísla bez společných skupin. Vždy zavolej na původní číslo nebo dej kontrolní otázku!",
       },
       {
         label: "Strach a panika",
@@ -444,7 +444,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
               {/* Flying SVG Aiček positioning smoothly right under the active clue */}
               <div className="relative h-[74px] w-full overflow-visible">
                 <div
-                  className="absolute top-0 left-0 size-[72px] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="absolute top-0 left-0 size-[72px] will-change-transform transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{ transform: `translateX(${aicekX}px)` }}
                 >
                   <AicekSvg
@@ -460,7 +460,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                 <div className="relative rounded-2xl border-2 border-[#7F7FF0]/60 bg-[#070042]/95 p-4 shadow-xl space-y-3">
                   {/* Speech pointer triangle tracking Aiček */}
                   <div
-                    className="absolute -top-2.5 size-4 rotate-45 border-l-2 border-t-2 border-[#7F7FF0]/60 bg-[#070042] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    className="absolute -top-2.5 size-4 rotate-45 border-l-2 border-t-2 border-[#7F7FF0]/60 bg-[#070042] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
                     style={{ left: `${aicekX + 28}px` }}
                   />
 

@@ -63,6 +63,8 @@ pub struct ReasoningEval {
     #[serde(default)]
     pub spotted_points: Vec<String>,
     #[serde(default)]
+    pub wrong_points: Vec<String>,
+    #[serde(default)]
     pub missed_points: Vec<String>,
 }
 
@@ -250,22 +252,46 @@ pub async fn evaluate_reasoning(
 
         let system_prompt = r#"Jsi laskavý, ale přesný učitel digitální bezpečnosti (AI soudce) pro děti ve věku 10–15 let.
 Tvým úkolem je vyhodnotit, jak dobře hráč zdůvodnil svůj verdikt po odehraném chatu.
+DŮLEŽITÉ: Porovnej každé tvrzení hráče se skutečnými fakty mise níže!
 Odpověz VÝHRADNĚ jako validní JSON objekt bez markdown bloků s těmito klíči:
 {
   "reasoning_score": 0 až 100 (celé číslo podle kvality a správnosti odůvodnění),
-  "ai_feedback": "2-3 srozumitelné věty česky pro dítě: pochval co trefilo a vysvětli co případně přehlédlo.",
-  "spotted_points": ["bod 1, který hráč správně odhalil"],
-  "missed_points": ["bod 1, který hráč přehlédl (prázdné pole pokud nic důležitého nepřehlédl)"]
-}"#;
+  "ai_feedback": "2-3 srozumitelné věty česky pro dítě: pochval co trefilo, upozorni na případný omyl a doplň co přehlédlo.",
+  "spotted_points": ["konkrétní věc, kterou hráč správně odhalil"],
+  "wrong_points": ["tvrzení hráče, které bylo VECNĚ ŠPATNĚ (např. spletl verdikt, tvrdil že je fotka kradená i když byla autentická, nebo že je cena extrémně nízká i když byla normální) — prázdné pole [] pokud nic neřekl špatně"],
+  "missed_points": ["důležitý důkaz z chatu/profilu/fotky, který hráč zapomněl zmínit — prázdné pole [] pokud zmínil vše podstatné"]
+}
+Pokud je reasoning_score < 100, VŽDY uveď alespoň jeden konkrétní bod do wrong_points nebo missed_points, ať se dítě dozví, proč nedostalo plných 100 %!"#;
+
+        let listing_facts = match &ctx.listing {
+            Some(l) => format!(
+                "Inzerát: {}, Cena: {}, Fotka v inzerátu kradená z webu: {}",
+                l.title,
+                l.price,
+                if ctx.uses_stolen_photo { "ANO" } else { "NE (originální domácí fotka)" }
+            ),
+            None => "Inzerát: žádný (textová konverzace)".to_string(),
+        };
+        let stats_str = ctx
+            .profile
+            .stats
+            .iter()
+            .map(|(k, v)| format!("{}: {}", k, v))
+            .collect::<Vec<_>>()
+            .join(", ");
 
         let user_prompt = format!(
-            "Scénář: {} ({})\nSkutečná pravda: {}\nVerdikt hráče: {} ({})\nZdůvodnění hráče: \"{}\"\n\nKlíčové body scénáře:\n{}\n\nPrůběh chatu:\n{}",
+            "Scénář: {} ({})\nSkutečná pravda: {}\nVerdikt hráče: {} ({})\nZdůvodnění hráče: \"{}\"\n\nFakta mise:\n- {}\n- Profil protistrany: {} ({}, {})\n\nKlíčové body scénáře:\n{}\n\nPrůběh chatu:\n{}",
             ctx.title,
             ctx.platform_display,
             truth_text,
             player_verdict_text,
             if verdict_correct { "SPRÁVNĚ" } else { "ŠPATNĚ" },
             reasoning,
+            listing_facts,
+            ctx.profile.display_name,
+            ctx.profile.joined_date,
+            stats_str,
             if is_scam { ctx.red_flags_scam.join("; ") } else { ctx.safe_signs_legit.join("; ") },
             chat_log
         );
@@ -337,10 +363,11 @@ fn fallback_evaluate_reasoning(is_scam: bool, verdict_correct: bool, reasoning: 
                     .to_string()
             },
             spotted_points: vec!["Správně jsi vyhodnotil(a) situaci.".to_string()],
+            wrong_points: vec![],
             missed_points: if score >= 85 {
                 vec![]
             } else {
-                vec!["Konkrétnější popis důkazů by ti zajistil plných 100 % bodů.".to_string()]
+                vec!["Konkrétnější popis důkazů (profil, cena, chování v chatu) by ti zajistil plných 100 %.".to_string()]
             },
         }
     } else {
@@ -348,7 +375,8 @@ fn fallback_evaluate_reasoning(is_scam: bool, verdict_correct: bool, reasoning: 
             reasoning_score: 25,
             ai_feedback: "Tentokrát tě druhá strana zmátla. Podívej se na Rentgen konverzace níže, kde jsou vypsané přesné důkazy, čeho si příště všimnout.".to_string(),
             spotted_points: vec![],
-            missed_points: vec!["Zkus příště lépe ověřit fotky, odkazy nebo ochotu druhé strany k bezpečnému ověření.".to_string()],
+            wrong_points: vec!["Zvolený verdikt neodpovídá chování druhé strany v chatu a na profilu.".to_string()],
+            missed_points: vec!["Zkus příště lépe ověřit profil, fotky nebo ochotu druhé strany k bezpečnému ověření.".to_string()],
         }
     }
 }

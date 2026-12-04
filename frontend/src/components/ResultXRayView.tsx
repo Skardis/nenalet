@@ -118,16 +118,24 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           {result.spotted_points.length > 0 && (
-            <div className="text-xs text-emerald-300 space-y-1">
-              <div className="font-bold uppercase">Co jsi trefil(a):</div>
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/25 p-3 text-xs text-emerald-300 space-y-1">
+              <div className="font-extrabold uppercase tracking-wider">Co jsi trefil(a):</div>
               {result.spotted_points.map((p, i) => (
                 <div key={i}>✓ {p}</div>
               ))}
             </div>
           )}
+          {(result.wrong_points?.length ?? 0) > 0 && (
+            <div className="rounded-xl border border-red-500/45 bg-red-950/30 p-3 text-xs text-red-300 space-y-1">
+              <div className="font-extrabold uppercase tracking-wider">Co bylo špatně / nepřesně:</div>
+              {result.wrong_points!.map((p, i) => (
+                <div key={i}>✕ {p}</div>
+              ))}
+            </div>
+          )}
           {result.missed_points.length > 0 && (
-            <div className="text-xs text-amber-300 space-y-1">
-              <div className="font-bold uppercase">Na co příště pozor:</div>
+            <div className="rounded-xl border border-amber-500/45 bg-amber-950/30 p-3 text-xs text-amber-300 space-y-1">
+              <div className="font-extrabold uppercase tracking-wider">Co jsi zapomněl(a) zmínit:</div>
               {result.missed_points.map((p, i) => (
                 <div key={i}>• {p}</div>
               ))}

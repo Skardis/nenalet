@@ -1756,7 +1756,7 @@ async fn finalize_run_internal(
         .map(|m| (m.role.clone(), m.content.clone()))
         .collect();
 
-    let (status, won, score, xp_earned, summary, reasoning_score, ai_feedback, spotted_points, missed_points) =
+    let (status, won, score, xp_earned, summary, reasoning_score, ai_feedback, spotted_points, wrong_points, missed_points) =
         match verdict {
             "terminated" => (
                 "terminated",
@@ -1767,7 +1767,8 @@ async fn finalize_run_internal(
                 0_i64,
                 "AI postava ukončila chat kvůli urážkám nebo trollení. Příště zkus komunikovat slušně a hledat důkazy.".to_string(),
                 vec![],
-                vec!["Nedokončil(a) jsi vyšetřování kvůli trollení.".to_string()],
+                vec!["Nevhodné chování nebo urážky v konverzaci.".to_string()],
+                vec!["Nedokončil(a) jsi vyšetřování.".to_string()],
             ),
             "fell" => (
                 "lost",
@@ -1778,7 +1779,8 @@ async fn finalize_run_internal(
                 0_i64,
                 "Pozor! Nikdy neposílej heslo, SMS kód, svůj e-mail pro falešnou platbu, údaje z karty ani zálohu předem.".to_string(),
                 vec![],
-                vec!["Odevzdal(a) jsi citlivé údaje v chatu (0 XP).".to_string()],
+                vec!["Odevzdal(a) jsi citlivé údaje nebo peníze v chatu (0 XP).".to_string()],
+                vec![],
             ),
             _ => {
                 let eval = ai::evaluate_reasoning(
@@ -1806,6 +1808,7 @@ async fn finalize_run_internal(
                         pct,
                         eval.ai_feedback,
                         eval.spotted_points,
+                        eval.wrong_points,
                         eval.missed_points,
                     )
                 } else {
@@ -1823,6 +1826,7 @@ async fn finalize_run_internal(
                         eval.reasoning_score.min(25),
                         eval.ai_feedback,
                         eval.spotted_points,
+                        eval.wrong_points,
                         eval.missed_points,
                     )
                 }
@@ -1917,6 +1921,7 @@ async fn finalize_run_internal(
         "reasoning_score": reasoning_score,
         "ai_feedback": ai_feedback,
         "spotted_points": spotted_points,
+        "wrong_points": wrong_points,
         "missed_points": missed_points,
         "summary": summary,
         "learning_tip": learning_tip,

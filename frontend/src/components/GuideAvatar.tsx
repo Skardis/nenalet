@@ -48,13 +48,16 @@ export function AicekSvg({
   const hasBlush = mood === "proud"
 
   return (
-    <svg
-      viewBox="0 0 140 140"
-      className={`${className} transition-transform duration-300 ${
-        isFlying ? "-rotate-6 scale-105" : "aicek-float"
+    <div
+      className={`w-full h-full transition-transform duration-500 ease-out will-change-transform ${
+        isFlying ? "-rotate-6 scale-105" : "rotate-0 scale-100"
       }`}
-      aria-label="Aiček"
     >
+      <svg
+        viewBox="0 0 140 140"
+        className={`${className} aicek-float`}
+        aria-label="Aiček"
+      >
       <defs>
         <filter id="ledGlow" x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="2.2" result="blur" />
@@ -92,8 +95,8 @@ export function AicekSvg({
         Aiček
       </text>
 
-      {/* Animated Charcoal Floppy Ears */}
-      <g className={isTalking ? "aicek-ear-talk-left" : "aicek-ear-left"}>
+      {/* Animated Charcoal Floppy Ears (continuous smooth animation — never snaps) */}
+      <g className="aicek-ear-left">
         <path
           d="M37 36 C20 40, 12 66, 17 85 C20 93, 29 90, 32 80 C34 71, 35 55, 38 44 Z"
           fill="#4f5256"
@@ -102,7 +105,7 @@ export function AicekSvg({
           strokeLinejoin="round"
         />
       </g>
-      <g className={isTalking ? "aicek-ear-talk-right" : "aicek-ear-right"}>
+      <g className="aicek-ear-right">
         <path
           d="M103 36 C120 40, 128 66, 123 85 C120 93, 111 90, 108 80 C106 71, 105 55, 102 44 Z"
           fill="#4f5256"
@@ -217,39 +220,47 @@ export function AicekSvg({
       <ellipse cx="68" cy="78.5" rx="2.6" ry="1.2" fill="#ffffff" opacity="0.35" />
       <line x1="70" y1="84" x2="70" y2="89" stroke="#2b2126" strokeWidth="2.6" strokeLinecap="round" />
 
-      {/* Mouth — Animated Talking vs Mood Expression */}
-      {isTalking ? (
-        <ellipse
-          cx="70"
-          cy="91"
-          rx="7.5"
-          ry="5.8"
-          fill="#8c2d38"
-          stroke="#2b2126"
-          strokeWidth="2.4"
-          className="aicek-mouth-talk"
-        />
-      ) : mood === "sad" || mood === "alert" || mood === "thinking" ? (
-        <path d="M62 94 Q70 87 78 94" stroke="#2b2126" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-      ) : mood === "shock" ? (
-        <path
-          d="M62 96 Q70 83 78 96 Z"
-          fill="#8c2d38"
-          stroke="#2b2126"
-          strokeWidth="2.6"
-          strokeLinejoin="round"
-        />
-      ) : mood === "hint" || mood === "laugh" || mood === "cheer" ? (
-        <path
-          d="M61 89 Q70 93 79 89 Q77 99 70 99 Q63 99 61 89 Z"
-          fill="#a63c48"
-          stroke="#2b2126"
-          strokeWidth="2.4"
-          strokeLinejoin="round"
-        />
-      ) : (
-        <path d="M61 89 Q70 96 79 89" stroke="#2b2126" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-      )}
+      {/* Mouth — Base expression always mounted + smooth crossfaded talking layer */}
+      <g>
+        {mood === "sad" || mood === "alert" || mood === "thinking" ? (
+          <path d="M62 94 Q70 87 78 94" stroke="#2b2126" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        ) : mood === "shock" ? (
+          <path
+            d="M62 96 Q70 83 78 96 Z"
+            fill="#8c2d38"
+            stroke="#2b2126"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+        ) : mood === "hint" || mood === "laugh" || mood === "cheer" ? (
+          <path
+            d="M61 89 Q70 93 79 89 Q77 99 70 99 Q63 99 61 89 Z"
+            fill="#a63c48"
+            stroke="#2b2126"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <path d="M61 89 Q70 96 79 89" stroke="#2b2126" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        )}
+
+        <g
+          className={`transition-opacity duration-200 ease-out ${
+            isTalking ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
+        >
+          <ellipse
+            cx="70"
+            cy="92"
+            rx="7"
+            ry="5.2"
+            fill="#8c2d38"
+            stroke="#2b2126"
+            strokeWidth="2.4"
+            className="aicek-mouth-talk"
+          />
+        </g>
+      </g>
 
       {/* Graduation Cap (when Teaching / Hinting) */}
       {hasCap && (
@@ -276,7 +287,8 @@ export function AicekSvg({
           <rect x="115" y="31" width="6" height="4" rx="1" fill="#94a3b8" stroke="#2b2126" strokeWidth="1.6" />
         </g>
       )}
-    </svg>
+      </svg>
+    </div>
   )
 }
 
