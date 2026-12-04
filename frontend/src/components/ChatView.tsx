@@ -362,7 +362,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
             {hintLoading ? (
               <Loader2 className="size-3.5 animate-spin text-[#FFD621]" />
             ) : (
-              <AicekSvg mood="hint" className="size-5 shrink-0" />
+              <AicekSvg mood="hint" animateFloat={false} className="size-5 shrink-0" />
             )}
             <span>
               {hintsUsed >= 3 ? "Aiček vyčerpán (3/3)" : `Rada od Aička (-25 XP)`}

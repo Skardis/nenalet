@@ -67,99 +67,15 @@ body {
   font-family: 'Montserrat', 'Inter', system-ui, -apple-system, sans-serif;
 }
 
-/* Smooth Aiček SVG Mascot Animations (GPU-composited translate3d + backface-hidden for 60fps on iPadOS/Safari) */
+/* Smooth Aiček HTML-wrapper float animation (inner SVG parts use native SMIL for 60/120fps on iPadOS) */
 @keyframes aicekFloat {
   0%, 100% { transform: translate3d(0, 0px, 0); }
-  50% { transform: translate3d(0, -3px, 0); }
-}
-
-@keyframes aicekEarLeft {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-4.5deg); }
-}
-
-@keyframes aicekEarRight {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(4.5deg); }
-}
-
-@keyframes aicekBlink {
-  0%, 93%, 100% { transform: scaleY(1); }
-  96.5% { transform: scaleY(0.12); }
-}
-
-@keyframes aicekTalkMouth {
-  0%, 100% { transform: scale(0.92, 0.42); }
-  50% { transform: scale(1.04, 1.0); }
-}
-
-@keyframes aicekSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes aicekTassel {
-  0%, 100% { transform: rotate(-3.5deg); }
-  50% { transform: rotate(4.5deg); }
-}
-
-@keyframes aicekBulbGlow {
-  0%, 100% { opacity: 0.82; transform: scale(0.98); }
-  50% { opacity: 1; transform: scale(1.05); }
+  50% { transform: translate3d(0, -4px, 0); }
 }
 
 .aicek-float {
   will-change: transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  animation: aicekFloat 3.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-}
-
-.aicek-ear-left {
-  transform-box: fill-box;
-  transform-origin: 95% 15%;
-  will-change: transform;
-  animation: aicekEarLeft 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-}
-
-.aicek-ear-right {
-  transform-box: fill-box;
-  transform-origin: 5% 15%;
-  will-change: transform;
-  animation: aicekEarRight 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-}
-
-.aicek-eyes-blink {
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform;
-  animation: aicekBlink 5.2s ease-in-out infinite;
-}
-
-.aicek-mouth-talk {
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform;
-  animation: aicekTalkMouth 0.42s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-.aicek-spin {
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform;
-  animation: aicekSpin 2s linear infinite;
-}
-
-.aicek-tassel {
-  transform-box: fill-box;
-  transform-origin: top right;
-  will-change: transform;
-  animation: aicekTassel 3.0s ease-in-out infinite;
-}
-
-.aicek-bulb {
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform, opacity;
-  animation: aicekBulbGlow 2.0s ease-in-out infinite;
+  animation: aicekFloat 2.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
