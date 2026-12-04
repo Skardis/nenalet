@@ -26,27 +26,35 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Coolors Palette:
+   #070042 Deep Twilight
+   #7F7FF0 Soft Periwinkle
+   #EDEDFE Lavender
+   #FFD621 Gold
+*/
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.14 0.02 260);
-  --foreground: oklch(0.97 0.01 260);
-  --card: oklch(0.18 0.025 260);
-  --card-foreground: oklch(0.97 0.01 260);
-  --popover: oklch(0.18 0.025 260);
-  --popover-foreground: oklch(0.97 0.01 260);
-  --primary: oklch(0.68 0.19 265);
-  --primary-foreground: oklch(0.98 0.01 260);
-  --secondary: oklch(0.24 0.03 260);
-  --secondary-foreground: oklch(0.95 0.01 260);
-  --muted: oklch(0.23 0.025 260);
-  --muted-foreground: oklch(0.70 0.02 260);
-  --accent: oklch(0.26 0.04 265);
-  --accent-foreground: oklch(0.97 0.01 260);
-  --destructive: oklch(0.60 0.22 25);
-  --destructive-foreground: oklch(0.98 0.01 260);
-  --border: oklch(0.28 0.03 260);
-  --input: oklch(0.26 0.03 260);
-  --ring: oklch(0.68 0.19 265);
+  --background: #070042;
+  --foreground: #EDEDFE;
+  --card: #100956;
+  --card-foreground: #EDEDFE;
+  --popover: #140c63;
+  --popover-foreground: #EDEDFE;
+  --primary: #7F7FF0;
+  --primary-foreground: #070042;
+  --secondary: #19126a;
+  --secondary-foreground: #EDEDFE;
+  --muted: #16105e;
+  --muted-foreground: #b8b8ea;
+  --accent: #241b82;
+  --accent-foreground: #EDEDFE;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: rgba(127, 127, 240, 0.28);
+  --input: rgba(127, 127, 240, 0.24);
+  --ring: #7F7FF0;
+  --gold: #FFD621;
+  --periwinkle: #7F7FF0;
 }
 
 * {
@@ -56,5 +64,5 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Montserrat', 'Inter', system-ui, -apple-system, sans-serif;
 }

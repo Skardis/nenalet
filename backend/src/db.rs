@@ -85,6 +85,7 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
             player_reasoning TEXT,
             reasoning_score BIGINT NOT NULL DEFAULT 0,
             ai_feedback TEXT NOT NULL DEFAULT '',
+            hints_used BIGINT NOT NULL DEFAULT 0,
             score BIGINT NOT NULL DEFAULT 0,
             xp_earned BIGINT NOT NULL DEFAULT 0,
             turns BIGINT NOT NULL DEFAULT 0,
@@ -133,6 +134,7 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
         "ALTER TABLE runs ADD COLUMN player_reasoning TEXT",
         "ALTER TABLE runs ADD COLUMN reasoning_score BIGINT NOT NULL DEFAULT 0",
         "ALTER TABLE runs ADD COLUMN ai_feedback TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE runs ADD COLUMN hints_used BIGINT NOT NULL DEFAULT 0",
         "ALTER TABLE messages ADD COLUMN seq BIGINT NOT NULL DEFAULT 0",
     ];
     for sql in alters {

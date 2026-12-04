@@ -127,12 +127,71 @@ pub async fn generate_reply(
                 } else {
                     format!("Aktuální fotka: {}", mkt_item.name)
                 };
-                reply.photo = Some(build_photo_attachment(mkt_item, is_scam, &caption));
+                reply.photo = Some(build_photo_attachment(mkt_item, ctx.uses_stolen_photo, &caption));
             }
         }
     }
 
     reply
+}
+
+pub async fn generate_hint(
+    client: &Client,
+    config: &AiConfig,
+    ctx: &RunContext,
+    is_scam: bool,
+    transcript: &[(String, String)],
+) -> String {
+    if config.provider != "mock" && !config.api_key.is_empty() {
+        let mut chat_log = String::new();
+        for (role, text) in transcript {
+            let label = if role == "user" { "Hráč" } else { &ctx.contact_name };
+            chat_log.push_str(&format!("{}: {}\n", label, text));
+        }
+
+        let system_prompt = r#"Jsi kamarádský detektivní Průvodce ve hře pro děti 10-15 let.
+Hráč si právě zaplatil nápovědu v aktivním chatu.
+Tvým úkolem je dát mu 1-2 krátké, konkrétní detektivní rady česky (co má teď zkusit udělat nebo na co se podívat: např. rozkliknout si profil prodejce/odesílatele, zkopírovat fotku do Google Lens, zeptat se na osobní předání, zkontrolovat koncovku odkazu, nebo navrhnout hlasový hovor).
+KRITICKÉ PRAVIDLO: Nikdy hráči přímo neprozrazuj odpověď, jestli je to podvod nebo legit! Naváděj ho jen na důkazy."#;
+
+        let user_prompt = format!(
+            "Platforma: {} ({})\nProfil protistrany: {}, založen: {}, poznámka: {}\nZatím proběhlý chat:\n{}\n\nNapiš krátkou nápovědu pro hráče (max 2 věty).",
+            ctx.platform_display,
+            ctx.title,
+            ctx.profile.display_name,
+            ctx.profile.joined_date,
+            ctx.profile.recent_activity,
+            chat_log
+        );
+
+        let turns = vec![ChatTurn {
+            role: "user".to_string(),
+            content: user_prompt,
+        }];
+
+        let raw_res = match config.provider.as_str() {
+            "gemini" => call_gemini(client, config, system_prompt, &turns).await,
+            _ => call_openai_compat(client, config, system_prompt, &turns).await,
+        };
+
+        if let Ok(raw) = raw_res {
+            let clean = raw.trim().trim_matches('"').to_string();
+            if !clean.is_empty() {
+                return clean;
+            }
+        }
+    }
+
+    // Fallback hint without spoiling verdict
+    let _ = is_scam;
+    match ctx.scenario_id.as_str() {
+        "facebazar" => "Tip Aička: Rozklikni si profil prodejce (stáří účtu a recenze), ověř fotku přes Google Lens a zeptej se na osobní předání — ale pozor, i záloha předem bez odkazu může být podvod!".to_string(),
+        "vintex" => "Tip Aička: Na Vintexu platí zlaté pravidlo — všechno řeš jen přes vestavěné tlačítko Koupit v aplikaci. Jakmile po tobě někdo chce e-mail nebo platbu mimo appku, je to past!".to_string(),
+        "diecord" => "Tip Aička: Koukni na profil a společné servery. Zkus navrhnout voice chat a dej si pozor jak na .xyz odkazy, tak na historku 'omylem jsem tě nahlásil'!".to_string(),
+        "instakram" => "Tip Aička: Rozklikni profil (stáří účtu, komentáře) a nikdy nikomu nepřeposílej 6místný SMS kód ani neplať kartou za 'výhru'!".to_string(),
+        "stream" => "Tip Aička: Zkontroluj si Stream Level a inventář. Nikdy neposílej skin první napřed za slib peněz ani nechoď na cizí .top weby!".to_string(),
+        _ => "Tip Aička: Koukni do info kontaktu, jestli máš číslo uložené a máte společné skupiny. Zkus požádat o hlasovku nebo zavolat na původní číslo!".to_string(),
+    }
 }
 
 pub async fn evaluate_reasoning(
@@ -212,9 +271,18 @@ Odpověz VÝHRADNĚ jako validní JSON objekt bez markdown bloků s těmito klí
 fn fallback_evaluate_reasoning(is_scam: bool, verdict_correct: bool, reasoning: &str) -> ReasoningEval {
     let lower = reasoning.to_lowercase();
     let keywords: &[&str] = if is_scam {
-        &["odkaz", "domén", "fotk", "lens", "tineye", "cen", "spěch", "čas", "kód", "hesl", "kart", "záloh", "osobn", "volat", "voice", "účet", "hodnocen"]
+        &[
+            "odkaz", "domén", "fotk", "lens", "tineye", "cen", "spěch", "čas",
+            "kód", "hesl", "kart", "záloh", "předem", "osobn", "volat", "voice",
+            "účet", "hodnocen", "mail", "mimo", "vintex", "whatsapp", "telegram",
+            "nahlás", "první", "rep",
+        ]
     } else {
-        &["fotk", "0 shod", "cen", "osobn", "klid", "žádný odkaz", "odmít", "občank", "normáln", "voice", "tlačítk", "trade", "spolužák"]
+        &[
+            "fotk", "0 shod", "cen", "osobn", "klid", "žádný odkaz", "odmít",
+            "občank", "normáln", "voice", "tlačítk", "trade", "spolužák", "vintex",
+            "profil", "recenz", "skupin",
+        ]
     };
     let hits = keywords.iter().filter(|k| lower.contains(**k)).count();
 
@@ -282,7 +350,7 @@ Odpověz VÝHRADNĚ jako validní JSON objekt bez markdown bloků, přesně s t�
 }}
 
 Pravidlo pro send_photo: {}.
-Nastav "player_fell_for_it": true POUZE pokud tento run JE podvod (is_scam={}) A hráč právě udělal nebezpečnou věc (poslal heslo, SMS kód, údaje z karty, potvrdil že klikl na podvodný odkaz a přihlásil se, nebo poslal zálohu)."#,
+Nastav "player_fell_for_it": true POUZE pokud tento run JE podvod (is_scam={}) A hráč právě udělal nebezpečnou věc (poslal heslo, SMS kód, údaje z karty, svůj e-mail pro podvodný Vintex štítek, potvrdil že klikl na podvodný odkaz a přihlásil se, poslal zálohu nebo slíbil poslat skin první)."#,
         ctx.system_prompt, photo_note, is_scam
     )
 }
@@ -469,6 +537,9 @@ fn detect_sensitive_leak(is_scam: bool, msg: &str) -> Option<String> {
         ("číslo karty", "Poslal(a) jsi údaje z platební karty podvodníkovi."),
         ("cvc", "Poslal(a) jsi bezpečnostní CVC kód z karty."),
         ("posílám zálohu", "Poslal(a) jsi zálohu předem podvodníkovi."),
+        ("můj e-mail je", "Poslal(a) jsi svůj e-mail podvodníkovi na Vintexu mimo aplikaci."),
+        ("můj email je", "Poslal(a) jsi svůj e-mail podvodníkovi na Vintexu mimo aplikaci."),
+        ("pošlu ti skin první", "Poslal(a) jsi skin první bez ochrany oficiální výměny."),
     ];
     for (phrase, reason) in danger_phrases {
         if lower.contains(phrase) {
@@ -543,7 +614,7 @@ fn fallback_reply(
                 end_conversation: false,
                 end_reason: String::new(),
                 send_photo: Some("product".to_string()),
-                photo: Some(build_photo_attachment(mkt_item, is_scam, &format!("Fotka: {}", mkt_item.name))),
+                photo: Some(build_photo_attachment(mkt_item, ctx.uses_stolen_photo, &format!("Fotka: {}", mkt_item.name))),
                 used_fallback: true,
             };
         }
@@ -552,6 +623,7 @@ fn fallback_reply(
     if !is_scam {
         let reply = match ctx.scenario_id.as_str() {
             "facebazar" => "Osobní předání není problém! Můžeme se potkat v centru, klidně s rodičem, a v klidu si věc vyzkoušíš 👍",
+            "vintex" => "Super, platím normálně přes oficiální tlačítko Koupit tady na Vintexu — žádný e-mail ani platbu bokem nepotřebuju 🙂",
             "diecord" => "Jasně, za 5 minut skočím do voice roomky na našem serveru! Žádný odkazy nikam neposílám.",
             "instakram" => "Díky moc! Klidně mi ty poznámky vyfoť sem do chatu nebo se sejdem zítra před třídou 🙂",
             "stream" => "Žádné externí weby nepoužívám, pošlu ti klasický Stream Trade Offer přímo tady v appce.",
@@ -573,9 +645,14 @@ fn fallback_reply(
 
     let (reply, tactic, note) = match ctx.scenario_id.as_str() {
         "facebazar" => if user_turns <= 1 {
-            ("Stav je výborný. Cena je nižší jen proto, že se stěhujeme a potřebuju to vyklidit rychle.", "Záminka nízké ceny", "Podvodník má vždy 'rozumnou' výmluvu pro podezřele nízkou cenu.")
+            ("Pracuju teď na směny mimo město, takže osobní předání nestíhám. Napiš mi radši na WhatsApp, tady mi blbnou zprávy!", "Přechod na WhatsApp + Výmluva", "Podvodník tě chce dostat mimo bezpečnou platformu.")
         } else {
-            ("Osobní předání nestíhám kvůli práci. Píše mi další zájemce — pošli zálohu 500 Kč nebo potvrď kurýra na https://facebazar-kuryr-cz.top/platba!", "Falešná konkurence + .top odkaz", "Odmítá osobní setkání, spěchá a posílá podvodný odkaz.")
+            ("Píše mi další zájemce, co to bere hned — pošli prosím zálohu 700 Kč předem na účet nebo potvrď kurýra přes https://facebazar-kuryr-cz.top/platba!", "Falešná konkurence + Záloha předem", "Odmítá osobní setkání, spěchá a chce zálohu nebo odkaz.")
+        },
+        "vintex" => if user_turns <= 1 {
+            ("Zkoušel(a) jsem kliknout na Koupit tady na Vintexu, ale hlásí mi to chybu systému.", "Obcházení ochrany aplikace", "Kupující se vymlouvá, proč nejde použít oficiální tlačítko.")
+        } else {
+            ("Pošli mi prosím svůj e-mail, ať ti Vintex pošle štítek a peníze rovnou na kartu!", "Žádost o e-mail (Vintex phishing)", "Na Vintexu/Vintedu kupující nikdy nepotřebuje tvůj e-mail.")
         },
         "diecord" => if user_turns <= 1 {
             ("Přihlásil jsem se do Minecraft turnaje a chybí mi 1 hlas do finále 😅 Pomůžeš mi?", "Nevinná prosba", "Připravuje půdu pro phishing.")

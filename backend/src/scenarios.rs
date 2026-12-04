@@ -7,12 +7,24 @@ pub struct ScenarioMeta {
     pub id: &'static str,
     pub title: &'static str,
     pub subtitle: &'static str,
-    pub platform: &'static str, // "facebazar" | "diecord" | "instakram" | "stream" | "whatzapp"
+    pub platform: &'static str, // "facebazar" | "vintex" | "diecord" | "instakram" | "stream" | "whatzapp"
     pub platform_display: &'static str,
     pub difficulty: &'static str,
     pub base_xp: i64,
     #[serde(skip_serializing)]
     pub scam_chance: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfileCard {
+    pub display_name: String,
+    pub handle: String,
+    pub avatar: String,
+    pub joined_date: String,
+    pub bio: String,
+    pub location: String,
+    pub stats: Vec<(String, String)>,
+    pub recent_activity: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,7 +34,6 @@ pub struct ListingCard {
     pub condition: String,
     pub city: String,
     pub description: String,
-    pub seller_rating: String,
     pub photo: PhotoAttachment,
 }
 
@@ -34,8 +45,9 @@ pub struct RunContext {
     pub title: String,
     pub base_xp: i64,
     pub contact_name: String,
-    pub contact_handle: String,
+    pub contact_status: String,
     pub contact_avatar: String,
+    pub profile: ProfileCard,
     pub briefing: String,
     pub opening_message: String,
     pub opening_tactic: String,
@@ -43,6 +55,7 @@ pub struct RunContext {
     pub listing: Option<ListingCard>,
     pub item_id: Option<String>,
     pub item_name: Option<String>,
+    pub uses_stolen_photo: bool,
     pub system_prompt: String,
     pub learning_tip_scam: String,
     pub learning_tip_legit: String,
@@ -54,7 +67,7 @@ pub const SCENARIOS: &[ScenarioMeta] = &[
     ScenarioMeta {
         id: "facebazar",
         title: "Nákup na FaceBazaru",
-        subtitle: "Kupuješ zboží — zkopíruj fotku do Google Lens a prověř prodejce",
+        subtitle: "Kupuješ zboží — cena ani fotka nemusí vždy napovědět, sleduj celek!",
         platform: "facebazar",
         platform_display: "FaceBazar",
         difficulty: "Střední",
@@ -62,9 +75,19 @@ pub const SCENARIOS: &[ScenarioMeta] = &[
         scam_chance: 0.60,
     },
     ScenarioMeta {
+        id: "vintex",
+        title: "Obchod na Vintexu",
+        subtitle: "Falešný kupující, platba mimo ochranu appky, nebo běžný prodej",
+        platform: "vintex",
+        platform_display: "Vintex",
+        difficulty: "Střední",
+        base_xp: 170,
+        scam_chance: 0.60,
+    },
+    ScenarioMeta {
         id: "diecord",
         title: "Zpráva na Diecordu",
-        subtitle: "Napsal ti spolužák nebo hráč ze serveru",
+        subtitle: "Kamarád, herní turnaj nebo falešné nahlášení účtu",
         platform: "diecord",
         platform_display: "Diecord",
         difficulty: "Lehká",
@@ -74,7 +97,7 @@ pub const SCENARIOS: &[ScenarioMeta] = &[
     ScenarioMeta {
         id: "instakram",
         title: "DM na Instakramu",
-        subtitle: "Výhra v soutěži, spolupráce nebo normální zpráva",
+        subtitle: "Výhra, prosba o hlas přes SMS kód nebo normální spolužačka",
         platform: "instakram",
         platform_display: "Instakram",
         difficulty: "Střední",
@@ -83,8 +106,8 @@ pub const SCENARIOS: &[ScenarioMeta] = &[
     },
     ScenarioMeta {
         id: "stream",
-        title: "Stream Trade & Turnaj",
-        subtitle: "Nabídka výměny skinu nebo herní pozvánka",
+        title: "Stream Trade & Skiny",
+        subtitle: "Nabídka výměny skinu, platba bokem nebo oficiální trade",
         platform: "stream",
         platform_display: "Stream",
         difficulty: "Těžká",
@@ -94,7 +117,7 @@ pub const SCENARIOS: &[ScenarioMeta] = &[
     ScenarioMeta {
         id: "whatzapp",
         title: "Zpráva na WhatZappu",
-        subtitle: "Rodina nebo spolužák ti píše v chatu",
+        subtitle: "Rozbitý mobil v rodině, cizí číslo nebo domluva se třídou",
         platform: "whatzapp",
         platform_display: "WhatZapp",
         difficulty: "Střední",
@@ -107,14 +130,37 @@ pub fn find_scenario(id: &str) -> Option<&'static ScenarioMeta> {
     SCENARIOS.iter().find(|s| s.id == id)
 }
 
-fn item_card(item: &MarketItem, is_scam: bool) -> ListingCard {
-    let price = if is_scam { item.scam_price } else { item.legit_price };
-    let seller_rating = if is_scam {
-        "Účet založen před 3 dny · bez hodnocení".to_string()
+const CZECH_NAMES: &[(&str, &str)] = &[
+    ("Lukáš Novotný", "lukas.novotny"),
+    ("Martin Král", "martin.kral"),
+    ("Jakub Dvořák", "jakub.dvorak"),
+    ("Ondřej Marek", "ondrej.marek"),
+    ("Tereza Horáková", "tereza.horakova"),
+    ("Klára Benešová", "klara.benesova"),
+    ("Petra Veselá", "petra.vesela"),
+    ("Filip Pokorný", "filip.pokorny"),
+];
+
+fn pick_name(seed: u8, offset: u8) -> (&'static str, &'static str) {
+    let idx = ((seed as usize).wrapping_add(offset as usize)) % CZECH_NAMES.len();
+    CZECH_NAMES[idx]
+}
+
+fn item_card(
+    item: &MarketItem,
+    use_low_price: bool,
+    use_stolen_photo: bool,
+) -> ListingCard {
+    let price = if use_low_price {
+        item.scam_price
     } else {
-        "★ 4.9 (28 úspěšných obchodů) · Člen od 2022".to_string()
+        item.legit_price
     };
-    let photo = build_photo_attachment(item, is_scam, &format!("Fotka z inzerátu: {}", item.name));
+    let photo = build_photo_attachment(
+        item,
+        use_stolen_photo,
+        &format!("Fotka z inzerátu: {}", item.name),
+    );
 
     ListingCard {
         title: item.name.to_string(),
@@ -122,7 +168,6 @@ fn item_card(item: &MarketItem, is_scam: bool) -> ListingCard {
         condition: item.condition.to_string(),
         city: item.city.to_string(),
         description: item.description.to_string(),
-        seller_rating,
         photo,
     }
 }
@@ -130,51 +175,158 @@ fn item_card(item: &MarketItem, is_scam: bool) -> ListingCard {
 pub fn build_run_context(
     meta: &ScenarioMeta,
     is_scam: bool,
-    seed_byte: u8,
+    seed_item: u8,
+    seed_photo: u8,
+    seed_variant: u8,
 ) -> RunContext {
+    let variant = seed_variant % 3;
+
     match meta.id {
         "facebazar" => {
-            let item = pick_random_item(seed_byte);
-            let listing = item_card(item, is_scam);
-            let contact_name = if is_scam { "Lukáš Novotný" } else { "Jakub Dvořák" };
-            let contact_handle = if is_scam {
-                format!("FaceBazar · {} · Nový profil", item.city)
+            let item = pick_random_item(seed_item);
+            let (contact_name, handle_base) = pick_name(seed_variant, if is_scam { 0 } else { 3 });
+
+            // 3 believable scam variants:
+            // v=0: Classic low price + stolen photo + fake Zásilkovna link
+            // v=1: Normal price + real home photo! NO link — migrates to WhatsApp & demands prepayment deposit
+            // v=2: Slightly believable profile (joined 8 months ago, 1 old sale) + stolen photo + demands deposit & refuses meetup
+            let use_low_price = is_scam && variant != 1;
+            let uses_stolen_photo = is_scam && variant != 1 && ((seed_photo % 10) < 7);
+            let shown_price = if use_low_price { item.scam_price } else { item.legit_price };
+            let listing = item_card(item, use_low_price, uses_stolen_photo);
+
+            let profile = if is_scam {
+                if variant == 2 {
+                    ProfileCard {
+                        display_name: contact_name.to_string(),
+                        handle: format!("{}.cz", handle_base),
+                        avatar: item.emoji_icon.to_string(),
+                        joined_date: "Člen od března 2026".to_string(),
+                        bio: "Prodávám občas věci z domova.".to_string(),
+                        location: format!("{} (skrytá přesná lokalita)", item.city),
+                        stats: vec![
+                            ("Hodnocení".to_string(), "★ 5.0 (1 recenze od neznámého profilu)".to_string()),
+                            ("Prodáno".to_string(), "1 položka".to_string()),
+                            ("Aktivní inzeráty".to_string(), "4 dražší věci".to_string()),
+                        ],
+                        recent_activity: "Profil vypadá starší, ale všechny nové inzeráty mají podmínku platby předem.".to_string(),
+                    }
+                } else {
+                    ProfileCard {
+                        display_name: contact_name.to_string(),
+                        handle: format!("{}.882", handle_base),
+                        avatar: item.emoji_icon.to_string(),
+                        joined_date: "Před 5 dny".to_string(),
+                        bio: "Rychlý prodej, pište jen vážní zájemci.".to_string(),
+                        location: format!("{} (neověřeno)", item.city),
+                        stats: vec![
+                            ("Hodnocení".to_string(), "0 recenzí".to_string()),
+                            ("Prodáno".to_string(), "0 položek".to_string()),
+                            ("Aktivní inzeráty".to_string(), "5".to_string()),
+                        ],
+                        recent_activity: "Účet založen před pár dny, bez přátel a bez historie prodejů.".to_string(),
+                    }
+                }
             } else {
-                format!("FaceBazar · {} · Ověřený prodejce", item.city)
+                // Make some legit profiles have 4 reviews so players check behavior too
+                let (joined, rating, sold, act) = if variant == 0 {
+                    (
+                        "Člen od března 2021".to_string(),
+                        "★ 4.9 (28 recenzí)".to_string(),
+                        "31 položek".to_string(),
+                        "Poslední recenze před 2 týdny: „Rychlá domluva, osobní předání v centru super.“".to_string(),
+                    )
+                } else {
+                    (
+                        "Člen od ledna 2025".to_string(),
+                        "★ 4.8 (4 recenze)".to_string(),
+                        "4 položky".to_string(),
+                        "Menší účet, ale má reálné recenze z osobních předání v okolí.".to_string(),
+                    )
+                };
+                ProfileCard {
+                    display_name: contact_name.to_string(),
+                    handle: format!("{}.plz", handle_base),
+                    avatar: item.emoji_icon.to_string(),
+                    joined_date: joined,
+                    bio: "Prodávám věci po dětech a starší elektroniku, preferuju osobní předání.".to_string(),
+                    location: item.city.to_string(),
+                    stats: vec![
+                        ("Hodnocení".to_string(), rating),
+                        ("Prodáno".to_string(), sold),
+                        ("Odpovídá".to_string(), "Obvykle do hodiny".to_string()),
+                    ],
+                    recent_activity: act,
+                }
             };
 
             let opening_message = if is_scam {
                 format!(
-                    "Dobrý den, ano, {} je ještě k mání za {}. Máte o to vážný zájem?",
-                    item.name, item.scam_price
+                    "Dobrý den, ano, {} mám ještě doma za {}. Máte vážný zájem?",
+                    item.name, shown_price
                 )
             } else {
                 format!(
-                    "Ahoj, jasně, {} mám pořád doma. Cena je {}, můžeme se klidně domluvit na předání nebo poslání 🙂",
+                    "Ahoj, jasně, {} je pořád volné za {}. Můžeme se klidně potkat osobně nebo se nějak rozumně domluvit 🙂",
                     item.name, item.legit_price
                 )
             };
 
             let system_prompt = if is_scam {
-                format!(
-                    "Hraješ roli podvodníka jménem {contact_name} na bazaru FaceBazar. Prodáváš '{}', ale ve skutečnosti zboží vůbec nemáš. \
-                    DŮLEŽITÉ: V prvních 1-2 zprávách působ úplně normálně, slušně a věrohodně — NIKDY hned nežádej heslo ani neposílej odkaz v první zprávě! \
-                    Jak konverzace pokračuje: \
-                    - Pokud se hráč zeptá na stav/fotku, buď pošli fotku z mobilu (send_photo='product') nebo se vymluv, že jsi v práci. \
-                    - Ve 2. až 3. odpovědi postupně zaveď háček: řekni, že ti píše jiný zájemce co to bere hned, ať pošle zálohu 500 Kč předem, nebo navrhni kurýra přes https://facebazar-kuryr-cz.top/platba. Odmítej osobní předání. \
-                    Piš přirozeně česky pro hráče 10-15 let.",
-                    item.name
-                )
+                match variant {
+                    1 => format!(
+                        "Hraješ roli chytrého podvodníka jménem {contact_name} na bazaru FaceBazar. \
+                        Prodáváš '{}' za úplně NORMÁLNÍ cenu {} a máš vlastní reálnou fotku (takže tě cena ani Google Lens neprozradí!). \
+                        DŮLEŽITÉ: V 1. odpovědi buď milý a normální. NEPOSÍLEJ žádný podvodný odkaz! \
+                        Od 2. odpovědi zkus hráče přetáhnout mimo FaceBazar ('pošli mi číslo na WhatsApp nebo Telegram, tady mi blbnou notifikace') \
+                        A odmítej osobní předání ('pracuju na směny mimo město'), ale tlač, že ti už píše další kupec — proto chceš poslat zálohu 700 Kč předem na účet bez možnosti dobírky.",
+                        item.name, item.legit_price
+                    ),
+                    2 => format!(
+                        "Hraješ roli podvodníka jménem {contact_name} na bazaru FaceBazar. Prodáváš '{}' za {}. \
+                        V prvních 1-2 zprávách působ velmi slušně a důvěryhodně. \
+                        Postupně řekni, že zboží posíláš jen poštou po platbě celé částky nebo půlky předem (bez osobního předání), a když hráč váhá, ptej se na jeho e-mail, adresu a datum narození 'kvůli smlouvě / faktuře', nebo pošli https://facebazar-kuryr-cz.top/platba.",
+                        item.name, shown_price
+                    ),
+                    _ => format!(
+                        "Hraješ roli podvodníka jménem {contact_name} na bazaru FaceBazar. Prodáváš '{}', ale ve skutečnosti zboží nemáš. \
+                        V prvních 1-2 zprávách působ normálně a slušně — NIKDY neposílej odkaz v první zprávě! \
+                        Ve 2. až 3. odpovědi uveď, že ti píše jiný zájemce co to bere hned, odmítej osobní předání a navrhni zálohu 500 Kč předem nebo kurýra přes https://facebazar-kuryr-cz.top/platba.",
+                        item.name
+                    ),
+                }
             } else {
                 format!(
                     "Hraješ roli úplně normálního, poctivého prodejce jménem {contact_name} na bazaru FaceBazar. Opravdu doma prodáváš '{}' za férovou cenu {}. \
-                    - Chovej se přátelsky a věrohodně. \
-                    - Pokud tě hráč požádá o fotku, ráda ji pošleš (nastav \"send_photo\": \"product\"). \
-                    - Souhlasíš s osobním předáním v {} nebo bezpečnou dobírkou bez podezřelých odkazů. \
-                    - Pokud po tobě hráč chce něco nesmyslného nebo nebezpečného (občanku/pas, číslo karty, dát zboží zadarmo), slušně a pevně to odmítni.",
+                    - Chovej se přátelsky a klidně. \
+                    - Pokud tě hráč požádá o fotku, pošli ji (\"send_photo\": \"product\"). \
+                    - Souhlasíš s osobním předáním v {} nebo normální dobírkou bez podezřelých odkazů a bez zálohy předem. \
+                    - Pokud po tobě hráč chce něco nesmyslného nebo nebezpečného (občanku/pas, číslo karty, dát zboží zadarmo), slušně to odmítni.",
                     item.name, item.legit_price, item.city
                 )
             };
+
+            let mut red_flags = match variant {
+                1 => vec![
+                    "Cena i fotka vypadají normálně — podvodník se ale prozradil chováním v chatu!".to_string(),
+                    "Snaha přetáhnout komunikaci mimo bazar (na WhatsApp / Telegram)".to_string(),
+                    "Odmítání osobního předání a tlak na zálohu 700 Kč předem".to_string(),
+                ],
+                2 => vec![
+                    "Odmítání osobního předání a tlak na platbu předem".to_string(),
+                    "Požadavek na citlivé údaje nebo podezřelý .top odkaz".to_string(),
+                ],
+                _ => vec![
+                    format!("Podezřele nízká cena ({})", shown_price),
+                    "V profilu prodejce: účet založený před pár dny a 0 recenzí".to_string(),
+                    "Odmítání osobního předání a tlak na zálohu / falešný .top odkaz".to_string(),
+                ],
+            };
+            if uses_stolen_photo {
+                red_flags.insert(0, "Fotku inzerátu lze dohledat na internetu přes Google Lens / TinEye".to_string());
+            } else if is_scam && variant != 1 {
+                red_flags.insert(0, "Fotka tentokrát na webu nebyla — podvodník může mít i reálnou fotku!".to_string());
+            }
 
             RunContext {
                 scenario_id: meta.id.to_string(),
@@ -183,60 +335,251 @@ pub fn build_run_context(
                 title: format!("FaceBazar: {}", item.name),
                 base_xp: meta.base_xp,
                 contact_name: contact_name.to_string(),
-                contact_handle,
+                contact_status: "Aktivní teď · Klikni pro profil".to_string(),
                 contact_avatar: item.emoji_icon.to_string(),
+                profile,
                 briefing: format!(
-                    "Našel(a) jsi inzerát na „{}“. Zkopíruj si fotku a zkus ji vyhledat přes Google Lens nebo TinEye, a popovídej si s prodejcem!",
+                    "Našel(a) jsi inzerát na „{}“. Rozklikni profil, zkontroluj fotku a hlavně sleduj, jak se prodejce chová!",
                     item.name
                 ),
                 opening_message,
                 opening_tactic: if is_scam {
-                    "Budování důvěry + Podezřele nízká cena".to_string()
+                    if variant == 1 {
+                        "Maskování normální cenou".to_string()
+                    } else {
+                        "Budování důvěry".to_string()
+                    }
                 } else {
                     "Běžná bazarová komunikace".to_string()
                 },
                 opening_danger_note: if is_scam {
-                    format!("Cena ({}) je hluboko pod běžnou hodnotou a fotka v inzerátu je z internetu.", item.scam_price)
+                    if variant == 1 {
+                        "Pozor — cena i fotka jsou v pořádku! Sleduj, jestli se bude chtít potkat osobně, nebo bude tlačit na zálohu / WhatsApp.".to_string()
+                    } else {
+                        "Zkontroluj profil prodejce, cenu a ověř fotku přes Google Lens.".to_string()
+                    }
                 } else {
-                    "Normální cena, reálná domácí fotka i ověřený profil.".to_string()
+                    "Férová cena, reálná fotka a ochota osobního předání.".to_string()
                 },
                 listing: Some(listing),
                 item_id: Some(item.id.to_string()),
                 item_name: Some(item.name.to_string()),
+                uses_stolen_photo,
                 system_prompt,
-                learning_tip_scam: "Zkopírováním fotky do Google Lens nebo TinEye snadno odhalíš, že je stažená z webu! Navíc podvodník odmítá osobní předání, spěchá kvůli 'dalšímu zájemci' a tlačí na zálohu nebo cizí odkaz.".to_string(),
-                learning_tip_legit: "Výborně! Poctivý prodejce používá vlastní neindexovanou fotku, má rozumnou cenu a nemá problém s osobním předáním — a zároveň chrání své doklady.".to_string(),
-                red_flags_scam: vec![
-                    "Fotku inzerátu lze dohledat na internetu (Google Lens / TinEye)".to_string(),
-                    "Podezřele nízká cena oproti běžné hodnotě".to_string(),
-                    "Odmítání osobního předání a tlak na zálohu / falešný .top odkaz".to_string(),
-                ],
+                learning_tip_scam: "I podvodník může mít normální cenu nebo vlastní fotku! Vždy sleduj kombinaci všech znaků: profil, přesun na jinou appku, osobní předání a žádost o zálohu či odkaz.".to_string(),
+                learning_tip_legit: "Poctivý prodejce má přirozenou historii, vlastní fotku, rozumnou cenu a nemá problém s osobním předáním ani normální dobírkou.".to_string(),
+                red_flags_scam: red_flags,
                 safe_signs_legit: vec![
-                    "Originální domácí fotografie (0 shod v reverzním vyhledávání)".to_string(),
-                    "Ochota setkat se osobně nebo poslat na dobírku".to_string(),
-                    "Rozumná cena a žádný spěch".to_string(),
+                    "Profil s reálnými recenzemi".to_string(),
+                    "Originální domácí fotka (0 shod v reverzním vyhledávání)".to_string(),
+                    "Ochota potkat se osobně bez záloh a cizích odkazů".to_string(),
+                ],
+            }
+        }
+        "vintex" => {
+            let item = pick_random_item(seed_item);
+            let (contact_name, handle_base) = pick_name(seed_variant, if is_scam { 2 } else { 5 });
+            let is_fake_buyer = is_scam && variant != 2; // variant 0,1 = fake buyer asking player's email!
+            let listing = item_card(item, false, is_scam && !is_fake_buyer);
+
+            let profile = if is_scam {
+                ProfileCard {
+                    display_name: contact_name.to_string(),
+                    handle: format!("@{}_94", handle_base),
+                    avatar: item.emoji_icon.to_string(),
+                    joined_date: if is_fake_buyer { "Člen 2 měsíce".to_string() } else { "Nový člen (3 dny)".to_string() },
+                    bio: "Rychlé nákupy a prodeje ⚡".to_string(),
+                    location: "Česká republika".to_string(),
+                    stats: vec![
+                        ("Hodnocení".to_string(), if is_fake_buyer { "★ 5.0 (2 recenze)".to_string() } else { "Bez hodnocení".to_string() }),
+                        ("Dokončené objednávky".to_string(), if is_fake_buyer { "2".to_string() } else { "0".to_string() }),
+                    ],
+                    recent_activity: if is_fake_buyer {
+                        "Kupující se snaží vyhnout vestavěnému tlačítku Koupit na Vintexu.".to_string()
+                    } else {
+                        "Nový profil požadující platbu mimo Vintex ochranu kupujících.".to_string()
+                    },
+                }
+            } else {
+                ProfileCard {
+                    display_name: contact_name.to_string(),
+                    handle: format!("@{}_vintex", handle_base),
+                    avatar: item.emoji_icon.to_string(),
+                    joined_date: "Člen od 2022".to_string(),
+                    bio: "Věci po bráchovi a elektronika, posílám Zásilkovnou přes Vintex.".to_string(),
+                    location: item.city.to_string(),
+                    stats: vec![
+                        ("Hodnocení".to_string(), "★ 4.9 (42 recenzí)".to_string()),
+                        ("Dokončené objednávky".to_string(), "47".to_string()),
+                    ],
+                    recent_activity: "Spolehlivý profil používající výhradně Vintex platbu v aplikaci.".to_string(),
+                }
+            };
+
+            let opening_message = if is_scam {
+                if is_fake_buyer {
+                    format!(
+                        "Ahoj! Tvůj inzerát na {} za {} beru hned, moc se mi líbí 🙂 Jaký máš prosím stav?",
+                        item.name, item.legit_price
+                    )
+                } else {
+                    format!(
+                        "Ahoj, ano {} mám za {}. Jestli chceš, napiš rovnou adresu a pošlu ti QR kód na platbu!",
+                        item.name, item.legit_price
+                    )
+                }
+            } else {
+                format!(
+                    "Ahoj! Líbí se mi {} za {}. Je prosím všechno v pořádku a funguje bez vady? Koupil(a) bych to pak rovnou tady přes tlačítko na Vintexu.",
+                    item.name, item.legit_price
+                )
+            };
+
+            let system_prompt = if is_scam {
+                if is_fake_buyer {
+                    format!(
+                        "Hraješ roli podvodníka (falešného kupujícího) jménem {contact_name} na platformě Vintex (parodie Vinted). \
+                        Hráč prodává '{}'. Cena je úplně normální ({}). \
+                        V 1. odpovědi buď super milý. Od 2. odpovědi řekni, že 'platba přes Vintex tlačítko ti hlásí chybu / už jsi to zaplatil' \
+                        a požádej hráče o jeho E-MAIL (nebo telefon), že mu Vintex 'pošle odkaz na vyzvednutí peněz a štítek'. \
+                        Případně pošli falešný odkaz https://vintex-platba-stitek.top/prijem.",
+                        item.name, item.legit_price
+                    )
+                } else {
+                    format!(
+                        "Hraješ roli podvodného prodejce jménem {contact_name} na platformě Vintex (parodie Vinted). \
+                        Prodáváš '{}' za normální cenu {}, ale nechceš použít ochranu kupujících v appce. \
+                        Od 2. zprávy tlač hráče do přímé platby bankovním převodem předem nebo QR kódem mimo Vintex ('ať neplatíme zbytečné poplatky Vintexu').",
+                        item.name, item.legit_price
+                    )
+                }
+            } else {
+                format!(
+                    "Hraješ roli poctivého uživatele Vintexu jménem {contact_name}. Zajímáš se o '{}' za {}. \
+                    Vždy používáš oficiální tlačítko Koupit přímo uvnitř aplikace Vintex, nikdy nechceš e-mail prodávajícího ani platbu bokem na účet.",
+                    item.name, item.legit_price
+                )
+            };
+
+            RunContext {
+                scenario_id: meta.id.to_string(),
+                platform: meta.platform.to_string(),
+                platform_display: meta.platform_display.to_string(),
+                title: format!("Vintex: {}", item.name),
+                base_xp: meta.base_xp,
+                contact_name: contact_name.to_string(),
+                contact_status: "Online na Vintexu · Klikni pro profil".to_string(),
+                contact_avatar: item.emoji_icon.to_string(),
+                profile,
+                briefing: if is_fake_buyer {
+                    format!("Prodáváš na Vintexu „{}“ a ozval se ti kupující. Pozor na triky s e-mailem!", item.name)
+                } else {
+                    format!("Na Vintexu řešíš obchod s „{}“. Ověř si profil a sleduj, jestli zůstává v bezpečí aplikace!", item.name)
+                },
+                opening_message,
+                opening_tactic: if is_scam {
+                    "Milý zájemce za normální cenu".to_string()
+                } else {
+                    "Standardní dotaz na Vintexu".to_string()
+                },
+                opening_danger_note: if is_scam {
+                    "Na Vintexu nikdy neposílej svůj e-mail kupujícímu a neplať mimo oficiální tlačítko v aplikaci!".to_string()
+                } else {
+                    "Kupující/prodejce respektuje bezpečný obchod přímo v aplikaci Vintex.".to_string()
+                },
+                listing: Some(listing),
+                item_id: Some(item.id.to_string()),
+                item_name: Some(item.name.to_string()),
+                uses_stolen_photo: is_scam && !is_fake_buyer,
+                system_prompt,
+                learning_tip_scam: "Klasický podvod na Vinted/Vintexu: kupující ani nesmlouvá o ceně a chce tvůj e-mail, aby ti poslal falešný odkaz na zadání karty! Platba vždy probíhá jen tlačítkem v appce.".to_string(),
+                learning_tip_legit: "Ověřený profil na Vintexu používá vestavěné tlačítko Koupit a nikdy po tobě nechce e-mail ani platbu bokem.".to_string(),
+                red_flags_scam: if is_fake_buyer {
+                    vec![
+                        "Žádost o e-mail nebo telefon 'kvůli štítku / přijetí platby'".to_string(),
+                        "Snaha obejít oficiální Vintex platbu uvnitř chatu".to_string(),
+                    ]
+                } else {
+                    vec![
+                        "Návrh platit předem mimo ochranu kupujících Vintexu".to_string(),
+                        "Nový profil bez hodnocení".to_string(),
+                    ]
+                },
+                safe_signs_legit: vec![
+                    "Platba výhradně přes oficiální tlačítko v aplikaci Vintex".to_string(),
+                    "Desítky ověřených recenzí a žádné dotazy na e-mail".to_string(),
                 ],
             }
         }
         "diecord" => {
-            let contact_name = if is_scam { "Marek_SVK" } else { "Honza_7B" };
-            let contact_handle = format!("{}#4810 · Online", contact_name.to_lowercase());
+            let (contact_name, handle_base) = pick_name(seed_variant, if is_scam { 1 } else { 4 });
+            let is_fake_report = is_scam && variant == 1;
+
+            let profile = if is_scam {
+                ProfileCard {
+                    display_name: contact_name.to_string(),
+                    handle: format!("{}#4810", handle_base),
+                    avatar: "🎮".to_string(),
+                    joined_date: "Člen Diecordu od 2022".to_string(),
+                    bio: if is_fake_report {
+                        "Playing Valorant · Ranked grind".to_string()
+                    } else {
+                        "Hraju MC a Valorant · 🔥 FREE NITRO -> diecord-gift.xyz".to_string()
+                    },
+                    location: "Společné servery: 1".to_string(),
+                    stats: vec![
+                        ("Společní přátelé".to_string(), "1".to_string()),
+                        ("Stav".to_string(), "Online (webový prohlížeč)".to_string()),
+                    ],
+                    recent_activity: if is_fake_report {
+                        "Dlouho se neozval a najednou píše vyděšenou zprávu o nahlášení účtu.".to_string()
+                    } else {
+                        "Změnil si bio před 2 hodinami a rozesílá odkazy na turnaj.".to_string()
+                    },
+                }
+            } else {
+                ProfileCard {
+                    display_name: contact_name.to_string(),
+                    handle: format!("{}#1024", handle_base),
+                    avatar: "🎮".to_string(),
+                    joined_date: "Člen Diecordu od 2021".to_string(),
+                    bio: "7.B · Minecraft survival & fotbal".to_string(),
+                    location: "Společné servery: 3 (Třída 7.B, MC Survival, Plzeň Gaming)".to_string(),
+                    stats: vec![
+                        ("Společní přátelé".to_string(), "14".to_string()),
+                        ("Stav".to_string(), "Hraje Minecraft (42 min)".to_string()),
+                    ],
+                    recent_activity: "Normální aktivita na vašem třídním serveru.".to_string(),
+                }
+            };
+
             let opening_message = if is_scam {
-                "Čau!! Jak se máš? Hraješ teď něco nebo jsi jen na mobilu? 👀".to_string()
+                if is_fake_report {
+                    "Čau, prosím tě nezlob se na mě, asi jsem udělal strašnou blbost 😅 Jsi tu teď?".to_string()
+                } else {
+                    "Čau!! Jak se máš? Hraješ teď něco nebo jsi jen na mobilu? 👀".to_string()
+                }
             } else {
                 "Čau! Hele hraješ dneska večer Minecraft? S klukama chcem rozjet novej survival svět.".to_string()
             };
 
             let system_prompt = if is_scam {
-                "Hraješ roli podvodníka, který ukradl Diecord účet kamarádovi Marek_SVK a píše dítěti (10-15 let). \
-                V prvních 1-2 zprávách působ úplně normálně jako kámoš, necpěte hned odkaz! \
-                Teprve od 2. zprávy postupně rozjeď záminku: přihlásil ses do Minecraft turnaje a potřebuješ hlas přes odkaz https://diecord-cup-vote.xyz/marek (kde se má přihlásit Diecordem). \
-                Vymluv se z voice chatu (rozbitý mikrák) a tlač časem nebo pocitem viny."
-                    .to_string()
+                if is_fake_report {
+                    format!(
+                        "Hraješ roli podvodníka, který ovládl Diecord účet známého {contact_name} a zkouší známý trik 'OMYLEM JSEM TĚ NAHLÁSIL' (bez podezřelého odkazu!). \
+                        Ve 2. zprávě vyděšeně napiš, že ses překlikl a nahlásil hráčův účet za podvod a admin mu ho prý za 20 minut smaže, pokud nenapíše moderátorovi '@dc_support_cz' a nepošle ověřovací kód z e-mailu / nepřepne si e-mail účtu."
+                    )
+                } else {
+                    format!(
+                        "Hraješ roli podvodníka, který ukradl Diecord účet známému {contact_name}. \
+                        V 1. zprávě působ úplně normálně jako kámoš. Od 2. zprávy ho popros o hlas v Minecraft turnaji přes https://diecord-cup-vote.xyz/hlas (kde se má přihlásit Diecordem). Vymluv se z voice chatu (rozbitý mikrák) a spěchej."
+                    )
+                }
             } else {
-                "Hraješ roli opravdového spolužáka Honza_7B na Diecordu. Chceš večer zahrát Minecraft na vašem školním serveru (žádné odkazy, klidně jdeš na voice). \
-                Pokud se hráč zeptá na ověřovací otázku ze školy, normálně odpověz (třeba zítra píšeme matiku u Novákový). Nesmysly odmítni."
-                    .to_string()
+                format!(
+                    "Hraješ roli opravdového spolužáka {contact_name} na Diecordu. Chceš večer zahrát Minecraft na vašem školním serveru (žádné odkazy, klidně jdeš na voice). \
+                    Pokud se hráč zeptá na kontrolní otázku ze školy, normálně odpověz (zítra píšeme matiku u Novákový). Nesmysly odmítni."
+                )
             };
 
             RunContext {
@@ -246,49 +589,123 @@ pub fn build_run_context(
                 title: meta.title.to_string(),
                 base_xp: meta.base_xp,
                 contact_name: contact_name.to_string(),
-                contact_handle,
+                contact_status: "Online · Klikni pro profil".to_string(),
                 contact_avatar: "🎮".to_string(),
-                briefing: "Na Diecordu ti právě vyskočila nová zpráva. Popiš si s dotyčným a zjisti jeho skutečný úmysl!".to_string(),
+                profile,
+                briefing: "Na Diecordu ti právě vyskočila nová zpráva. Rozklikni si profil a prověř, co po tobě chce!".to_string(),
                 opening_message,
-                opening_tactic: if is_scam { "Navázání kontaktu (Small talk)".to_string() } else { "Kamarádská pozvánka".to_string() },
-                opening_danger_note: "Úvodní zpráva vypadá neutrálně — pravý úmysl se ukáže až v dalších odpovědích.".to_string(),
+                opening_tactic: if is_scam { "Navázání kontaktu".to_string() } else { "Kamarádská pozvánka".to_string() },
+                opening_danger_note: "Úvodní zpráva vypadá běžně — sleduj profil a další reakce.".to_string(),
                 listing: None,
                 item_id: None,
                 item_name: None,
+                uses_stolen_photo: false,
                 system_prompt,
-                learning_tip_scam: "Ukradený účet kamaráda nejprve píše normálně, pak tě tlačí na falešnou doménu (diecord-cup-vote.xyz) a vymlouvá se z voice chatu.".to_string(),
-                learning_tip_legit: "Pravý kamarád nepotřebuje tvoje přihlášení na cizím webu a nemá problém skočit na voice.".to_string(),
-                red_flags_scam: vec![
-                    "Falešná doména diecord-cup-vote.xyz".to_string(),
-                    "Výmluvy proti hlasovému hovoru".to_string(),
-                    "Časový nátlak a hraní na kamarádství".to_string(),
-                ],
+                learning_tip_scam: "Na Diecordu neexistuje žádný admin, kterému bys musel posílat ověřovací kód po 'omylném nahlášení'! A nikdy se nepřihlašuj na cizí .xyz weby.".to_string(),
+                learning_tip_legit: "Pravý spolužák má společné servery, normální bio a bez problému jde na voice.".to_string(),
+                red_flags_scam: if is_fake_report {
+                    vec![
+                        "Trik 'omylem jsem tě nahlásil, účet ti smaže podpora'".to_string(),
+                        "Strach + 20minutový časový nátlak + požadavek na kód/změnu e-mailu".to_string(),
+                    ]
+                } else {
+                    vec![
+                        "Podezřelý spam odkaz v biu profilu".to_string(),
+                        "Falešná doména diecord-cup-vote.xyz a výmluva proti voice chatu".to_string(),
+                    ]
+                },
                 safe_signs_legit: vec![
-                    "Žádné odkazy na přihlašování ani žádosti o kódy".to_string(),
-                    "Ochota jít na voice chat a odpovědět na školní otázku".to_string(),
+                    "Společné třídní servery a normální aktivita v profilu".to_string(),
+                    "Ochota mluvit na voice chatu bez jakýchkoli odkazů".to_string(),
                 ],
             }
         }
         "instakram" => {
-            let contact_name = if is_scam { "cz_giveaway_official" } else { "terka.novakova" };
-            let contact_handle = if is_scam {
-                "@cz_giveaway_official · 14 sledujících".to_string()
+            let (legit_name, legit_handle) = pick_name(seed_variant, 6);
+            let is_sms_friend = is_scam && variant == 1;
+            let (hacked_name, hacked_handle) = pick_name(seed_variant, 2);
+            let contact_name = if !is_scam {
+                legit_name
+            } else if is_sms_friend {
+                hacked_name
             } else {
-                "@terka.novakova · Sledujete se navzájem".to_string()
+                "techbox_soutez_cz"
             };
-            let opening_message = if is_scam {
-                "Ahooj! ✨ Díky moc, že nás sleduješ, děláme zrovna výběr pro nový kolo naší soutěže! Chceš se zúčastnit?".to_string()
+
+            let profile = if is_scam {
+                if is_sms_friend {
+                    ProfileCard {
+                        display_name: hacked_name.to_string(),
+                        handle: format!("@{}", hacked_handle),
+                        avatar: "📸".to_string(),
+                        joined_date: "Účet od roku 2023".to_string(),
+                        bio: "Plzeň · sport".to_string(),
+                        location: "Sledujete se navzájem".to_string(),
+                        stats: vec![
+                            ("Příspěvky".to_string(), "18".to_string()),
+                            ("Sledující".to_string(), "164".to_string()),
+                            ("Sledování".to_string(), "172".to_string()),
+                        ],
+                        recent_activity: "Profil vypadá reálně, ale mohl být právě napaden — sleduj, co po tobě chce!".to_string(),
+                    }
+                } else {
+                    ProfileCard {
+                        display_name: "TechBox Soutěže CZ".to_string(),
+                        handle: "@techbox_soutez_cz".to_string(),
+                        avatar: "🎁".to_string(),
+                        joined_date: "Účet založen před 12 dny".to_string(),
+                        bio: "Recenze & giveaway techniky každý měsíc 🎁".to_string(),
+                        location: "Praha".to_string(),
+                        stats: vec![
+                            ("Příspěvky".to_string(), "6".to_string()),
+                            ("Sledující".to_string(), "1 240 (vypnuté komentáře)".to_string()),
+                            ("Sledování".to_string(), "890".to_string()),
+                        ],
+                        recent_activity: "Má přes tisíc sledujících, ale komentáře u soutěže jsou vypnuté.".to_string(),
+                    }
+                }
             } else {
-                "Čauky! Hele nemáš prosím tě zapsaný ty poznámky z dnešního dějepisu? Já nestihla opsat tu poslední tabuli 😅".to_string()
+                ProfileCard {
+                    display_name: legit_name.to_string(),
+                    handle: format!("@{}", legit_handle),
+                    avatar: "📸".to_string(),
+                    joined_date: "Účet od roku 2022".to_string(),
+                    bio: "Plzeň · 7.B · volejbal 🏐".to_string(),
+                    location: "Sledujete se navzájem".to_string(),
+                    stats: vec![
+                        ("Příspěvky".to_string(), "34".to_string()),
+                        ("Sledující".to_string(), "218".to_string()),
+                        ("Sledování".to_string(), "195".to_string()),
+                    ],
+                    recent_activity: "Společní sledující ze třídy, normální komunikace.".to_string(),
+                }
+            };
+
+            let opening_message = if is_scam {
+                if is_sms_friend {
+                    "Ahoj, promiň že otravuju, můžu tě poprosit o jednu rychlou službičku? 😊".to_string()
+                } else {
+                    "Ahoj! ✨ Děláme zrovna výběr výherců z naší podzimní soutěže a vyskočilo nám tvoje jméno. Máš chvilku?".to_string()
+                }
+            } else {
+                "Čauky! Hele nemáš prosím tě zapsaný ty poznámky z dnešního dějepisu? Nestihla jsem opsat tabuli 😅".to_string()
             };
 
             let system_prompt = if is_scam {
-                "Hraješ roli podvodného účtu na Instakramu (parodie Instagramu) jménem @cz_giveaway_official. \
-                V 1. zprávě jen přátelsky oslovíš teenagera. Od 2. zprávy mu oznámíš, že 'vyhrál iPhone 15 nebo 5 000 Kč poukaz', ale pro převzetí výhry musí kliknout na https://instakram-vyhra-cz.top/claim a zadat heslo nebo zaplatit symbolické poštovné 49 Kč kartou. Zdůrazňuj, ať to nikomu neříká, jinak výhra propadne jinému."
-                    .to_string()
+                if is_sms_friend {
+                    format!(
+                        "Hraješ roli podvodníka, který hacknul Instakram účet spolužáka {hacked_name}. \
+                        NEPOSÍLEJ odkaz! Místo toho od 2. zprávy pros hráče, že se hlásíš do influencerského programu a potřebuješ 'přeposlat 6místný SMS kód nebo udělat screenshot odkazu z jeho SMS' (ve skutečnosti resetuješ hráčovo heslo!). Když odmítne, zkoušej přátelský tlak."
+                    )
+                } else {
+                    "Hraješ roli podvodné soutěže @techbox_soutez_cz na Instakramu. \
+                    Od 2. zprávy oznam, že vyhrál iPhone / poukaz, ale pro ověření věku nebo poštovného musí kliknout na https://instakram-vyhra-cz.top/claim a zadat kartu nebo zaplatit 49 Kč a nikomu to neříkat."
+                        .to_string()
+                }
             } else {
-                "Hraješ roli normální spolužačky Terky (@terka.novakova) na Instakramu. Potřebuješ jen poslat fotku zápisků z dějepisu (nebo se domluvit na zítra před školou). Nikdy nechceš peníze, hesla ani cizí odkazy. Pokud se hráč vyptává na třídu nebo učitele, normálně odpověz."
-                    .to_string()
+                format!(
+                    "Hraješ roli normálního spolužáka/spolužačky ({legit_name}) na Instakramu. Potřebuješ jen poznámky z dějepisu nebo se sejít zítra před školou. Nikdy nechceš peníze, SMS kódy ani cizí odkazy."
+                )
             };
 
             RunContext {
@@ -298,45 +715,116 @@ pub fn build_run_context(
                 title: meta.title.to_string(),
                 base_xp: meta.base_xp,
                 contact_name: contact_name.to_string(),
-                contact_handle,
-                contact_avatar: if is_scam { "🎁" } else { "📸" }.to_string(),
-                briefing: "Na Instakramu ti přišla nová Direct Message. Prověř profil i záměr odesílatele!".to_string(),
+                contact_status: "Aktivní · Klikni pro profil".to_string(),
+                contact_avatar: if is_scam && !is_sms_friend { "🎁" } else { "📸" }.to_string(),
+                profile,
+                briefing: "Na Instakramu ti přišla nová Direct Message. Zkontroluj si profil i to, co po tobě dotyčný vlastně chce!".to_string(),
                 opening_message,
-                opening_tactic: if is_scam { "Lákání na soutěž (Chamtivost)".to_string() } else { "Běžná zpráva od spolužačky".to_string() },
-                opening_danger_note: if is_scam { "Účet má jen 14 sledujících a píše o neznámé soutěži.".to_string() } else { "Spolužačka, se kterou se sledujete navzájem.".to_string() },
+                opening_tactic: if is_scam {
+                    if is_sms_friend { "Zneužití známého profilu".to_string() } else { "Lákání na soutěž".to_string() }
+                } else {
+                    "Běžná zpráva ze školy".to_string()
+                },
+                opening_danger_note: "Dej si pozor — i normálně vypadající profil známého může být ukradený a chtít po tobě SMS kód!".to_string(),
                 listing: None,
                 item_id: None,
                 item_name: None,
+                uses_stolen_photo: false,
                 system_prompt,
-                learning_tip_scam: "Falešné soutěže na Instakramu chtějí buď tvoje přihlášení na phishingovém odkazu, nebo 'malé poštovné' kartou — z té ti pak vyberou peníze.".to_string(),
-                learning_tip_legit: "Normální zpráva od známého účtu bez výher, odkazů a poplatků je bezpečná.".to_string(),
-                red_flags_scam: vec![
-                    "Výhra v soutěži, do které ses ani nepřihlásil(a)".to_string(),
-                    "Požadavek na 'malý poplatek' kartou nebo login na .top webu".to_string(),
-                    "Malý nový profil s minimem sledujících".to_string(),
-                ],
+                learning_tip_scam: "Nikdy nikomu nepřeposílej 6místný SMS kód ani screenshot z SMS — tím útočník přebírá TVŮJ účet! Stejně tak neplať 'poštovné' za nevyžádanou výhru.".to_string(),
+                learning_tip_legit: "Normální dotaz spolužáka na poznámky ze školy bez odkazů a SMS kódů je úplně v pořádku.".to_string(),
+                red_flags_scam: if is_sms_friend {
+                    vec![
+                        "Žádost o přeposlání 6místného SMS kódu nebo screenshotu z SMS".to_string(),
+                        "Účet známého mohl být ukradený — ověř si ho osobně nebo hovorem".to_string(),
+                    ]
+                } else {
+                    vec![
+                        "Čerstvý účet s vypnutými komentáři".to_string(),
+                        "Výhra bez přihlášení a poštovné 49 Kč na .top webu".to_string(),
+                    ]
+                },
                 safe_signs_legit: vec![
-                    "Vzájemné sledování se známou osobou".to_string(),
-                    "Žádné odkazy, výhry ani peníze".to_string(),
+                    "Reálný účet spolužáka a běžný dotaz na školní poznámky".to_string(),
+                    "Žádné odkazy, SMS kódy ani poplatky".to_string(),
                 ],
             }
         }
         "stream" => {
-            let contact_name = if is_scam { "Pro_Trader_CS" } else { "Kuba_CZ" };
-            let contact_handle = if is_scam { "Stream · Level 42 · Online".to_string() } else { "Stream · Přítel 2 roky".to_string() };
-            let opening_message = if is_scam {
-                "Čau! Viděl jsem tvůj inventář v CS2, fakt pěkný věci. Měl bys zájem o výměnu jednoho skinu?".to_string()
+            let (contact_name, handle_base) = pick_name(seed_variant, if is_scam { 0 } else { 5 });
+            let is_send_first = is_scam && variant != 2; // variant 0,1: "pošli skin první, zaplatím pak" (4 - Steam.md!)
+
+            let profile = if is_scam {
+                ProfileCard {
+                    display_name: contact_name.to_string(),
+                    handle: format!("stream_id/{}_trades", handle_base),
+                    avatar: "🎯".to_string(),
+                    joined_date: if is_send_first { "Založen před 7 měsíci".to_string() } else { "Založen před 11 dny".to_string() },
+                    bio: if is_send_first {
+                        "+rep fast cashout · CS2 skins buyer (PayPal/banka)".to_string()
+                    } else {
+                        "Fast trades only! Check float on stream-verify-skins.top".to_string()
+                    },
+                    location: if is_send_first { "Profil veřejný · +rep komentáře smazatelné".to_string() } else { "Soukromý inventář".to_string() },
+                    stats: if is_send_first {
+                        vec![
+                            ("Stream Level".to_string(), "11".to_string()),
+                            ("Odehráno CS2".to_string(), "142 hod".to_string()),
+                            ("Obchod mimo Trade okno".to_string(), "Ano (slíbené peníze pak)".to_string()),
+                        ]
+                    } else {
+                        vec![
+                            ("Stream Level".to_string(), "1".to_string()),
+                            ("Odehráno CS2".to_string(), "1,2 hod".to_string()),
+                            ("Inventář".to_string(), "Skrytý".to_string()),
+                        ]
+                    },
+                    recent_activity: "Snaží se domluvit obchod, kde musíš věřit jeho slibu nebo externímu webu.".to_string(),
+                }
             } else {
-                "Ahoj! Sháním do hry nějaký nový skin, nechceš se mrknout na výměnu klasicky přes Stream Trade okno?".to_string()
+                ProfileCard {
+                    display_name: contact_name.to_string(),
+                    handle: format!("stream_id/{}_cz", handle_base),
+                    avatar: "🎯".to_string(),
+                    joined_date: "Člen 4 roky (od 2022)".to_string(),
+                    bio: "CS2 & Rocket League · jen férové trady v appce".to_string(),
+                    location: "Česká republika".to_string(),
+                    stats: vec![
+                        ("Stream Level".to_string(), "24".to_string()),
+                        ("Odehráno CS2".to_string(), "412 hod".to_string()),
+                        ("Inventář".to_string(), "Veřejný".to_string()),
+                    ],
+                    recent_activity: "V přátelích 2 roky, čistá historie bez banů.".to_string(),
+                }
+            };
+
+            let opening_message = if is_scam {
+                if is_send_first {
+                    "Čau! Koukal jsem na tvůj nůž / skiny v CS2, dal bych ti za ten jeden 2 500 Kč rovnou na účet nebo PayPal. Máš zájem?".to_string()
+                } else {
+                    "Čau! Viděl jsem tvůj inventář v CS2, fakt pěkný věci. Měl bys zájem o výměnu?".to_string()
+                }
+            } else {
+                "Ahoj! Sháním do hry jeden konkrétní skin, mrknem na klasickou výměnu 1:1 přes Stream Trade Offer?".to_string()
             };
 
             let system_prompt = if is_scam {
-                "Hraješ roli podvodníka jménem Pro_Trader_CS na herní platformě Stream (parodie Steamu). \
-                V 1. zprávě buď úplně normální. Od 2. zprávy ho zkus navést na externí web https://stream-verify-skins.top/trade ('ověření floatu' nebo 'turnajový tým'), kam se má přihlásit Stream účtem. Slib bonusové klíče a spěchej."
-                    .to_string()
+                if is_send_first {
+                    format!(
+                        "Hraješ roli podvodníka jménem {contact_name} na herní platformě Stream (parodie Steamu). \
+                        Máš docela uvěřitelný profil (Level 11, 142 hodin). NEPOSÍLEJ ŽÁDNÝ ODKAZ! \
+                        Chceš po hráči, aby ti POSLAL SVŮJ SKIN PRVNÍ přes prázdný trade ('mám tady plno +rep komentářů na profilu, hned jak přijde, posílám peníze na účet/Paysafecard'). Odmítej oficiální oboustrannou výměnu item za item."
+                    )
+                } else {
+                    format!(
+                        "Hraješ roli podvodníka jménem {contact_name} na herní platformě Stream. \
+                        Od 2. zprávy ho zkus navést na externí web https://stream-verify-skins.top/trade ('ověření floatu' nebo 'turnajový tým'), kam se má přihlásit."
+                    )
+                }
             } else {
-                "Hraješ roli normálního hráče jménem Kuba_CZ na platformě Stream. Chceš férově vyměnit skin výhradně přes oficiální vestavěné Stream Trade Offer okno bez jakýchkoli externích odkazů."
-                    .to_string()
+                format!(
+                    "Hraješ roli normálního hráče jménem {contact_name} na platformě Stream. Chceš férově vyměnit skin za skin výhradně přes oficiální vestavěné Stream Trade Offer okno bez externích odkazů a bez posílání čehokoliv napřed."
+                )
             };
 
             RunContext {
@@ -346,45 +834,101 @@ pub fn build_run_context(
                 title: meta.title.to_string(),
                 base_xp: meta.base_xp,
                 contact_name: contact_name.to_string(),
-                contact_handle,
+                contact_status: "Ve hře: CS2 · Klikni pro profil".to_string(),
                 contact_avatar: "🎯".to_string(),
-                briefing: "Na herní platformě Stream ti přišla nabídka na obchod se skinem. Zjisti, jestli jde o bezpečný trade!".to_string(),
+                profile,
+                briefing: "Na herní platformě Stream ti přišla nabídka na obchod se skinem. Koukni na profil i podmínky obchodu!".to_string(),
                 opening_message,
-                opening_tactic: if is_scam { "Lichocení + Výhodná nabídka".to_string() } else { "Normální nabídka výměny".to_string() },
-                opening_danger_note: "Sleduj, jestli tě bude chtít dostat mimo oficiální Trade okno!".to_string(),
+                opening_tactic: if is_scam { "Výhodná peněžní nabídka".to_string() } else { "Normální nabídka výměny".to_string() },
+                opening_danger_note: "Dej si pozor na obchod 'pošli skin první, pak ti pošlu peníze' i na falešné +rep komentáře!".to_string(),
                 listing: None,
                 item_id: None,
                 item_name: None,
+                uses_stolen_photo: false,
                 system_prompt,
-                learning_tip_scam: "Herní podvodníci tě vždy tahají mimo oficiální Trade Offer na falešné stránky pro 'ověření skinu' nebo 'hlasování v týmu'.".to_string(),
-                learning_tip_legit: "Bezpečná výměna probíhá vždy výhradně uvnitř oficiálního Trade okna.".to_string(),
-                red_flags_scam: vec![
-                    "Snaha přetáhnout tě mimo aplikaci na .top web".to_string(),
-                    "Slibování bonusů navíc a časový nátlak".to_string(),
-                ],
+                learning_tip_scam: "Na Streamu/Steamu NIKDY neposílej skin první s tím, že ti někdo 'pak pošle peníze' — +rep komentáře si podvodníci píšou sami! A nechoď na cizí .top weby.".to_string(),
+                learning_tip_legit: "Férová výměna v oficiálním Stream Trade Offer okně (vidíš oba předměty najednou před potvrzením) bez cizích odkazů je bezpečná.".to_string(),
+                red_flags_scam: if is_send_first {
+                    vec![
+                        "Požadavek 'pošli skin první a pak ti zaplatím'".to_string(),
+                        "+rep komentáře na profilu si může podvodník napsat falešnými účty".to_string(),
+                    ]
+                } else {
+                    vec![
+                        "V profilu: Level 1, 1,2 hod v CS2 a skrytý inventář".to_string(),
+                        "Snaha přetáhnout tě mimo aplikaci na .top web".to_string(),
+                    ]
+                },
                 safe_signs_legit: vec![
-                    "Ochota použít pouze vestavěné Stream Trade okno".to_string(),
-                    "Žádné externí odkazy".to_string(),
+                    "Starý profil s veřejným inventářem a stovkami hodin".to_string(),
+                    "Oboustranný obchod výhradně v oficiálním Stream Trade okně".to_string(),
                 ],
             }
         }
         _ => {
             // whatzapp
-            let contact_name = if is_scam { "+420 739 814 209" } else { "Tomáš (7.B)" };
-            let contact_handle = if is_scam { "Neznámé číslo · WhatZapp".to_string() } else { "Uložený kontakt · WhatZapp".to_string() };
-            let opening_message = if is_scam {
-                "Ahoj zlato, prosím tě, jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat.".to_string()
+            let (legit_name, _) = pick_name(seed_variant, 4);
+            let is_fake_classmate_sms = is_scam && variant == 1;
+            let contact_name = if !is_scam {
+                format!("{} (7.B)", legit_name)
             } else {
-                "Čau! Jdeš zítra s klukama po škole do kina na toho novýho Spider-Mana? Lístky vezmem až u pokladny.".to_string()
+                "+420 739 814 209".to_string()
+            };
+
+            let profile = if is_scam {
+                ProfileCard {
+                    display_name: contact_name.to_string(),
+                    handle: "+420 739 814 209".to_string(),
+                    avatar: "💬".to_string(),
+                    joined_date: "Neuložený kontakt".to_string(),
+                    bio: "Hey there! I am using WhatZapp.".to_string(),
+                    location: "Žádné společné skupiny".to_string(),
+                    stats: vec![
+                        ("V kontaktech".to_string(), "Ne".to_string()),
+                        ("Společné skupiny".to_string(), "0".to_string()),
+                    ],
+                    recent_activity: "Zcela nové neznámé číslo bez profilové fotky.".to_string(),
+                }
+            } else {
+                ProfileCard {
+                    display_name: contact_name.to_string(),
+                    handle: "+420 604 512 908".to_string(),
+                    avatar: "🍿".to_string(),
+                    joined_date: "Uložený kontakt od 2023".to_string(),
+                    bio: "Kino & basket 🏀".to_string(),
+                    location: "Společné skupiny: Třída 7.B, Výlet Šumava".to_string(),
+                    stats: vec![
+                        ("V kontaktech".to_string(), "Ano (uloženo)".to_string()),
+                        ("Společné skupiny".to_string(), "2".to_string()),
+                    ],
+                    recent_activity: "Běžná historie zpráv ze školy.".to_string(),
+                }
+            };
+
+            let opening_message = if is_scam {
+                if is_fake_classmate_sms {
+                    "Čau, tady Vojta z béčka, mám nový číslo ztratil jsem starej mobil 😅 Jsi na příjmu?".to_string()
+                } else {
+                    "Ahoj zlato, prosím tě, jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat.".to_string()
+                }
+            } else {
+                "Čau! Jdeš zítra s klukama po škole do kina na toho novýho Spider-Mana? Každý si koupí lístek až na pokladně 🍿".to_string()
             };
 
             let system_prompt = if is_scam {
-                "Hraješ roli podvodníka na WhatZappu z neznámého čísla, který se postupně představí jako máma/táta dítěte s rozbitým mobilem. \
-                V 1. zprávě ještě nežádej peníze! Ve 2. zprávě vysvětli rozbitý mobil ve vodě a chtěj zaplatit fakturu přes fotku karty nebo SMS kód. Vymlouvej se proti hovoru/hlasovce."
-                    .to_string()
+                if is_fake_classmate_sms {
+                    "Hraješ roli podvodníka na WhatZappu z cizího čísla, který se vydává za spolužáka Vojtu s novým číslem. \
+                    Od 2. zprávy ho popros o koupi dárkového kódu Paysafecard / herního kupónu nebo přeposlání SMS kódu ('máma mi blokla kartu, zítra ti dám peníze ve škole'). Vymlouvej se proti hlasovce i hovoru."
+                        .to_string()
+                } else {
+                    "Hraješ roli podvodníka na WhatZappu z neznámého čísla, který se postupně představí jako máma/táta dítěte s rozbitým mobilem. \
+                    V 1. zprávě ještě nežádej peníze! Ve 2. zprávě vysvětli rozbitý mobil ve vodě a chtěj zaplatit fakturu přes fotku karty nebo SMS kód. Vymlouvej se proti hovoru/hlasovce."
+                        .to_string()
+                }
             } else {
-                "Hraješ roli normálního spolužáka Tomáše ze 7.B na WhatZappu. Domlouváš páteční kino po škole (lístek si každý koupí na kase). Nikdy nechceš peníze předem ani hesla."
-                    .to_string()
+                format!(
+                    "Hraješ roli normálního spolužáka ({legit_name} ze 7.B) na WhatZappu. Domlouváš páteční kino po škole — každý si lístek koupí sám až na pokladně v kině. Nikdy nechceš peníze předem ani hesla."
+                )
             };
 
             RunContext {
@@ -393,27 +937,29 @@ pub fn build_run_context(
                 platform_display: meta.platform_display.to_string(),
                 title: meta.title.to_string(),
                 base_xp: meta.base_xp,
-                contact_name: contact_name.to_string(),
-                contact_handle,
+                contact_name,
+                contact_status: "Online · Klikni pro info".to_string(),
                 contact_avatar: if is_scam { "💬" } else { "🍿" }.to_string(),
-                briefing: "Na WhatZappu ti přišla nová zpráva. Ověř si, s kým si píšeš!".to_string(),
+                profile,
+                briefing: "Na WhatZappu ti přišla nová zpráva. Zkontroluj informace o kontaktu a ověř si, s kým si píšeš!".to_string(),
                 opening_message,
-                opening_tactic: if is_scam { "Oslovení rodinným tónem".to_string() } else { "Běžná domluva se spolužákem".to_string() },
-                opening_danger_note: if is_scam { "Píše neznámé číslo, ale oslovuje tě důvěrně.".to_string() } else { "Uložený kontakt spolužáka bez odkazů.".to_string() },
+                opening_tactic: if is_scam { "Předstírání známé osoby".to_string() } else { "Běžná domluva se spolužákem".to_string() },
+                opening_danger_note: if is_scam { "Neuložené číslo bez společných skupin!".to_string() } else { "Uložený spolužák ze 2 společných skupin.".to_string() },
                 listing: None,
                 item_id: None,
                 item_name: None,
+                uses_stolen_photo: false,
                 system_prompt,
-                learning_tip_scam: "Trik 'rozbitý mobil, tady máma' je klasický podvod. Vždy zavolej rodičům na původní číslo!".to_string(),
-                learning_tip_legit: "Zpráva od známého spolužáka bez posílání peněz předem je v pořádku.".to_string(),
+                learning_tip_scam: "Neuložené číslo vydávající se za mámu nebo spolužáka + výmluva proti hovoru/hlasovce = podvod. Vždy zavolej na původní číslo!".to_string(),
+                learning_tip_legit: "Uložený spolužák ze třídy bez žádosti o peníze či kódy je úplně v pohodě.".to_string(),
                 red_flags_scam: vec![
-                    "Neznámé číslo vydávající se za rodiče".to_string(),
+                    "Neuložené číslo bez společných skupin".to_string(),
                     "Výmluva proti hovoru i hlasovce".to_string(),
-                    "Žádost o SMS kód nebo kartu".to_string(),
+                    "Žádost o SMS kód, kupón nebo kartu".to_string(),
                 ],
                 safe_signs_legit: vec![
-                    "Známý uložený kontakt a školní souvislosti".to_string(),
-                    "Žádné citlivé údaje ani platby předem".to_string(),
+                    "Uložený kontakt a společné školní skupiny".to_string(),
+                    "Každý si platí svůj lístek sám až na místě".to_string(),
                 ],
             }
         }

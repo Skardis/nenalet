@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { PlayerAvatar } from "@/components/PlayerAvatar"
 import {
   api,
   type ClassInfo,
@@ -24,9 +25,10 @@ import {
 
 interface Props {
   token: string
+  isQuickTeacher?: boolean
 }
 
-export function TeacherDashboard({ token }: Props) {
+export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
   const [rooms, setRooms] = useState<RoomInfo[]>([])
   const [classes, setClasses] = useState<ClassInfo[]>([])
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null)
@@ -223,7 +225,7 @@ export function TeacherDashboard({ token }: Props) {
                           <span className="w-6 text-center font-bold text-sm">
                             {idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`}
                           </span>
-                          <span className="text-2xl">{s.avatar}</span>
+                          <PlayerAvatar avatar={s.avatar} className="size-8 shrink-0" />
                           <div>
                             <div className="font-bold text-sm">{s.username}</div>
                             <div className="text-xs text-muted-foreground">
@@ -246,6 +248,11 @@ export function TeacherDashboard({ token }: Props) {
 
         {/* LONG-TERM CLASSES */}
         <TabsContent value="classes" className="space-y-5">
+          {isQuickTeacher && (
+            <div className="rounded-xl border border-[#FFD621]/45 bg-[#FFD621]/10 px-4 py-3 text-xs text-[#EDEDFE]">
+              <strong className="text-[#FFD621]">Tip:</strong> Jste přihlášen(a) v režimu rychlé místnosti bez registrace. Pokud chcete spravovat dlouhodobé třídy napříč více hodinami a přihlášeními, založte si prosím zdarma učitelský účet.
+            </div>
+          )}
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Vytvořit dlouhodobou třídu</CardTitle>
@@ -364,7 +371,7 @@ export function TeacherDashboard({ token }: Props) {
                           <span className="text-xs font-bold w-6 text-center text-muted-foreground">
                             #{idx + 1}
                           </span>
-                          <span className="text-xl">{s.avatar}</span>
+                          <PlayerAvatar avatar={s.avatar} className="size-7 shrink-0" />
                           <div className="min-w-0">
                             <div className="font-bold text-sm truncate">{s.username}</div>
                             <div className="text-[11px] text-muted-foreground truncate">

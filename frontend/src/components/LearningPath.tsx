@@ -1,8 +1,19 @@
 import { useState } from "react"
-import { Check, Lock, Play, Sparkles, Star, Unlock } from "lucide-react"
+import {
+  Brain,
+  Check,
+  Lock,
+  Play,
+  ScanSearch,
+  ShieldAlert,
+  Sparkles,
+  Star,
+  Unlock,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { PlatformLogo } from "@/components/PlatformLogos"
+import { GuideAvatar } from "@/components/GuideAvatar"
 import type { PathNode, PathUnit } from "@/lib/api"
 
 interface Props {
@@ -17,6 +28,19 @@ interface Props {
 // Horizontal wave offsets (in px) to create a winding Duolingo-like S-curve
 const WAVE_OFFSETS = [0, -56, -78, -32, 42, 74, 48, 0]
 
+function LessonNodeIcon({ icon }: { icon: string }) {
+  switch (icon) {
+    case "brain":
+    case "🧠":
+      return <Brain className="size-8 text-current" strokeWidth={2.2} />
+    case "shield":
+    case "🕵️":
+      return <ShieldAlert className="size-8 text-current" strokeWidth={2.2} />
+    default:
+      return <ScanSearch className="size-8 text-current" strokeWidth={2.2} />
+  }
+}
+
 export function LearningPath({
   units,
   demoUnlockAll,
@@ -27,7 +51,6 @@ export function LearningPath({
 }: Props) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
 
-  // Find the first incomplete unlocked node to highlight with pulsing "ZAČÍT"
   const allNodes = units.flatMap((u) => u.nodes)
   const currentTargetId =
     allNodes.find((n) => (n.unlocked || demoUnlockAll) && !n.completed)?.id ?? null
@@ -35,18 +58,25 @@ export function LearningPath({
   let globalIdx = 0
 
   return (
-    <div className="max-w-2xl mx-auto space-y-8 pb-12">
-      {/* Demo / Teacher Unlock Bar */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/70 px-4 py-2.5 text-xs">
-        <div className="text-muted-foreground">
-          Postupuj po cestě od základů k reálným platformám!
-        </div>
+    <div className="max-w-2xl mx-auto space-y-7 pb-12">
+      {/* Compact Aiček intro + Teacher / Demo Unlock Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/80 p-3.5 shadow-lg">
+        <GuideAvatar
+          mood="idle"
+          compact
+          speech="Ahoj! Já jsem Aiček. Postupuj po cestě a odhal manipulace i podvody na každé platformě!"
+          className="flex-1"
+        />
         <Button
           type="button"
           size="sm"
           variant={demoUnlockAll ? "default" : "outline"}
           onClick={onToggleDemoUnlock}
-          className="shrink-0 text-xs"
+          className={
+            demoUnlockAll
+              ? "shrink-0 text-xs bg-[#FFD621] text-[#070042] hover:bg-[#ffe14d] font-bold"
+              : "shrink-0 text-xs border-[#7F7FF0]/45 text-[#EDEDFE] hover:bg-[#7F7FF0]/20"
+          }
         >
           {demoUnlockAll ? (
             <>
@@ -54,7 +84,7 @@ export function LearningPath({
             </>
           ) : (
             <>
-              <Lock className="size-3.5" /> Učitel / Demo: Odemknout vše
+              <Lock className="size-3.5" /> Odemknout vše
             </>
           )}
         </Button>
@@ -62,30 +92,40 @@ export function LearningPath({
 
       {units.map((unit) => {
         const doneCount = unit.nodes.filter((n) => n.completed).length
-        const isIndigo = unit.theme === "indigo"
+        const isFirst = unit.theme === "indigo"
 
         return (
           <section key={unit.id} className="space-y-8">
-            {/* Unit Banner */}
+            {/* Unit Banner in Coolors Palette */}
             <div
-              className={`rounded-2xl p-5 border-b-4 shadow-lg flex items-center justify-between gap-4 ${
-                isIndigo
-                  ? "bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 border-indigo-900 text-white"
-                  : "bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 border-emerald-900 text-white"
+              className={`rounded-2xl p-5 border-b-4 shadow-xl flex items-center justify-between gap-4 ${
+                isFirst
+                  ? "bg-gradient-to-r from-[#5454cc] via-[#7F7FF0] to-[#6363dc] border-[#373799] text-[#070042]"
+                  : "bg-gradient-to-r from-[#140d66] via-[#261e8c] to-[#1a1373] border-[#7F7FF0] text-[#EDEDFE] border border-[#7F7FF0]/45"
               }`}
             >
               <div className="space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-widest opacity-85">
+                <div
+                  className={`text-[11px] font-extrabold uppercase tracking-widest ${
+                    isFirst ? "text-[#070042]/80" : "text-[#FFD621]"
+                  }`}
+                >
                   Jednotka {unit.number}
                 </div>
                 <h2 className="text-xl font-extrabold leading-tight">{unit.title}</h2>
-                <p className="text-xs opacity-90 max-w-md">{unit.subtitle}</p>
+                <p className={`text-xs max-w-md ${isFirst ? "text-[#070042]/90 font-medium" : "text-[#EDEDFE]/85"}`}>
+                  {unit.subtitle}
+                </p>
               </div>
-              <div className="shrink-0 rounded-xl bg-black/20 px-3.5 py-2 text-center">
+              <div
+                className={`shrink-0 rounded-xl px-3.5 py-2 text-center ${
+                  isFirst ? "bg-[#070042]/85 text-[#EDEDFE]" : "bg-[#070042]/75 text-[#FFD621]"
+                }`}
+              >
                 <div className="text-lg font-extrabold">
                   {doneCount}/{unit.nodes.length}
                 </div>
-                <div className="text-[10px] uppercase tracking-wider opacity-80">splněno</div>
+                <div className="text-[10px] uppercase tracking-wider opacity-85">splněno</div>
               </div>
             </div>
 
@@ -101,14 +141,14 @@ export function LearningPath({
                 const isScenario = node.kind === "scenario"
 
                 let circleClass =
-                  "bg-slate-800 border-slate-950 text-slate-500 cursor-not-allowed opacity-70"
+                  "bg-[#100956] border-[#050030] text-[#7F7FF0]/45 cursor-not-allowed opacity-70"
                 if (node.completed) {
                   circleClass =
-                    "bg-gradient-to-b from-amber-400 to-amber-500 border-amber-700 text-slate-950 shadow-lg shadow-amber-500/25 cursor-pointer hover:brightness-105"
+                    "bg-gradient-to-b from-[#FFD621] to-[#e5b800] border-[#a38200] text-[#070042] shadow-lg shadow-[#FFD621]/25 cursor-pointer hover:brightness-105"
                 } else if (isUnlocked) {
-                  circleClass = isIndigo
-                    ? "bg-gradient-to-b from-indigo-500 to-violet-600 border-indigo-800 text-white shadow-lg shadow-indigo-500/30 cursor-pointer hover:brightness-110"
-                    : "bg-gradient-to-b from-emerald-400 to-teal-600 border-emerald-800 text-slate-950 shadow-lg shadow-emerald-500/30 cursor-pointer hover:brightness-110"
+                  circleClass = isFirst
+                    ? "bg-gradient-to-b from-[#7F7FF0] to-[#5656d6] border-[#373799] text-[#070042] shadow-lg shadow-[#7F7FF0]/35 cursor-pointer hover:brightness-110"
+                    : "bg-gradient-to-b from-[#2b228f] to-[#1a136d] border-[#7F7FF0] text-[#EDEDFE] shadow-lg shadow-[#7F7FF0]/25 cursor-pointer hover:brightness-110"
                 }
 
                 return (
@@ -117,27 +157,23 @@ export function LearningPath({
                     className="relative flex flex-col items-center"
                     style={{ transform: `translateX(${offset}px)` }}
                   >
-                    {/* Floating ZAČÍT pill on active node */}
                     {isCurrent && (
-                      <div className="mb-2 px-3 py-1 rounded-full bg-white text-slate-950 font-extrabold text-[11px] tracking-wider uppercase shadow-lg animate-bounce">
+                      <div className="mb-2 px-3 py-1 rounded-full bg-[#FFD621] text-[#070042] font-extrabold text-[11px] tracking-wider uppercase shadow-lg">
                         ZAČÍT TADY
                       </div>
                     )}
 
-                    {/* Node Button */}
                     <div className="relative">
                       {isCurrent && (
-                        <span className="absolute -inset-2 rounded-full border-2 border-indigo-400/60 animate-ping pointer-events-none" />
+                        <span className="absolute -inset-2 rounded-full border-2 border-[#FFD621]/70 animate-ping pointer-events-none" />
                       )}
 
                       <button
                         type="button"
                         disabled={!isUnlocked}
-                        onClick={() =>
-                          setSelectedNodeId(isSelected ? null : node.id)
-                        }
+                        onClick={() => setSelectedNodeId(isSelected ? null : node.id)}
                         className={`relative size-20 rounded-full border-b-[6px] flex items-center justify-center transition-all active:translate-y-1 active:border-b-2 ${circleClass} ${
-                          isSelected ? "ring-4 ring-white/50 scale-105" : ""
+                          isSelected ? "ring-4 ring-[#EDEDFE]/60 scale-105" : ""
                         }`}
                       >
                         {!isUnlocked ? (
@@ -145,44 +181,42 @@ export function LearningPath({
                         ) : isScenario && node.platform ? (
                           <PlatformLogo platform={node.platform} className="size-10 rounded-xl shadow" />
                         ) : (
-                          <span className="text-3xl">{node.icon}</span>
+                          <LessonNodeIcon icon={node.icon} />
                         )}
 
                         {node.completed && (
-                          <span className="absolute -top-1 -right-1 size-7 rounded-full bg-emerald-500 border-2 border-background text-white flex items-center justify-center shadow">
+                          <span className="absolute -top-1 -right-1 size-7 rounded-full bg-[#EDEDFE] border-2 border-[#070042] text-[#070042] flex items-center justify-center shadow">
                             <Check className="size-4 stroke-[3]" />
                           </span>
                         )}
                       </button>
                     </div>
 
-                    {/* Label under node */}
-                    <div className="mt-2 text-center max-w-[170px]">
-                      <div className="text-xs font-bold leading-snug text-foreground">
+                    <div className="mt-2 text-center max-w-[175px]">
+                      <div className="text-xs font-bold leading-snug text-[#EDEDFE]">
                         {node.title}
                       </div>
-                      <div className="text-[11px] text-muted-foreground flex items-center justify-center gap-1 mt-0.5">
+                      <div className="text-[11px] text-[#b8b8ea] flex items-center justify-center gap-1 mt-0.5">
                         {isScenario && node.platform_display ? (
                           <span>{node.platform_display}</span>
                         ) : (
-                          <span>Výuka</span>
+                          <span>Kurz</span>
                         )}
                         <span>·</span>
-                        <span className="text-amber-300 font-semibold">+{node.xp_reward} XP</span>
+                        <span className="text-[#FFD621] font-bold">+{node.xp_reward} XP</span>
                       </div>
                     </div>
 
-                    {/* Expanded Launch Popover Card */}
                     {isSelected && isUnlocked && (
                       <div
-                        className="mt-3 w-72 sm:w-80 rounded-2xl border border-primary/40 bg-card p-4 shadow-2xl z-10 space-y-3"
+                        className="mt-3 w-72 sm:w-80 rounded-2xl border border-[#7F7FF0]/60 bg-[#100956] p-4 shadow-2xl z-10 space-y-3"
                         style={{ transform: `translateX(${-offset * 0.6}px)` }}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="space-y-0.5">
                             <div className="flex items-center gap-1.5">
                               <Badge variant={isScenario ? "default" : "secondary"}>
-                                {isScenario ? node.platform_display : "Interaktivní lekce"}
+                                {isScenario ? node.platform_display : "Interaktivní kurz"}
                               </Badge>
                               {node.difficulty && (
                                 <Badge variant="outline" className="text-[10px]">
@@ -190,14 +224,14 @@ export function LearningPath({
                                 </Badge>
                               )}
                             </div>
-                            <h3 className="font-bold text-base pt-1">{node.title}</h3>
+                            <h3 className="font-bold text-base pt-1 text-[#EDEDFE]">{node.title}</h3>
                           </div>
                           {node.completed && (
-                            <Star className="size-5 text-amber-400 fill-amber-400 shrink-0" />
+                            <Star className="size-5 text-[#FFD621] fill-[#FFD621] shrink-0" />
                           )}
                         </div>
 
-                        <p className="text-xs text-muted-foreground leading-relaxed">
+                        <p className="text-xs text-[#b8b8ea] leading-relaxed">
                           {node.subtitle}
                         </p>
 
@@ -207,14 +241,14 @@ export function LearningPath({
                           onClick={() =>
                             isScenario ? onStartScenario(node) : onStartLesson(node)
                           }
-                          className="w-full font-bold border-b-4 border-indigo-800 active:translate-y-0.5"
+                          className="w-full font-extrabold bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] border-b-4 border-[#b89400] active:translate-y-0.5"
                         >
                           {startingNodeId === node.id ? (
                             "Připravuji misi..."
                           ) : (
                             <>
                               <Play className="size-4" />
-                              {node.completed ? "Spustit znovu" : "Spustit"} (+{node.xp_reward} XP
+                              {node.completed ? "Spustit znovu" : "Spustit"} (až +{node.xp_reward} XP
                               <Sparkles className="size-3.5" />)
                             </>
                           )}

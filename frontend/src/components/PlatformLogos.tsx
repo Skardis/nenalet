@@ -15,6 +15,12 @@ export const PLATFORM_META: Record<
     accentText: "text-[#38bdf8]",
     pillClass: "bg-[#1877F2]/20 text-sky-300 border-[#1877F2]/50",
   },
+  vintex: {
+    name: "Vintex",
+    tagline: "Bazárek & oblečení",
+    accentText: "text-[#2dd4bf]",
+    pillClass: "bg-[#007782]/25 text-teal-300 border-[#007782]/60",
+  },
   diecord: {
     name: "Diecord",
     tagline: "Hráčský chat",
@@ -66,6 +72,21 @@ export function PlatformLogo({
           >
             fB
           </text>
+        </svg>
+      )
+    case "vintex":
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-label="Vintex logo">
+          <rect width="48" height="48" rx="14" fill="#007782" />
+          <path
+            d="M15 15 L24 35 L33 15"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="34" cy="14" r="3" fill="#FFD621" />
         </svg>
       )
     case "diecord":

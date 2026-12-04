@@ -6,17 +6,18 @@ import {
   ShieldCheck,
   Loader2,
   MapPin,
-  Star,
   CheckCheck,
   Scale,
   Hash,
   X,
+  User,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { PlatformLogo, PLATFORM_META } from "@/components/PlatformLogos"
 import { CopyPhotoButton, PhotoLightboxModal } from "@/components/PhotoTools"
+import { ProfileInspectorModal } from "@/components/ProfileInspectorModal"
+import { GuideAvatar } from "@/components/GuideAvatar"
 import {
   api,
   resolveMediaUrl,
@@ -28,7 +29,6 @@ import {
 
 interface Props {
   session: ActiveRunSession
-  isGuest: boolean
   onFinish: (result: RunResult) => void
   onBack: () => void
 }
@@ -53,8 +53,20 @@ const PLATFORM_THEME: Record<
     quickReplies: [
       "Můžeme se potkat osobně?",
       "Pošli mi ještě jednu fotku ze stolu",
-      "Proč je ta cena tak nízká?",
+      "Proč nechceš osobní předání?",
       "Pošli mi fotku občanky",
+    ],
+  },
+  vintex: {
+    frameBg: "border-[#007782]/55 bg-[#0f1719]",
+    headerBg: "bg-[#132226] border-b border-[#007782]/35",
+    chatBg: "bg-[#0c1416]",
+    bubbleOther: "bg-[#1b2c30] text-slate-100 border border-[#007782]/25",
+    bubbleUser: "bg-[#007782] text-white",
+    quickReplies: [
+      "Vyřešíme to jen přes oficiální tlačítko na Vintexu",
+      "Proč po mně chceš e-mail nebo platbu bokem?",
+      "Pošli mi ještě fotku detailu ze stolu",
     ],
   },
   diecord: {
@@ -108,13 +120,19 @@ const PLATFORM_THEME: Record<
   },
 }
 
-export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
+export function ChatView({ session, onFinish, onBack }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>(session.messages)
   const [input, setInput] = useState("")
   const [sending, setSending] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [error, setError] = useState("")
   const [lightbox, setLightbox] = useState<{ url: string; caption: string } | null>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
+
+  // Guide Hint state
+  const [hintLoading, setHintLoading] = useState(false)
+  const [activeHint, setActiveHint] = useState<string | null>(null)
+  const [hintsUsed, setHintsUsed] = useState(0)
 
   // Verdict + Reasoning modal state
   const [verdictOpen, setVerdictOpen] = useState(false)
@@ -147,7 +165,7 @@ export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
     setMessages((prev) => [...prev, tempMsg])
 
     try {
-      const res = await api.sendMessage(session.run_id, content, isGuest)
+      const res = await api.sendMessage(session.run_id, content)
       if (res.auto_finished && res.result) {
         onFinish(res.result)
         return
@@ -162,13 +180,28 @@ export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
     }
   }
 
+  async function handleRequestHint() {
+    if (hintLoading || hintsUsed >= 3 || finishing) return
+    setError("")
+    setHintLoading(true)
+    try {
+      const res = await api.requestHint(session.run_id)
+      setActiveHint(res.hint)
+      setHintsUsed(res.hints_used)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nepodařilo se získat nápovědu.")
+    } finally {
+      setHintLoading(false)
+    }
+  }
+
   async function handleSubmitVerdict(e: React.FormEvent) {
     e.preventDefault()
     if (!pickedVerdict || reasoning.trim().length < 8 || finishing) return
     setFinishing(true)
     setError("")
     try {
-      const result = await api.finishRun(session.run_id, pickedVerdict, reasoning.trim(), isGuest)
+      const result = await api.finishRun(session.run_id, pickedVerdict, reasoning.trim())
       onFinish(result)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chyba při vyhodnocení.")
@@ -182,6 +215,13 @@ export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
         photoUrl={lightbox?.url ?? null}
         caption={lightbox?.caption}
         onClose={() => setLightbox(null)}
+      />
+
+      <ProfileInspectorModal
+        open={profileOpen}
+        platform={session.platform}
+        profile={session.profile}
+        onClose={() => setProfileOpen(false)}
       />
 
       {/* Verdict & AI Judge Modal */}
@@ -245,7 +285,7 @@ export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
                   rows={3}
                   value={reasoning}
                   onChange={(e) => setReasoning(e.target.value)}
-                  placeholder="Např.: Fotka šla najít přes Google Lens na Wikipedii, cena byla podezřele nízká a odmítal osobní předání..."
+                  placeholder="Např.: Podle rozkliknutého profilu byl účet nový s 0 recenzemi, fotka šla najít přes Google Lens a odmítal osobní předání..."
                   className="w-full rounded-xl border border-input bg-background/70 p-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   minLength={8}
                   required
@@ -278,24 +318,66 @@ export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
       )}
 
       {/* Top Strip */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
+      <div className="flex items-center justify-between gap-2 shrink-0 flex-wrap">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft className="size-4" /> Zpět na mapu
         </Button>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className={meta.pillClass}>
-            {meta.name}
-          </Badge>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleRequestHint}
+            disabled={hintLoading || hintsUsed >= 3 || finishing}
+            className="border-[#7F7FF0]/50 bg-[#100956] text-[#EDEDFE] hover:bg-[#1a1170]"
+          >
+            {hintLoading ? (
+              <Loader2 className="size-3.5 animate-spin text-[#FFD621]" />
+            ) : (
+              <img
+                src={resolveMediaUrl("aicek/hint.png")}
+                alt="Aiček"
+                className="size-4 object-contain"
+              />
+            )}
+            <span>
+              {hintsUsed >= 3 ? "Aiček vyčerpán (3/3)" : `Rada od Aička (-25 XP)`}
+            </span>
+          </Button>
           <Button
             size="sm"
             onClick={() => setVerdictOpen(true)}
             disabled={sending || finishing}
-            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold"
+            className="bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold"
           >
             <Scale className="size-4" /> Ukončit a rozhodnout
           </Button>
         </div>
       </div>
+
+      {/* Guide Avatar Hint Bubble */}
+      {(hintLoading || activeHint) && (
+        <div className="relative rounded-2xl border border-[#7F7FF0]/45 bg-[#100956]/90 p-2.5 shrink-0">
+          {!hintLoading && (
+            <button
+              type="button"
+              onClick={() => setActiveHint(null)}
+              className="absolute top-2 right-2 p-1 rounded-lg text-[#EDEDFE]/70 hover:text-white cursor-pointer"
+              title="Skrýt nápovědu"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+          <GuideAvatar
+            mood={hintLoading ? "thinking" : "hint"}
+            compact
+            speech={
+              hintLoading
+                ? "Aiček právě čte konverzaci a hledá stopy..."
+                : `${activeHint} (Nápovědy: ${hintsUsed}/3 · -${hintsUsed * 25} XP)`
+            }
+          />
+        </div>
+      )}
 
       {/* Compact Briefing */}
       <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/35 px-3 py-1.5 text-[11px] sm:text-xs text-indigo-100 shrink-0 truncate sm:whitespace-normal">
@@ -322,9 +404,14 @@ export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
         )}
 
         <div className="flex-1 min-w-0 flex flex-col min-h-0">
-          {/* Platform Header */}
+          {/* Platform Header (Clickable Profile!) */}
           <div className={`px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 ${theme.headerBg}`}>
-            <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              className="flex items-center gap-2.5 min-w-0 text-left rounded-xl px-1.5 py-1 -ml-1.5 hover:bg-white/10 transition cursor-pointer"
+              title="Rozkliknout profil"
+            >
               <PlatformLogo platform={session.platform} className="size-8 shrink-0 rounded-xl" />
               <div
                 className={`size-8 rounded-full flex items-center justify-center text-base shrink-0 ${
@@ -342,16 +429,26 @@ export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
                   <span className="size-2 rounded-full bg-emerald-400 inline-block shrink-0" />
                 </div>
                 <div className="text-[10px] sm:text-[11px] text-slate-300/80 truncate">
-                  {session.contact_handle}
+                  {session.contact_status}
                 </div>
               </div>
-            </div>
-            <div className={`text-xs font-extrabold hidden sm:block ${meta.accentText}`}>
-              {meta.name}
+            </button>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+              >
+                <User className="size-3.5" /> Profil
+              </button>
+              <div className={`text-xs font-extrabold hidden sm:block ${meta.accentText}`}>
+                {meta.name}
+              </div>
             </div>
           </div>
 
-          {/* Compact Listing Card for FaceBazar */}
+          {/* Compact Listing Card for FaceBazar (NO giveaway rating!) */}
           {session.listing && (
             <div className="px-3 py-2 border-b border-white/10 bg-black/30 flex items-center gap-3 shrink-0">
               <div
@@ -385,9 +482,7 @@ export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
                     <MapPin className="size-3" /> {session.listing.city}
                   </span>
                   <span>·</span>
-                  <span className="flex items-center gap-0.5 text-amber-300">
-                    <Star className="size-3" /> {session.listing.seller_rating}
-                  </span>
+                  <span>{session.listing.condition}</span>
                 </div>
               </div>
 
@@ -400,7 +495,6 @@ export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
             {messages.map((m) => {
               const isUser = m.role === "user"
 
-              // Authentic Discord non-bubble row layout
               if (isDiscord) {
                 return (
                   <div

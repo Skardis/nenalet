@@ -54,6 +54,17 @@ export interface UserProfile {
   runs_total: number
 }
 
+export interface ProfileCard {
+  display_name: string
+  handle: string
+  avatar: string
+  joined_date: string
+  bio: string
+  location: string
+  stats: [string, string][]
+  recent_activity: string
+}
+
 export interface RoomInfo {
   id: string
   code: string
@@ -99,7 +110,6 @@ export interface ListingCard {
   condition: string
   city: string
   description: string
-  seller_rating: string
   photo: PhotoAttachment
 }
 
@@ -136,7 +146,7 @@ export interface Lesson {
   slides: LessonSlide[]
 }
 
-export type ParodyPlatform = "facebazar" | "diecord" | "instakram" | "stream" | "whatzapp"
+export type ParodyPlatform = "facebazar" | "vintex" | "diecord" | "instakram" | "stream" | "whatzapp"
 
 export interface PathNode {
   id: string
@@ -171,8 +181,9 @@ export interface ActiveRunSession {
   title: string
   base_xp: number
   contact_name: string
-  contact_handle: string
+  contact_status: string
   contact_avatar: string
+  profile: ProfileCard
   briefing: string
   listing?: ListingCard | null
   messages: ChatMessage[]
@@ -197,6 +208,8 @@ export interface RunResult {
   is_scam: boolean
   score: number
   xp_earned: number
+  max_xp?: number
+  hints_used?: number
   leveled_up: boolean
   new_level: number
   reasoning_score: number
@@ -253,10 +266,24 @@ export const api = {
       body: JSON.stringify({ identifier, password }),
     }),
 
+  loginGuest: (username: string, avatar: string) =>
+    USE_STATIC
+      ? staticEngine.loginGuest(username, avatar)
+      : request<{ token: string; user: UserProfile }>("/auth/guest", {
+          method: "POST",
+          body: JSON.stringify({ username, avatar }),
+        }),
+
   joinRoom: (code: string, username: string, avatar?: string) =>
     request<{ token: string; user: UserProfile; room: RoomInfo }>("/rooms/join", {
       method: "POST",
       body: JSON.stringify({ code, username, avatar }),
+    }),
+
+  createQuickRoom: (room_name: string, teacher_name?: string) =>
+    request<{ token: string; user: UserProfile; room: RoomInfo }>("/rooms/quick", {
+      method: "POST",
+      body: JSON.stringify({ room_name, teacher_name }),
     }),
 
   joinClassWithToken: (code: string, token: string) =>
@@ -269,41 +296,44 @@ export const api = {
       token
     ),
 
-  getMe: (token: string) => request<{ user: UserProfile }>("/auth/me", undefined, token),
+  getMe: (token: string) =>
+    USE_STATIC
+      ? staticEngine.getUser("guest")
+      : request<{ user: UserProfile }>("/auth/me", undefined, token),
 
-  getUser: (id: string, isGuest?: boolean) =>
-    isGuest || USE_STATIC
+  getUser: (id: string) =>
+    USE_STATIC
       ? staticEngine.getUser(id)
       : request<{ user: UserProfile }>(`/users/${id}`),
 
-  getPath: (userId?: string, isGuest?: boolean) =>
-    isGuest || USE_STATIC
+  getPath: (userId?: string) =>
+    USE_STATIC
       ? staticEngine.getPath(userId)
       : request<{ units: PathUnit[] }>(`/path${userId ? `?user_id=${userId}` : ""}`),
 
-  completeLesson: (lessonId: string, userId: string, score: number, isGuest?: boolean) =>
-    isGuest || USE_STATIC
+  completeLesson: (lessonId: string, userId: string, score: number) =>
+    USE_STATIC
       ? staticEngine.completeLesson(lessonId, userId, score)
       : request<LessonResult>(`/lessons/${lessonId}/complete`, {
           method: "POST",
           body: JSON.stringify({ user_id: userId, score }),
         }),
 
-  getLeaderboard: (token?: string | null, isGuest?: boolean) =>
-    isGuest || USE_STATIC
+  getLeaderboard: (token?: string | null) =>
+    USE_STATIC
       ? staticEngine.getLeaderboard()
       : request<LeaderboardEntry[]>("/leaderboard", undefined, token),
 
-  startRun: (userId: string, scenarioId: string, isGuest?: boolean) =>
-    isGuest || USE_STATIC
+  startRun: (userId: string, scenarioId: string) =>
+    USE_STATIC
       ? staticEngine.startRun(userId, scenarioId)
       : request<ActiveRunSession>("/runs/start", {
           method: "POST",
           body: JSON.stringify({ user_id: userId, scenario_id: scenarioId }),
         }),
 
-  sendMessage: (runId: string, content: string, isGuest?: boolean) =>
-    isGuest || USE_STATIC
+  sendMessage: (runId: string, content: string) =>
+    USE_STATIC
       ? staticEngine.sendMessage(runId, content)
       : request<{
           auto_finished: boolean
@@ -315,8 +345,16 @@ export const api = {
           body: JSON.stringify({ content }),
         }),
 
-  finishRun: (runId: string, verdict: "scam" | "safe", reasoning: string, isGuest?: boolean) =>
-    isGuest || USE_STATIC
+  requestHint: (runId: string) =>
+    USE_STATIC
+      ? staticEngine.requestHint(runId)
+      : request<{ hint: string; hints_used: number; xp_penalty: number }>(
+          `/runs/${runId}/hint`,
+          { method: "POST" }
+        ),
+
+  finishRun: (runId: string, verdict: "scam" | "safe", reasoning: string) =>
+    USE_STATIC
       ? staticEngine.finishRun(runId, verdict, reasoning)
       : request<RunResult>(`/runs/${runId}/finish`, {
           method: "POST",

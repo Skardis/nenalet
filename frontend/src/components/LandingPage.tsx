@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react"
+import { Eye, EyeOff, HelpCircle, Users, Sparkles, Lock, Gamepad2, School } from "lucide-react"
 import { NenaletLogo } from "@/components/NenaletBrand"
+import { PLAYER_AVATAR_IDS, PLAYER_AVATAR_LABELS, PlayerAvatar } from "@/components/PlayerAvatar"
 import { api, type UserProfile } from "@/lib/api"
 import "@/landing.css"
-
-const AVATARS = ["🦊", "🐺", "🐱", "🐼", "🤖", "🦁", "🐉", "🦉"]
 
 const TEAM = [
   {
@@ -30,24 +30,71 @@ interface Props {
   onAuthenticated: (user: UserProfile, token: string | null, isGuest: boolean) => void
 }
 
+function PasswordInput({
+  value,
+  onChange,
+  placeholder,
+  minLength,
+  required,
+}: {
+  value: string
+  onChange: (val: string) => void
+  placeholder: string
+  minLength?: number
+  required?: boolean
+}) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="relative">
+      <input
+        type={visible ? "text" : "password"}
+        className="modal-input pr-11"
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        minLength={minLength}
+        required={required}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#EDEDFE]/70 hover:text-[#FFD621] p-1 cursor-pointer transition-colors"
+        aria-label={visible ? "Skrýt heslo" : "Zobrazit heslo"}
+        title={visible ? "Skrýt heslo" : "Zobrazit heslo"}
+      >
+        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+    </div>
+  )
+}
+
 export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated }: Props) {
   const [roleSwitchTeacher, setRoleSwitchTeacher] = useState(false)
   const [overlay, setOverlay] = useState<"none" | "about" | "rules" | "play" | "teacher">("none")
   const [openMember, setOpenMember] = useState<string | null>(null)
 
-  // Play modal mode: individual | room | class
-  const [playTab, setPlayTab] = useState<"individual" | "room" | "class">("individual")
+  // Separated Play modal modes: guest (Rychlá hra) | account (Účet) | room (Místnost) | class (Třída)
+  const [playTab, setPlayTab] = useState<"guest" | "account" | "room" | "class">("guest")
   const [authSubTab, setAuthSubTab] = useState<"login" | "register">("register")
+
+  // Teacher modal modes: quick (Rychlá místnost bez registrace) | account (Účet pro třídy)
+  const [teacherMode, setTeacherMode] = useState<"quick" | "account">("quick")
   const [teacherAuthTab, setTeacherAuthTab] = useState<"login" | "register">("login")
 
-  // Form states
-  const [avatar, setAvatar] = useState("🦊")
+  // Dedicated form states
+  const [avatar, setAvatar] = useState<string>("fox")
+  const [guestUsername, setGuestUsername] = useState("")
   const [username, setUsername] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [identifier, setIdentifier] = useState("")
   const [roomCode, setRoomCode] = useState(initialRoomCode || "")
   const [classCode, setClassCode] = useState(initialClassCode || "")
+
+  // Quick Teacher room states
+  const [quickRoomName, setQuickRoomName] = useState("")
+  const [quickTeacherName, setQuickTeacherName] = useState("")
+
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
@@ -78,25 +125,19 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
     setOverlay(roleSwitchTeacher ? "teacher" : "play")
   }
 
-  async function handleGuestPlay() {
+  async function handleGuestPlay(e: React.FormEvent) {
+    e.preventDefault()
     setError("")
-    const guestName = username.trim() || "Host"
-    const guestUser: UserProfile = {
-      id: `guest-${Date.now()}`,
-      username: guestName,
-      role: "student",
-      avatar,
-      xp: 0,
-      level: 1,
-      rank_title: "Nováček",
-      xp_current_level: 0,
-      xp_next_level: 150,
-      streak: 0,
-      best_streak: 0,
-      runs_won: 0,
-      runs_total: 0,
+    setLoading(true)
+    try {
+      const nick = guestUsername.trim() || "Host"
+      const res = await api.loginGuest(nick, avatar)
+      onAuthenticated(res.user, res.token, true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nepodařilo se vstoupit jako host.")
+    } finally {
+      setLoading(false)
     }
-    onAuthenticated(guestUser, null, true)
   }
 
   async function handleRoomJoin(e: React.FormEvent) {
@@ -104,7 +145,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
     setError("")
     setLoading(true)
     try {
-      const res = await api.joinRoom(roomCode.trim().toUpperCase(), username.trim(), avatar)
+      const res = await api.joinRoom(roomCode.trim().toUpperCase(), guestUsername.trim() || username.trim(), avatar)
       onAuthenticated(res.user, res.token, false)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nepodařilo se připojit do místnosti.")
@@ -144,6 +185,23 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
     }
   }
 
+  async function handleQuickRoomCreate(e: React.FormEvent) {
+    e.preventDefault()
+    setError("")
+    setLoading(true)
+    try {
+      const res = await api.createQuickRoom(
+        quickRoomName.trim(),
+        quickTeacherName.trim() || undefined
+      )
+      onAuthenticated(res.user, res.token, false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nepodařilo se vytvořit místnost.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function handleTeacherAccount(e: React.FormEvent) {
     e.preventDefault()
     setError("")
@@ -155,7 +213,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
           email: email.trim(),
           password,
           role: "teacher",
-          avatar: "🎓",
+          avatar: "teacher",
         })
         onAuthenticated(res.user, res.token, false)
       } else {
@@ -183,18 +241,20 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
       {/* O nás slide-out drawer */}
       {overlay === "about" && (
         <aside className="about-drawer" onClick={(e) => e.stopPropagation()}>
-          <div className="flex justify-between items-center pb-3.5 mb-4 border-b border-white/15">
-            <h2 className="text-xl font-bold text-white m-0">O nás</h2>
+          <div className="flex justify-between items-center pb-3.5 mb-4 border-b border-[#7F7FF0]/30">
+            <h2 className="text-xl font-bold text-[#EDEDFE] m-0 flex items-center gap-2">
+              <Users className="size-5 text-[#FFD621]" /> O nás
+            </h2>
             <button
               type="button"
               onClick={() => setOverlay("none")}
-              className="size-8 rounded-full bg-white/10 border border-white/25 text-white flex items-center justify-center cursor-pointer hover:bg-white/20"
+              className="size-8 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/45 text-[#EDEDFE] flex items-center justify-center cursor-pointer hover:bg-[#7F7FF0]/35 transition"
             >
               ×
             </button>
           </div>
 
-          <p className="mb-4 p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/25 border-l-4 border-l-sky-400 text-xs leading-relaxed text-slate-200">
+          <p className="mb-4 p-3.5 rounded-xl bg-[#7F7FF0]/15 border border-[#7F7FF0]/35 border-l-4 border-l-[#FFD621] text-xs leading-relaxed text-[#EDEDFE]">
             Přijeli jsme z G+SOŠ Rokycany a VOŠ a SPŠE Plzeň, jsme tady jelikož nás zajímá kyberbezpečnost. Toto téma jsme si vybrali, protože nás nejvíce zaujalo. Náš nápad se z pouhé myšlenky dokázal převést do realizovaného projektu.
           </p>
 
@@ -204,21 +264,23 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
               return (
                 <div
                   key={m.name}
-                  className="rounded-lg bg-white/5 border border-white/10 overflow-hidden"
+                  className="rounded-xl bg-[#070042]/60 border border-[#7F7FF0]/25 overflow-hidden transition-colors hover:border-[#7F7FF0]/55"
                 >
                   <button
                     type="button"
                     onClick={() => setOpenMember(isOpen ? null : m.name)}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-sm font-semibold text-white cursor-pointer"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-sm font-semibold text-[#EDEDFE] cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className="size-1.5 rounded-full bg-sky-400" />
+                      <span className="size-2 rounded-full bg-[#FFD621]" />
                       {m.name}
                     </span>
-                    <span className="text-xs text-slate-400">{isOpen ? "▴" : "▾"}</span>
+                    <span className={`text-xs text-[#7F7FF0] transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}>
+                      ▾
+                    </span>
                   </button>
                   {isOpen && (
-                    <p className="px-4 pb-3 text-xs leading-relaxed text-slate-300 m-0">
+                    <p className="accordion-body px-4 pb-3 text-xs leading-relaxed text-[#c2c2f0] m-0">
                       {m.info}
                     </p>
                   )}
@@ -232,73 +294,82 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
       {/* Jak hrát modal */}
       {overlay === "rules" && (
         <div className="center-modal" onClick={(e) => e.stopPropagation()}>
-          <div className="flex justify-between items-center pb-3.5 mb-4 border-b border-white/15">
-            <h2 className="text-xl font-bold text-white m-0">Jak hrát</h2>
+          <div className="flex justify-between items-center pb-3.5 mb-4 border-b border-[#7F7FF0]/30">
+            <h2 className="text-xl font-bold text-[#EDEDFE] m-0 flex items-center gap-2">
+              <HelpCircle className="size-5 text-[#FFD621]" /> Jak hrát
+            </h2>
             <button
               type="button"
               onClick={() => setOverlay("none")}
-              className="size-8 rounded-full bg-white/10 border border-white/25 text-white flex items-center justify-center cursor-pointer hover:bg-white/20"
+              className="size-8 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/45 text-[#EDEDFE] flex items-center justify-center cursor-pointer hover:bg-[#7F7FF0]/35 transition"
             >
               ×
             </button>
           </div>
           <div className="space-y-3">
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3.5">
-              <div className="font-bold text-sm text-sky-300 mb-1">1. Vyber si režim</div>
-              <p className="text-xs text-slate-300 m-0 leading-relaxed">
-                Můžeš hrát <strong>individuálně</strong> (jako host nebo s účtem), připojit se do živé <strong>Kahoot místnosti</strong> přes kód, nebo do dlouhodobé <strong>třídy</strong>.
+            <div className="rounded-xl bg-[#070042]/65 border border-[#7F7FF0]/30 p-3.5">
+              <div className="font-bold text-sm text-[#FFD621] mb-1">1. Vyber si režim</div>
+              <p className="text-xs text-[#EDEDFE]/90 m-0 leading-relaxed">
+                Můžeš dát <strong>Rychlou hru</strong> bez registrace, uložit si postup na <strong>Účet</strong>, připojit se do živé <strong>Kahoot místnosti</strong> přes kód, nebo do <strong>Třídy</strong>.
               </p>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3.5">
-              <div className="font-bold text-sm text-sky-300 mb-1">2. Prověřuj fotky a komunikuj</div>
-              <p className="text-xs text-slate-300 m-0 leading-relaxed">
-                V kurzu Reverse Image Search se naučíš zkopírovat fotku do Google Lens / TinEye. V chatu pak musíš zjistit, jestli je protistrana poctivá, nebo manipuluje.
+            <div className="rounded-xl bg-[#070042]/65 border border-[#7F7FF0]/30 p-3.5">
+              <div className="font-bold text-sm text-[#FFD621] mb-1">2. Prověřuj profily, fotky a chování</div>
+              <p className="text-xs text-[#EDEDFE]/90 m-0 leading-relaxed">
+                S pejskem Aičkem se naučíš ověřovat fotky přes Google Lens / TinEye. V chatu rozklikni profil druhé strany a zjisti, jestli jde o poctivého člověka, nebo manipulaci.
               </p>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3.5">
-              <div className="font-bold text-sm text-sky-300 mb-1">3. Obhaj svůj verdikt před AI soudcem</div>
-              <p className="text-xs text-slate-300 m-0 leading-relaxed">
-                Nestačí jen tipnout! Na konci napíšeš, proč si myslíš, že šlo o podvod nebo legit zprávu, a AI soudce tvé uvažování ohodnotí.
+            <div className="rounded-xl bg-[#070042]/65 border border-[#7F7FF0]/30 p-3.5">
+              <div className="font-bold text-sm text-[#FFD621] mb-1">3. Obhaj verdikt před AI soudcem</div>
+              <p className="text-xs text-[#EDEDFE]/90 m-0 leading-relaxed">
+                Za špatný verdikt je 0 XP! Když odpovíš správně, získáš tolik % z maximálních XP, jak dobře své rozhodnutí odůvodníš AI soudci.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Play Modal (3 Modes) */}
+      {/* Play Modal (4 Clean Modes: Rychlá hra | Účet | Místnost | Třída) */}
       {overlay === "play" && (
         <div className="center-modal" onClick={(e) => e.stopPropagation()}>
-          <div className="flex justify-between items-center pb-3 mb-4 border-b border-white/15">
-            <h2 className="text-lg font-bold text-white m-0">Vstoupit do hry</h2>
+          <div className="flex justify-between items-center pb-3 mb-4 border-b border-[#7F7FF0]/30">
+            <h2 className="text-lg font-bold text-[#EDEDFE] m-0">Vstoupit do hry</h2>
             <button
               type="button"
               onClick={() => setOverlay("none")}
-              className="size-8 rounded-full bg-white/10 border border-white/25 text-white flex items-center justify-center cursor-pointer"
+              className="size-8 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/45 text-[#EDEDFE] flex items-center justify-center cursor-pointer hover:bg-[#7F7FF0]/35"
             >
               ×
             </button>
           </div>
 
-          {/* 3-mode selector */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-black/40 border border-white/10 mb-4 text-xs font-bold">
+          {/* 4-mode selector */}
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#070042]/80 border border-[#7F7FF0]/35 mb-4 text-[11px] sm:text-xs font-bold">
             <button
               type="button"
-              onClick={() => { setPlayTab("individual"); setError("") }}
-              className={`py-2 rounded-lg cursor-pointer transition ${playTab === "individual" ? "bg-sky-600 text-white" : "text-slate-300 hover:text-white"}`}
+              onClick={() => { setPlayTab("guest"); setError("") }}
+              className={`py-2 px-1 rounded-lg cursor-pointer transition ${playTab === "guest" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
             >
-              Hrát sám
+              Rychlá hra
+            </button>
+            <button
+              type="button"
+              onClick={() => { setPlayTab("account"); setError("") }}
+              className={`py-2 px-1 rounded-lg cursor-pointer transition ${playTab === "account" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
+            >
+              Účet
             </button>
             <button
               type="button"
               onClick={() => { setPlayTab("room"); setError("") }}
-              className={`py-2 rounded-lg cursor-pointer transition ${playTab === "room" ? "bg-sky-600 text-white" : "text-slate-300 hover:text-white"}`}
+              className={`py-2 px-1 rounded-lg cursor-pointer transition ${playTab === "room" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
             >
               Místnost
             </button>
             <button
               type="button"
               onClick={() => { setPlayTab("class"); setError("") }}
-              className={`py-2 rounded-lg cursor-pointer transition ${playTab === "class" ? "bg-sky-600 text-white" : "text-slate-300 hover:text-white"}`}
+              className={`py-2 px-1 rounded-lg cursor-pointer transition ${playTab === "class" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
             >
               Třída
             </button>
@@ -310,29 +381,64 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
             </div>
           )}
 
-          {/* Avatar picker */}
-          <div className="mb-3">
-            <div className="text-[11px] font-semibold text-sky-200 mb-1.5">Vyber si avatara</div>
-            <div className="grid grid-cols-8 gap-1">
-              {AVATARS.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  onClick={() => setAvatar(a)}
-                  className={`h-9 rounded-lg text-lg flex items-center justify-center cursor-pointer border ${
-                    avatar === a ? "bg-sky-500/30 border-sky-400" : "bg-white/5 border-transparent"
-                  }`}
-                >
-                  {a}
-                </button>
-              ))}
+          {/* Crisp SVG Avatar picker (shown when choosing identity or registering) */}
+          {(playTab === "guest" || playTab === "room" || (authSubTab === "register")) && (
+            <div className="mb-3.5">
+              <div className="text-[11px] font-semibold text-[#EDEDFE]/85 mb-1.5">
+                Vyber si avatara ({PLAYER_AVATAR_LABELS[avatar] || "Liška"})
+              </div>
+              <div className="grid grid-cols-8 gap-1.5">
+                {PLAYER_AVATAR_IDS.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setAvatar(id)}
+                    title={PLAYER_AVATAR_LABELS[id]}
+                    className={`p-1 rounded-xl flex items-center justify-center cursor-pointer border transition ${
+                      avatar === id
+                        ? "bg-[#7F7FF0]/35 border-[#FFD621] scale-105 shadow"
+                        : "bg-[#070042]/50 border-[#7F7FF0]/25 hover:border-[#7F7FF0]/60"
+                    }`}
+                  >
+                    <PlayerAvatar avatar={id} className="size-8" />
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
+          {/* 1. Rychlá hra (odděleno od účtu!) */}
+          {playTab === "guest" && (
+            <form onSubmit={handleGuestPlay} className="space-y-3">
+              <div className="rounded-xl bg-[#070042]/55 border border-[#7F7FF0]/30 p-3 text-xs text-[#EDEDFE]/85 flex items-center gap-2.5">
+                <Gamepad2 className="size-5 text-[#FFD621] shrink-0" />
+                <span>Hraj hned bez registrace a hesla — tvoje přezdívka i XP platí rovnou v živé AI hře.</span>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-[#EDEDFE] block mb-1">
+                  Tvoje přezdívka (nepovinné)
+                </label>
+                <input
+                  className="modal-input"
+                  placeholder="např. KyberHonza"
+                  value={guestUsername}
+                  onChange={(e) => setGuestUsername(e.target.value)}
+                  maxLength={24}
+                />
+              </div>
+              <button type="submit" disabled={loading} className="join-submit-btn">
+                {loading ? "Připravuji hru..." : "Hrát jako host"}
+              </button>
+            </form>
+          )}
+
+          {/* 2. Kahoot místnost */}
           {playTab === "room" && (
             <form onSubmit={handleRoomJoin} className="space-y-3">
               <div>
-                <label className="text-xs font-semibold text-sky-200 block mb-1">Kód místnosti (Kahoot styl)</label>
+                <label className="text-xs font-semibold text-[#EDEDFE] block mb-1">
+                  Kód místnosti od učitele
+                </label>
                 <input
                   className="modal-input uppercase tracking-widest"
                   placeholder="např. A7K4P9"
@@ -343,12 +449,17 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-sky-200 block mb-1">Tvoje přezdívka</label>
+                <label className="text-xs font-semibold text-[#EDEDFE] block mb-1">
+                  Tvoje přezdívka v místnosti
+                </label>
                 <input
                   className="modal-input"
                   placeholder="např. KyberLiska"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  value={guestUsername || username}
+                  onChange={(e) => {
+                    setGuestUsername(e.target.value)
+                    setUsername(e.target.value)
+                  }}
                   minLength={2}
                   maxLength={24}
                   required
@@ -360,41 +471,21 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
             </form>
           )}
 
-          {(playTab === "individual" || playTab === "class") && (
+          {/* 3 & 4. Účet nebo Třída */}
+          {(playTab === "account" || playTab === "class") && (
             <div className="space-y-3">
-              {playTab === "individual" && (
-                <div className="rounded-xl bg-white/5 border border-white/10 p-3 space-y-2">
-                  <div className="text-xs font-semibold text-slate-200">Rychlá hra bez registrace (ukládá se jen v tomto prohlížeči)</div>
-                  <div className="flex gap-2">
-                    <input
-                      className="modal-input !py-2 !text-xs flex-1"
-                      placeholder="Přezdívka (nepovinné)"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleGuestPlay}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shrink-0"
-                    >
-                      Hrát jako host
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex gap-2 text-xs font-bold pt-1">
+              <div className="flex gap-2 text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setAuthSubTab("register")}
-                  className={`flex-1 py-1.5 rounded-lg border cursor-pointer ${authSubTab === "register" ? "bg-sky-500/25 border-sky-400 text-white" : "border-white/15 text-slate-300"}`}
+                  className={`flex-1 py-2 rounded-lg border cursor-pointer transition ${authSubTab === "register" ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]" : "border-[#7F7FF0]/25 text-[#b8b8ea]"}`}
                 >
                   Nový účet
                 </button>
                 <button
                   type="button"
                   onClick={() => setAuthSubTab("login")}
-                  className={`flex-1 py-1.5 rounded-lg border cursor-pointer ${authSubTab === "login" ? "bg-sky-500/25 border-sky-400 text-white" : "border-white/15 text-slate-300"}`}
+                  className={`flex-1 py-2 rounded-lg border cursor-pointer transition ${authSubTab === "login" ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]" : "border-[#7F7FF0]/25 text-[#b8b8ea]"}`}
                 >
                   Už mám účet
                 </button>
@@ -403,7 +494,9 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
               <form onSubmit={(e) => handleStudentAccount(e, playTab === "class")} className="space-y-2.5">
                 {playTab === "class" && (
                   <div>
-                    <label className="text-xs font-semibold text-sky-200 block mb-1">Kód třídy od učitele</label>
+                    <label className="text-xs font-semibold text-[#FFD621] block mb-1">
+                      Kód třídy od učitele
+                    </label>
                     <input
                       className="modal-input uppercase tracking-widest"
                       placeholder="např. TRIDA7B"
@@ -433,12 +526,10 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
-                    <input
-                      type="password"
-                      className="modal-input"
+                    <PasswordInput
                       placeholder="Heslo (min. 6 znaků)"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={setPassword}
                       minLength={6}
                       required
                     />
@@ -452,12 +543,10 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
                     />
-                    <input
-                      type="password"
-                      className="modal-input"
+                    <PasswordInput
                       placeholder="Heslo"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={setPassword}
                       required
                     />
                   </>
@@ -472,34 +561,40 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         </div>
       )}
 
-      {/* Teacher Modal */}
+      {/* Teacher Modal: Quick Room WITHOUT registration OR Account for persistent classes */}
       {overlay === "teacher" && (
         <div className="center-modal" onClick={(e) => e.stopPropagation()}>
-          <div className="flex justify-between items-center pb-3 mb-4 border-b border-white/15">
-            <h2 className="text-lg font-bold text-white m-0">Učitel · Vytvořit místnost / třídu</h2>
+          <div className="flex justify-between items-center pb-3 mb-4 border-b border-[#FFD621]/30">
+            <h2 className="text-lg font-bold text-[#EDEDFE] m-0 flex items-center gap-2">
+              <School className="size-5 text-[#FFD621]" /> Učitel · Vytvořit místnost
+            </h2>
             <button
               type="button"
               onClick={() => setOverlay("none")}
-              className="size-8 rounded-full bg-white/10 border border-white/25 text-white flex items-center justify-center cursor-pointer"
+              className="size-8 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/45 text-[#EDEDFE] flex items-center justify-center cursor-pointer"
             >
               ×
             </button>
           </div>
 
-          <div className="flex gap-2 text-xs font-bold mb-4">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#070042]/80 border border-[#7F7FF0]/35 mb-4 text-xs font-bold">
             <button
               type="button"
-              onClick={() => { setTeacherAuthTab("login"); setError("") }}
-              className={`flex-1 py-2 rounded-lg border cursor-pointer ${teacherAuthTab === "login" ? "bg-rose-600/30 border-rose-400 text-white" : "border-white/15 text-slate-300"}`}
+              onClick={() => { setTeacherMode("quick"); setError("") }}
+              className={`py-2 px-2 rounded-lg cursor-pointer transition flex items-center justify-center gap-1.5 ${
+                teacherMode === "quick" ? "bg-[#FFD621] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"
+              }`}
             >
-              Přihlásit se
+              <Sparkles className="size-3.5" /> Rychlá místnost
             </button>
             <button
               type="button"
-              onClick={() => { setTeacherAuthTab("register"); setError("") }}
-              className={`flex-1 py-2 rounded-lg border cursor-pointer ${teacherAuthTab === "register" ? "bg-rose-600/30 border-rose-400 text-white" : "border-white/15 text-slate-300"}`}
+              onClick={() => { setTeacherMode("account"); setError("") }}
+              className={`py-2 px-2 rounded-lg cursor-pointer transition flex items-center justify-center gap-1.5 ${
+                teacherMode === "account" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"
+              }`}
             >
-              Nový učitelský účet
+              <Lock className="size-3.5" /> Účet pro třídy
             </button>
           </div>
 
@@ -509,59 +604,111 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
             </div>
           )}
 
-          <form onSubmit={handleTeacherAccount} className="space-y-3">
-            {teacherAuthTab === "register" ? (
-              <>
+          {teacherMode === "quick" ? (
+            <form onSubmit={handleQuickRoomCreate} className="space-y-3">
+              <div className="rounded-xl bg-[#070042]/55 border border-[#FFD621]/35 p-3 text-xs text-[#EDEDFE]/90">
+                Vytvořte Kahoot místnost na 1 kliknutí <strong>bez registrace a hesla</strong> — hned dostanete kód pro tabuli!
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-[#EDEDFE] block mb-1">
+                  Název místnosti / hodiny
+                </label>
                 <input
                   className="modal-input"
-                  placeholder="Jméno učitele (např. Mgr. Novák)"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="např. 7.B – Kyberbezpečnost"
+                  value={quickRoomName}
+                  onChange={(e) => setQuickRoomName(e.target.value)}
                   minLength={2}
+                  maxLength={48}
                   required
                 />
-                <input
-                  type="email"
-                  className="modal-input"
-                  placeholder="Učitelský e-mail"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-                <input
-                  type="password"
-                  className="modal-input"
-                  placeholder="Heslo (min. 6 znaků)"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  minLength={6}
-                  required
-                />
-              </>
-            ) : (
-              <>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-[#EDEDFE] block mb-1">
+                  Vaše jméno (nepovinné)
+                </label>
                 <input
                   className="modal-input"
-                  placeholder="E-mail nebo jméno"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  required
+                  placeholder="např. Mgr. Novák"
+                  value={quickTeacherName}
+                  onChange={(e) => setQuickTeacherName(e.target.value)}
+                  maxLength={24}
                 />
-                <input
-                  type="password"
-                  className="modal-input"
-                  placeholder="Heslo"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </>
-            )}
+              </div>
+              <button type="submit" disabled={loading} className="join-submit-btn">
+                {loading ? "Zakládám místnost..." : "Okamžitě vytvořit místnost"}
+              </button>
+            </form>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex gap-2 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => { setTeacherAuthTab("login"); setError("") }}
+                  className={`flex-1 py-2 rounded-lg border cursor-pointer ${teacherAuthTab === "login" ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]" : "border-[#7F7FF0]/25 text-[#b8b8ea]"}`}
+                >
+                  Přihlásit se
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setTeacherAuthTab("register"); setError("") }}
+                  className={`flex-1 py-2 rounded-lg border cursor-pointer ${teacherAuthTab === "register" ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]" : "border-[#7F7FF0]/25 text-[#b8b8ea]"}`}
+                >
+                  Nový účet učitele
+                </button>
+              </div>
 
-            <button type="submit" disabled={loading} className="join-submit-btn">
-              {loading ? "Přihlašuji..." : "Otevřít učitelský panel"}
-            </button>
-          </form>
+              <form onSubmit={handleTeacherAccount} className="space-y-2.5">
+                {teacherAuthTab === "register" ? (
+                  <>
+                    <input
+                      className="modal-input"
+                      placeholder="Jméno učitele (např. Mgr. Novák)"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      minLength={2}
+                      required
+                    />
+                    <input
+                      type="email"
+                      className="modal-input"
+                      placeholder="Učitelský e-mail"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                    <PasswordInput
+                      placeholder="Heslo (min. 6 znaků)"
+                      value={password}
+                      onChange={setPassword}
+                      minLength={6}
+                      required
+                    />
+                  </>
+                ) : (
+                  <>
+                    <input
+                      className="modal-input"
+                      placeholder="E-mail nebo jméno"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      required
+                    />
+                    <PasswordInput
+                      placeholder="Heslo"
+                      value={password}
+                      onChange={setPassword}
+                      required
+                    />
+                  </>
+                )}
+
+                <button type="submit" disabled={loading} className="join-submit-btn">
+                  {loading ? "Přihlašuji..." : "Otevřít učitelský panel"}
+                </button>
+              </form>
+            </div>
+          )}
         </div>
       )}
 
@@ -569,7 +716,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
       <div className="hero-banner">
         <div className="top-left-bar">
           <button type="button" onClick={() => setOverlay("about")} className="top-corner-btn">
-            O nás
+            <Users className="size-4 text-[#FFD621]" /> O nás
           </button>
         </div>
 
@@ -579,12 +726,12 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
             onClick={() => setOverlay("rules")}
             className="top-corner-btn rules-trigger-btn"
           >
-            <span>? Jak hrát</span>
+            <HelpCircle className="size-4 text-[#FFD621]" /> Jak hrát
           </button>
         </div>
 
         <div className="top-title-container flex flex-col items-center">
-          <NenaletLogo className="h-14 sm:h-20 w-auto text-white drop-shadow-[0_4px_18px_rgba(102,184,255,0.45)] mb-1" />
+          <NenaletLogo className="h-14 sm:h-20 w-auto text-[#EDEDFE] drop-shadow-[0_4px_20px_rgba(127,127,240,0.55)] mb-1" />
           <h1 className="hero-title">Manipulace a podvodné zprávy</h1>
           <p className="hero-subtitle">Interaktivní simulátor digitální bezpečnosti a kritického myšlení</p>
         </div>
@@ -600,8 +747,8 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
 
         <p className="status-hint">
           {roleSwitchTeacher
-            ? "Režim Vytvořit místnost: Založte Kahoot místnost nebo dlouhodobou třídu"
-            : "Režim Hrát: Stiskněte Začít pro vstup do hry, místnosti nebo třídy"}
+            ? "Režim Učitel: Vytvořte rychlou místnost bez registrace nebo spravujte třídy"
+            : "Režim Hrát: Stiskněte Začít pro rychlou hru, místnost nebo třídu"}
         </p>
 
         <div
@@ -618,10 +765,10 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
           className={`role-switch ${roleSwitchTeacher ? "is-ucitel" : ""}`}
         >
           <span className="role-switch-slider" />
-          <span className={`role-option ${!roleSwitchTeacher ? "text-white" : "text-sky-300"}`}>
+          <span className={`role-option ${!roleSwitchTeacher ? "text-[#EDEDFE]" : "text-[#b8b8ea]"}`}>
             Hrát
           </span>
-          <span className={`role-option ${roleSwitchTeacher ? "text-white" : "text-rose-200"}`}>
+          <span className={`role-option ${roleSwitchTeacher ? "text-[#070042]" : "text-[#EDEDFE]"}`}>
             Učitel
           </span>
         </div>

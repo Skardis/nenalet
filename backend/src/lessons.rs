@@ -28,7 +28,7 @@ pub const LESSONS: &[Lesson] = &[
         id: "lesson-1-manipulace",
         title: "Co je manipulace?",
         subtitle: "Spěch, strach a citové vydírání",
-        icon: "🧠",
+        icon: "brain",
         xp_reward: 60,
         slides: &[
             LessonSlide {
@@ -74,7 +74,7 @@ pub const LESSONS: &[Lesson] = &[
         id: "lesson-2-triky",
         title: "Falešné weby a tajemství",
         subtitle: "Chamtivost, podvodné domény a pasti",
-        icon: "🕵️",
+        icon: "shield",
         xp_reward: 70,
         slides: &[
             LessonSlide {
@@ -120,7 +120,7 @@ pub const LESSONS: &[Lesson] = &[
         id: "lesson-3-reverse-search",
         title: "Reverse Image Search",
         subtitle: "Kurz: Jak v Googlu poznat kradenou fotku",
-        icon: "🔎",
+        icon: "search",
         xp_reward: 80,
         slides: &[
             LessonSlide {

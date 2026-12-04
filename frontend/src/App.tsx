@@ -3,9 +3,9 @@ import { Flame, Trophy, Compass, LogOut, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { NenaletNIcon } from "@/components/NenaletBrand"
+import { PlayerAvatar } from "@/components/PlayerAvatar"
 import { LandingPage } from "@/components/LandingPage"
 import { LearningPath } from "@/components/LearningPath"
 import { LessonView } from "@/components/LessonView"
@@ -44,52 +44,49 @@ export default function App() {
   } | null>(null)
   const [error, setError] = useState("")
 
-  // Parse ?room= or ?class= invite links
   const params = new URLSearchParams(window.location.search)
   const inviteRoom = params.get("room") || undefined
   const inviteClass = params.get("class") || undefined
 
-  const refreshData = useCallback(
-    async (uid: string, authToken: string | null, guest: boolean) => {
-      try {
-        const [uRes, pathRes, lbRes] = await Promise.all([
-          api.getUser(uid, guest),
-          api.getPath(uid, guest),
-          api.getLeaderboard(authToken, guest),
-        ])
-        setUser(uRes.user)
-        setUnits(pathRes.units)
-        setLeaderboard(lbRes.slice(0, 3))
-      } catch {
-        // fallback if session invalid
-      }
-    },
-    []
-  )
+  const refreshData = useCallback(async (uid: string, authToken: string | null) => {
+    try {
+      const [uRes, pathRes, lbRes] = await Promise.all([
+        api.getUser(uid),
+        api.getPath(uid),
+        api.getLeaderboard(authToken),
+      ])
+      setUser(uRes.user)
+      setUnits(pathRes.units)
+      setLeaderboard(lbRes.slice(0, 3))
+    } catch {
+      // ignore
+    }
+  }, [])
 
   useEffect(() => {
     const savedToken = localStorage.getItem(TOKEN_KEY)
     const savedGuest = localStorage.getItem(GUEST_FLAG_KEY) === "1"
-    if (savedGuest) {
-      api.getUser("guest", true).then((res) => {
-        setUser(res.user)
-        setIsGuest(true)
-        refreshData(res.user.id, null, true)
-      })
-    } else if (savedToken) {
+    if (savedToken && savedToken !== "static-guest-token") {
       api
         .getMe(savedToken)
         .then((res) => {
           setUser(res.user)
           setToken(savedToken)
-          setIsGuest(false)
+          setIsGuest(savedGuest)
           if (res.user.role !== "teacher") {
-            refreshData(res.user.id, savedToken, false)
+            refreshData(res.user.id, savedToken)
           }
         })
         .catch(() => {
           localStorage.removeItem(TOKEN_KEY)
+          localStorage.removeItem(GUEST_FLAG_KEY)
         })
+    } else if (savedGuest) {
+      api.getUser("guest").then((res) => {
+        setUser(res.user)
+        setIsGuest(true)
+        refreshData(res.user.id, null)
+      })
     }
   }, [refreshData])
 
@@ -99,13 +96,16 @@ export default function App() {
     setIsGuest(guest)
     if (guest) {
       localStorage.setItem(GUEST_FLAG_KEY, "1")
-      localStorage.removeItem(TOKEN_KEY)
-    } else if (newToken) {
-      localStorage.setItem(TOKEN_KEY, newToken)
+    } else {
       localStorage.removeItem(GUEST_FLAG_KEY)
     }
+    if (newToken) {
+      localStorage.setItem(TOKEN_KEY, newToken)
+    } else {
+      localStorage.removeItem(TOKEN_KEY)
+    }
     if (u.role !== "teacher") {
-      refreshData(u.id, newToken, guest)
+      refreshData(u.id, newToken)
     }
   }
 
@@ -131,7 +131,7 @@ export default function App() {
   function handleLessonCompleted(res: LessonResult) {
     setUser(res.user)
     setActiveLesson(null)
-    refreshData(res.user.id, token, isGuest)
+    refreshData(res.user.id, token)
   }
 
   async function handleStartScenario(node: PathNode) {
@@ -139,7 +139,7 @@ export default function App() {
     setError("")
     setStartingNodeId(node.id)
     try {
-      const session = await api.startRun(user.id, node.id, isGuest)
+      const session = await api.startRun(user.id, node.id)
       setActiveLesson(null)
       setLastResult(null)
       setActiveRun(session)
@@ -155,7 +155,7 @@ export default function App() {
     setUser(result.user)
     setLastResult({ session: activeRun, result })
     setActiveRun(null)
-    refreshData(result.user.id, token, isGuest)
+    refreshData(result.user.id, token)
   }
 
   if (!user) {
@@ -175,10 +175,10 @@ export default function App() {
   )
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-950/50 via-background to-background">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-20 border-b border-border/80 bg-background/85 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.18),_#070042_60%)] text-[#EDEDFE]">
+      {/* Top Navbar with integrated compact Level & XP bar */}
+      <header className="sticky top-0 z-20 border-b border-[#7F7FF0]/30 bg-[#070042]/90 backdrop-blur-md">
+        <div className="max-w-5xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => {
@@ -188,14 +188,14 @@ export default function App() {
             }}
             className="flex items-center gap-2.5 cursor-pointer"
           >
-            <div className="size-9 rounded-xl bg-gradient-to-br from-[#0b253a] to-[#154970] border border-sky-400/40 flex items-center justify-center text-white shadow-md">
+            <div className="size-9 rounded-xl bg-[#100956] border border-[#7F7FF0]/55 flex items-center justify-center text-[#EDEDFE] shadow-md">
               <NenaletNIcon className="size-6" />
             </div>
             <div className="text-left">
-              <div className="font-extrabold text-sm sm:text-base leading-none tracking-tight">
+              <div className="font-extrabold text-sm sm:text-base leading-none tracking-tight text-[#EDEDFE]">
                 NeNaleť!
               </div>
-              <div className="text-[10px] sm:text-[11px] text-muted-foreground">
+              <div className="text-[10px] sm:text-[11px] text-[#b8b8ea]">
                 {user.role === "teacher"
                   ? "Učitelský panel"
                   : user.room_name
@@ -203,7 +203,7 @@ export default function App() {
                   : user.class_name
                   ? `Třída: ${user.class_name}`
                   : isGuest
-                  ? "Režim hosta"
+                  ? "Rychlá hra (Host)"
                   : "Osobní profil"}
               </div>
             </div>
@@ -211,32 +211,43 @@ export default function App() {
 
           <div className="flex items-center gap-2 sm:gap-3">
             {user.role !== "teacher" && (
-              <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-secondary/80 border border-border px-3 py-1 text-xs">
-                <Flame className="size-3.5 text-orange-400" />
-                <span className="font-bold">{user.streak}</span>
-                <span className="text-muted-foreground">série</span>
+              <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-[#100956] border border-[#7F7FF0]/35 px-3 py-1.5 text-xs">
+                <Flame className="size-3.5 text-[#FFD621]" />
+                <span className="font-bold text-[#EDEDFE]">{user.streak}</span>
+                <span className="text-[#b8b8ea]">série</span>
               </div>
             )}
 
-            <div className="flex items-center gap-2 rounded-full bg-secondary/80 border border-border pl-2 pr-3 py-1">
-              <span className="text-base sm:text-lg">{user.avatar}</span>
-              <div className="leading-tight">
-                <div className="text-xs font-bold flex items-center gap-1.5">
-                  <span className="max-w-[90px] sm:max-w-none truncate">{user.username}</span>
+            <div className="flex items-center gap-2.5 rounded-2xl bg-[#100956] border border-[#7F7FF0]/45 pl-2 pr-3 py-1.5">
+              <PlayerAvatar avatar={user.avatar} className="size-8 shrink-0" />
+              <div className="leading-tight min-w-[92px] sm:min-w-[138px]">
+                <div className="text-xs font-bold flex items-center justify-between gap-1.5">
+                  <span className="max-w-[80px] sm:max-w-[110px] truncate text-[#EDEDFE]">{user.username}</span>
                   {user.role !== "teacher" && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/25 text-primary font-extrabold">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#7F7FF0]/30 text-[#EDEDFE] font-extrabold shrink-0">
                       Lv.{user.level}
                     </span>
                   )}
                 </div>
                 {user.role !== "teacher" && (
-                  <div className="text-[10px] text-amber-300 font-semibold">{user.xp} XP</div>
+                  <div className="mt-1 space-y-0.5">
+                    <div className="flex justify-between text-[10px] font-semibold">
+                      <span className="text-[#FFD621]">{user.xp} XP</span>
+                      <span className="text-[#b8b8ea] hidden sm:inline">/{user.xp_next_level}</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[#070042] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#FFD621] transition-all duration-300"
+                        style={{ width: `${levelProgress}%` }}
+                      />
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
 
             <Button variant="ghost" size="icon" onClick={handleLogout} title="Odhlásit se">
-              <LogOut className="size-4" />
+              <LogOut className="size-4 text-[#EDEDFE]" />
             </Button>
           </div>
         </div>
@@ -244,19 +255,17 @@ export default function App() {
 
       <main className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
         {user.role === "teacher" && token ? (
-          <TeacherDashboard token={token} />
+          <TeacherDashboard token={token} isQuickTeacher={!user.email} />
         ) : activeLesson ? (
           <LessonView
             lesson={activeLesson}
             userId={user.id}
-            isGuest={isGuest}
             onCompleted={handleLessonCompleted}
             onClose={() => setActiveLesson(null)}
           />
         ) : activeRun ? (
           <ChatView
             session={activeRun}
-            isGuest={isGuest}
             onFinish={handleRunFinished}
             onBack={() => setActiveRun(null)}
           />
@@ -267,50 +276,7 @@ export default function App() {
             onContinue={() => setLastResult(null)}
           />
         ) : (
-          <div className="space-y-6">
-            {/* Player XP Hero Card (NO BADGES) */}
-            <Card className="border-primary/25 bg-gradient-to-br from-indigo-950/50 via-card to-card shadow-xl">
-              <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-5">
-                <div className="flex items-center gap-4">
-                  <div className="size-14 sm:size-16 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center text-3xl sm:text-4xl shadow-inner">
-                    {user.avatar}
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h1 className="text-lg sm:text-xl font-extrabold">{user.username}</h1>
-                      <Badge variant="default">
-                        Lv.{user.level} · {user.rank_title}
-                      </Badge>
-                    </div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-3 flex-wrap">
-                      <span>
-                        Vyhrané mise:{" "}
-                        <strong className="text-foreground">
-                          {user.runs_won}/{user.runs_total}
-                        </strong>
-                      </span>
-                      <span>
-                        Nejlepší série:{" "}
-                        <strong className="text-foreground">{user.best_streak} 🔥</strong>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="w-full md:w-72 space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="font-semibold text-indigo-300">
-                      Postup na Lv.{user.level + 1}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {user.xp} / {user.xp_next_level} XP
-                    </span>
-                  </div>
-                  <Progress value={levelProgress} />
-                </div>
-              </CardContent>
-            </Card>
-
+          <div className="space-y-5">
             {error && (
               <div className="rounded-lg bg-red-500/15 border border-red-500/30 px-4 py-2.5 text-sm text-red-300">
                 {error}
@@ -318,13 +284,13 @@ export default function App() {
             )}
 
             <Tabs defaultValue="path">
-              <TabsList className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex">
+              <TabsList className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex bg-[#100956] border border-[#7F7FF0]/35">
                 <TabsTrigger value="path" className="gap-1.5">
                   <Compass className="size-4" />
                   <span>Cesta</span>
                 </TabsTrigger>
                 <TabsTrigger value="leaderboard" className="gap-1.5">
-                  <Trophy className="size-4" />
+                  <Trophy className="size-4 text-[#FFD621]" />
                   <span>TOP 3 Žebříček</span>
                 </TabsTrigger>
               </TabsList>
@@ -355,7 +321,7 @@ export default function App() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => refreshData(user.id, token, isGuest)}
+                      onClick={() => refreshData(user.id, token)}
                     >
                       <RefreshCw className="size-3.5" /> Obnovit
                     </Button>
@@ -376,7 +342,7 @@ export default function App() {
                             <div className="w-7 text-center font-extrabold text-lg">
                               {idx === 0 ? "🥇" : idx === 1 ? "🥈" : "🥉"}
                             </div>
-                            <span className="text-2xl">{entry.avatar}</span>
+                            <PlayerAvatar avatar={entry.avatar} className="size-9 shrink-0" />
                             <div>
                               <div className="font-semibold text-sm flex items-center gap-2">
                                 {entry.username}

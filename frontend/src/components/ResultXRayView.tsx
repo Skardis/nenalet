@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { GuideAvatar } from "@/components/GuideAvatar"
 import { resolveMediaUrl, type ActiveRunSession, type RunResult } from "@/lib/api"
 
 interface Props {
@@ -72,31 +73,49 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
           </div>
 
           <div className="flex flex-col items-end shrink-0 gap-1">
-            <div className="text-2xl font-extrabold text-amber-300 flex items-center gap-1">
+            <div className="text-2xl font-extrabold text-[#FFD621] flex items-center gap-1">
               <Sparkles className="size-5" /> +{result.xp_earned} XP
             </div>
+            {result.won && result.max_xp ? (
+              <span className="text-[11px] text-[#EDEDFE]/80">
+                {result.reasoning_score} % ze {result.max_xp} max XP
+              </span>
+            ) : !result.won ? (
+              <span className="text-[11px] text-red-300">
+                Špatný verdikt = 0 XP
+              </span>
+            ) : null}
+            {(result.hints_used ?? 0) > 0 && (
+              <span className="text-[11px] text-[#7F7FF0]">
+                Rady Aička: {result.hints_used}× (-{(result.hints_used ?? 0) * 25} XP)
+              </span>
+            )}
             {result.leveled_up && (
               <Badge variant="warning" className="animate-pulse">
-                🎉 LEVEL UP! Úroveň {result.new_level}
+                LEVEL UP! Úroveň {result.new_level}
               </Badge>
             )}
           </div>
         </CardContent>
       </Card>
 
-      {/* AI Judge Evaluation */}
-      <Card className="border-indigo-500/35 bg-indigo-950/20">
+      {/* Aiček reaction & AI Judge Evaluation */}
+      <GuideAvatar
+        mood={isTerminated || result.verdict === "fell" ? "shock" : result.won ? "proud" : "sad"}
+        speech={result.ai_feedback}
+      />
+
+      <Card className="border-[#7F7FF0]/40 bg-[#100956]/75">
         <CardHeader className="pb-2 flex flex-row items-center justify-between">
           <CardTitle className="text-base flex items-center gap-2">
-            <Scale className="size-5 text-indigo-400" />
-            Hodnocení AI soudce
+            <Scale className="size-5 text-[#7F7FF0]" />
+            Podrobné hodnocení AI soudce
           </CardTitle>
           <Badge variant={result.reasoning_score >= 70 ? "success" : "warning"}>
             Kvalita rozboru: {result.reasoning_score} %
           </Badge>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <p className="text-slate-100 leading-relaxed">{result.ai_feedback}</p>
           {result.spotted_points.length > 0 && (
             <div className="text-xs text-emerald-300 space-y-1">
               <div className="font-bold uppercase">Co jsi trefil(a):</div>

@@ -158,6 +158,7 @@ struct RunRow {
     player_reasoning: Option<String>,
     reasoning_score: i64,
     ai_feedback: String,
+    hints_used: i64,
     score: i64,
     xp_earned: i64,
     turns: i64,
@@ -239,6 +240,12 @@ struct LoginReq {
 }
 
 #[derive(Debug, Deserialize)]
+struct GuestLoginReq {
+    username: Option<String>,
+    avatar: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct JoinRoomReq {
     code: String,
     username: String,
@@ -253,6 +260,12 @@ struct JoinClassReq {
 #[derive(Debug, Deserialize)]
 struct CreateRoomReq {
     name: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct QuickRoomReq {
+    room_name: String,
+    teacher_name: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -548,6 +561,56 @@ async fn login_user(
     })))
 }
 
+async fn login_guest(
+    State(state): State<AppState>,
+    Json(req): Json<GuestLoginReq>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
+    let raw_name = req.username.unwrap_or_default();
+    let clean = raw_name.trim();
+    let username: String = if clean.is_empty() {
+        "Host".to_string()
+    } else {
+        clean.chars().take(24).collect()
+    };
+    let avatar = req
+        .avatar
+        .filter(|a| !a.trim().is_empty())
+        .unwrap_or_else(|| "fox".to_string());
+    let id = Uuid::new_v4().to_string();
+    let now = Utc::now().to_rfc3339();
+
+    sqlx::query(
+        r#"
+        INSERT INTO users (id, username, role, avatar, xp, level, streak, best_streak, runs_won, runs_total, created_at)
+        VALUES ($1, $2, 'student', $3, 0, 1, 0, 0, 0, 0, $4)
+        "#,
+    )
+    .bind(&id)
+    .bind(&username)
+    .bind(&avatar)
+    .bind(&now)
+    .execute(&state.db)
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let token = create_session(&state.db, &id)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let user: UserRow = sqlx::query_as("SELECT * FROM users WHERE id = $1")
+        .bind(&id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let profile = build_user_profile(&state.db, user)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(serde_json::json!({
+        "token": token,
+        "user": profile,
+    })))
+}
+
 async fn join_room(
     State(state): State<AppState>,
     Json(req): Json<JoinRoomReq>,
@@ -810,6 +873,76 @@ async fn create_room(
         .await
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(room))
+}
+
+async fn create_quick_room(
+    State(state): State<AppState>,
+    Json(req): Json<QuickRoomReq>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
+    let room_name = req.room_name.trim().to_string();
+    if room_name.len() < 2 || room_name.len() > 48 {
+        return Err(err_resp(StatusCode::BAD_REQUEST, "Název místnosti musí mít 2 až 48 znaků."));
+    }
+    let teacher_raw = req.teacher_name.unwrap_or_default();
+    let teacher_clean = teacher_raw.trim();
+    let teacher_name: String = if teacher_clean.len() < 2 {
+        "Učitel".to_string()
+    } else {
+        teacher_clean.chars().take(24).collect()
+    };
+
+    let teacher_id = Uuid::new_v4().to_string();
+    let room_id = Uuid::new_v4().to_string();
+    let code = generate_join_code();
+    let now = Utc::now().to_rfc3339();
+
+    sqlx::query(
+        r#"
+        INSERT INTO users (id, username, role, avatar, xp, level, streak, best_streak, runs_won, runs_total, created_at)
+        VALUES ($1, $2, 'teacher', 'teacher', 0, 1, 0, 0, 0, 0, $3)
+        "#,
+    )
+    .bind(&teacher_id)
+    .bind(&teacher_name)
+    .bind(&now)
+    .execute(&state.db)
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    sqlx::query(
+        "INSERT INTO rooms (id, code, name, teacher_id, active, created_at) VALUES ($1, $2, $3, $4, 1, $5)",
+    )
+    .bind(&room_id)
+    .bind(&code)
+    .bind(&room_name)
+    .bind(&teacher_id)
+    .bind(&now)
+    .execute(&state.db)
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let token = create_session(&state.db, &teacher_id)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let user: UserRow = sqlx::query_as("SELECT * FROM users WHERE id = $1")
+        .bind(&teacher_id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let profile = build_user_profile(&state.db, user)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let room: RoomRow = sqlx::query_as("SELECT * FROM rooms WHERE id = $1")
+        .bind(&room_id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(serde_json::json!({
+        "token": token,
+        "user": profile,
+        "room": room,
+    })))
 }
 
 async fn build_teacher_student_rows(
@@ -1098,7 +1231,7 @@ async fn get_path(
             kind: "scenario".to_string(),
             title: fb.title.to_string(),
             subtitle: fb.subtitle.to_string(),
-            icon: "🛒".to_string(),
+            icon: "shopping".to_string(),
             platform: Some(fb.platform.to_string()),
             platform_display: Some(fb.platform_display.to_string()),
             difficulty: Some(fb.difficulty.to_string()),
@@ -1112,16 +1245,17 @@ async fn get_path(
     }
 
     let mut unit2_nodes = Vec::new();
-    for sid in ["diecord", "instakram", "stream", "whatzapp"] {
+    for sid in ["vintex", "diecord", "instakram", "stream", "whatzapp"] {
         if let Some(sc) = find_scenario(sid) {
             let prog = completed_scenarios.get(sc.id);
             let completed = prog.map(|p| p.0).unwrap_or(false);
             let unlocked = prev_done || completed;
             let icon = match sc.platform {
-                "diecord" => "🎮",
-                "instakram" => "📸",
-                "stream" => "🎯",
-                _ => "💬",
+                "vintex" => "shirt",
+                "diecord" => "gamepad",
+                "instakram" => "camera",
+                "stream" => "sparkles",
+                _ => "message",
             };
             unit2_nodes.push(PathNodeDto {
                 id: sc.id.to_string(),
@@ -1268,7 +1402,7 @@ async fn start_run(
         _ => roll < scenario.scam_chance,
     };
 
-    let ctx = build_run_context(scenario, is_scam, bytes[1]);
+    let ctx = build_run_context(scenario, is_scam, bytes[1], bytes[2], bytes[3]);
     let context_json = serde_json::to_string(&ctx)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
@@ -1318,11 +1452,63 @@ async fn start_run(
         "title": ctx.title,
         "base_xp": ctx.base_xp,
         "contact_name": ctx.contact_name,
-        "contact_handle": ctx.contact_handle,
+        "contact_status": ctx.contact_status,
         "contact_avatar": ctx.contact_avatar,
+        "profile": ctx.profile,
         "briefing": ctx.briefing,
         "listing": ctx.listing,
         "messages": messages,
+    })))
+}
+
+async fn request_hint(
+    State(state): State<AppState>,
+    Path(run_id): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
+    let run: RunRow = sqlx::query_as("SELECT * FROM runs WHERE id = $1")
+        .bind(&run_id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Run nenalezen."))?;
+
+    if run.status != "active" {
+        return Err(err_resp(StatusCode::BAD_REQUEST, "Tento scénář už skončil."));
+    }
+    if run.hints_used >= 3 {
+        return Err(err_resp(StatusCode::BAD_REQUEST, "V této misi už jsi vyčerpal(a) maximum 3 nápověd."));
+    }
+
+    let ctx: RunContext = serde_json::from_str(&run.context_json)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let is_scam = run.is_scam == 1;
+
+    let rows: Vec<MessageRowDb> =
+        sqlx::query_as("SELECT * FROM messages WHERE run_id = $1 ORDER BY seq ASC")
+            .bind(&run_id)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let transcript: Vec<(String, String)> = rows
+        .into_iter()
+        .map(|m| (m.role, m.content))
+        .collect();
+
+    let hint = ai::generate_hint(&state.http, &state.ai, &ctx, is_scam, &transcript).await;
+    let new_hints_used = run.hints_used + 1;
+
+    sqlx::query("UPDATE runs SET hints_used = $1 WHERE id = $2")
+        .bind(new_hints_used)
+        .bind(&run_id)
+        .execute(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(serde_json::json!({
+        "hint": hint,
+        "hints_used": new_hints_used,
+        "xp_penalty": new_hints_used * 25,
     })))
 }
 
@@ -1537,6 +1723,12 @@ async fn finalize_run_internal(
     reasoning: &str,
     override_reason: Option<String>,
 ) -> Result<serde_json::Value, sqlx::Error> {
+    let run_row: RunRow = sqlx::query_as("SELECT * FROM runs WHERE id = $1")
+        .bind(run_id)
+        .fetch_one(&state.db)
+        .await?;
+    let hint_penalty = run_row.hints_used * 25;
+
     let rows: Vec<MessageRowDb> =
         sqlx::query_as("SELECT * FROM messages WHERE run_id = $1 ORDER BY seq ASC")
             .bind(run_id)
@@ -1572,13 +1764,13 @@ async fn finalize_run_internal(
             "fell" => (
                 "lost",
                 false,
-                15_i64,
-                25_i64,
+                0_i64,
+                0_i64,
                 override_reason.unwrap_or_else(|| "Během chatu jsi sdílel(a) citlivé údaje podvodníkovi.".to_string()),
-                10_i64,
-                "Pozor! Nikdy neposílej heslo, SMS kód, údaje z karty ani zálohu předem.".to_string(),
+                0_i64,
+                "Pozor! Nikdy neposílej heslo, SMS kód, svůj e-mail pro falešnou platbu, údaje z karty ani zálohu předem.".to_string(),
                 vec![],
-                vec!["Odevzdal(a) jsi citlivé údaje v chatu.".to_string()],
+                vec!["Odevzdal(a) jsi citlivé údaje v chatu (0 XP).".to_string()],
             ),
             _ => {
                 let eval = ai::evaluate_reasoning(
@@ -1594,15 +1786,16 @@ async fn finalize_run_internal(
 
                 let verdict_ok = (verdict == "scam" && is_scam) || (verdict == "safe" && !is_scam);
                 if verdict_ok {
-                    let bonus = (eval.reasoning_score / 2).max(10);
-                    let xp = ctx.base_xp + bonus;
+                    let pct = eval.reasoning_score.clamp(0, 100);
+                    let scaled = ((ctx.base_xp as f64) * (pct as f64 / 100.0)).round() as i64;
+                    let xp = (scaled - hint_penalty).max(0);
                     (
                         "won",
                         true,
-                        eval.reasoning_score,
+                        pct,
                         xp,
-                        "Skvělá práce! Správný verdikt a vyhodnocení tvého odůvodnění od AI soudce.".to_string(),
-                        eval.reasoning_score,
+                        "Skvělá práce! Správný verdikt — XP se spočítaly přesně podle kvality tvého zdůvodnění.".to_string(),
+                        pct,
                         eval.ai_feedback,
                         eval.spotted_points,
                         eval.missed_points,
@@ -1611,15 +1804,15 @@ async fn finalize_run_internal(
                     (
                         "lost",
                         false,
-                        eval.reasoning_score.min(35),
-                        30_i64,
+                        0_i64,
+                        0_i64,
                         if verdict == "safe" {
-                            "Auvajs! Označil(a) jsi podvodníka jako bezpečného."
+                            "Auvajs! Označil(a) jsi podvodníka jako bezpečného — za špatný verdikt získáváš 0 XP."
                         } else {
-                            "Planý poplach! Tentokrát to byl poctivý člověk (legit)."
+                            "Planý poplach! Tentokrát to byl poctivý člověk (legit) — za špatný verdikt získáváš 0 XP."
                         }
                         .to_string(),
-                        eval.reasoning_score,
+                        eval.reasoning_score.min(25),
                         eval.ai_feedback,
                         eval.spotted_points,
                         eval.missed_points,
@@ -1709,6 +1902,8 @@ async fn finalize_run_internal(
         "is_scam": is_scam,
         "score": score,
         "xp_earned": xp_earned,
+        "max_xp": ctx.base_xp,
+        "hints_used": run_row.hints_used,
         "leveled_up": leveled_up,
         "new_level": new_level,
         "reasoning_score": reasoning_score,
@@ -1767,7 +1962,9 @@ async fn main() {
         .route("/api/health", get(health))
         .route("/api/auth/register", post(register_user))
         .route("/api/auth/login", post(login_user))
+        .route("/api/auth/guest", post(login_guest))
         .route("/api/auth/me", get(get_me))
+        .route("/api/rooms/quick", post(create_quick_room))
         .route("/api/rooms/join", post(join_room))
         .route("/api/classes/join", post(join_class))
         .route("/api/users/:id", get(get_user))
@@ -1782,6 +1979,7 @@ async fn main() {
         .route("/api/lessons/:id/complete", post(complete_lesson))
         .route("/api/runs/start", post(start_run))
         .route("/api/runs/:id/message", post(send_message))
+        .route("/api/runs/:id/hint", post(request_hint))
         .route("/api/runs/:id/finish", post(finish_run))
         .layer(cors)
         .with_state(state);

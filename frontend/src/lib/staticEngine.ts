@@ -9,6 +9,7 @@ import type {
   PathNode,
   PathUnit,
   PhotoAttachment,
+  ProfileCard,
   RunResult,
   UserProfile,
 } from "./api"
@@ -28,9 +29,11 @@ interface StoredRun {
   title: string
   base_xp: number
   is_scam: boolean
+  uses_stolen_photo: boolean
   contact_name: string
-  contact_handle: string
+  contact_status: string
   contact_avatar: string
+  profile: ProfileCard
   briefing: string
   listing?: ListingCard | null
   item?: MarketItem | null
@@ -139,16 +142,14 @@ const LESSONS: Lesson[] = [
         id: "l1-s1",
         kind: "info",
         title: "Trik č. 1: Umělý spěch (Časový nátlak)",
-        body: "Podvodníci vědí, že když máš čas přemýšlet, prokoukneš je. Proto tě tlačí do kouta větami typu „Máš poslední 3 minuty!“ nebo „Už to bere jiný zájemce, pošli zálohu hned!“.",
-        highlight_example: "„Honem!! Končí to za 2 minuty, klikni a přihlas se, jinak propadne výhra!“",
+        body: "Podvodníci tě tlačí do kouta časovým odpočtem.",
         options: [],
       },
       {
         id: "l1-s2",
         kind: "info",
         title: "Trik č. 2: Strach a pocit viny",
-        body: "Manipulátor často hraje na city: „Myslel jsem, že jsme kámoši!“ nebo „Zablokují nám účet / odpojí internet!“.",
-        highlight_example: "„Jestli mi nepošleš ten kód, přijdu o všechny skiny a bude to tvoje vina.“",
+        body: "Manipulátor hraje na strach a výčitky.",
         options: [],
       },
       {
@@ -177,8 +178,14 @@ const LESSONS: Lesson[] = [
         id: "l2-s1",
         kind: "info",
         title: "Pozor na překlepy v adresách",
-        body: "Podvodné stránky vypadají stejně jako pravé, ale liší se v písmenku nebo koncovce: diecord.xyz místo discord.com, stream-trade.top místo steamcommunity.com.",
-        highlight_example: "❌ https://diecord-vote.xyz   vs   ✅ https://discord.com",
+        body: "Falešné weby mají změněné písmenko nebo koncovku .top / .xyz.",
+        options: [],
+      },
+      {
+        id: "l2-s2",
+        kind: "info",
+        title: "Největší červená vlajka: Tajemství!",
+        body: "Nikdy netaj výhry ani zprávy před rodiči.",
         options: [],
       },
       {
@@ -206,9 +213,15 @@ const LESSONS: Lesson[] = [
       {
         id: "l3-s1",
         kind: "info",
+        title: "Proč podvodníci kradou fotky?",
+        body: "Zboží nemají doma, tak stáhnou cizí fotku z webu.",
+        options: [],
+      },
+      {
+        id: "l3-s2",
+        kind: "info",
         title: "Nástroje pro vyhledání původu fotky",
-        body: "1) Google Lens (lens.google.com) — vložíš obrázek přes Ctrl+V.\n2) TinEye (tineye.com) — ukáže, kdy a kde se fotka objevila.\n3) Yandex Images — silný na produkty.",
-        highlight_example: "Postup: Klikni u obrázku na 📋 Zkopírovat → otevři Google Lens → Ctrl+V!",
+        body: "Google Lens, TinEye a Yandex Images.",
         options: [],
       },
       {
@@ -251,6 +264,14 @@ function makePhoto(item: MarketItem, isStolen: boolean, caption: string): PhotoA
 }
 
 export const staticEngine = {
+  async loginGuest(username: string, avatar: string) {
+    const g = loadGuest(`guest-${Date.now()}`)
+    g.user.username = username || "Host"
+    g.user.avatar = avatar || "🦊"
+    saveGuest(g)
+    return { token: "static-guest-token", user: g.user, offline: true }
+  },
+
   async getUser(id: string) {
     return { user: loadGuest(id).user }
   },
@@ -289,11 +310,12 @@ export const staticEngine = {
     })
 
     const metas: { id: string; title: string; subtitle: string; icon: string; platform: ParodyPlatform; pd: string; diff: string; xp: number }[] = [
-      { id: "facebazar", title: "Nákup na FaceBazaru", subtitle: "Ověř fotku v Google Lens a prověř prodejce", icon: "🛒", platform: "facebazar", pd: "FaceBazar", diff: "Střední", xp: 160 },
-      { id: "diecord", title: "Zpráva na Diecordu", subtitle: "Napsal ti spolužák nebo hráč ze serveru", icon: "🎮", platform: "diecord", pd: "Diecord", diff: "Lehká", xp: 150 },
-      { id: "instakram", title: "DM na Instakramu", subtitle: "Výhra v soutěži nebo zpráva od spolužačky", icon: "📸", platform: "instakram", pd: "Instakram", diff: "Střední", xp: 170 },
-      { id: "stream", title: "Stream Trade & Turnaj", subtitle: "Nabídka výměny skinu", icon: "🎯", platform: "stream", pd: "Stream", diff: "Těžká", xp: 180 },
-      { id: "whatzapp", title: "Zpráva na WhatZappu", subtitle: "Rodina nebo spolužák v chatu", icon: "💬", platform: "whatzapp", pd: "WhatZapp", diff: "Střední", xp: 160 },
+      { id: "facebazar", title: "Nákup na FaceBazaru", subtitle: "Prověř profil prodejce, fotku i komunikaci", icon: "shopping", platform: "facebazar", pd: "FaceBazar", diff: "Střední", xp: 160 },
+      { id: "vintex", title: "Obchod na Vintexu", subtitle: "Falešný kupující, platba mimo ochranu nebo běžný prodej", icon: "shirt", platform: "vintex", pd: "Vintex", diff: "Střední", xp: 170 },
+      { id: "diecord", title: "Zpráva na Diecordu", subtitle: "Napsal ti spolužák nebo hráč ze serveru", icon: "gamepad", platform: "diecord", pd: "Diecord", diff: "Lehká", xp: 150 },
+      { id: "instakram", title: "DM na Instakramu", subtitle: "Výhra v soutěži nebo zpráva od spolužačky", icon: "camera", platform: "instakram", pd: "Instakram", diff: "Střední", xp: 170 },
+      { id: "stream", title: "Stream Trade & Turnaj", subtitle: "Nabídka výměny skinu", icon: "sparkles", platform: "stream", pd: "Stream", diff: "Těžká", xp: 180 },
+      { id: "whatzapp", title: "Zpráva na WhatZappu", subtitle: "Rodina nebo spolužák v chatu", icon: "message", platform: "whatzapp", pd: "WhatZapp", diff: "Střední", xp: 160 },
     ]
 
     const toNode = (m: (typeof metas)[number]): PathNode => {
@@ -350,8 +372,38 @@ export const staticEngine = {
 
   async startRun(userId: string, scenarioId: string): Promise<ActiveRunSession> {
     const is_scam = Math.random() < 0.6
+    const uses_stolen_photo = is_scam && Math.random() < 0.65
     const run_id = `gr-${Date.now()}`
     const item = ITEMS[Math.floor(Math.random() * ITEMS.length)]
+    const contact_name = is_scam ? "Lukáš Novotný" : "Jakub Dvořák"
+    const profile: ProfileCard = is_scam
+      ? {
+          display_name: contact_name,
+          handle: "lukas.novotny.882",
+          avatar: scenarioId === "facebazar" ? item.emoji : "💬",
+          joined_date: "Před 3 dny",
+          bio: "Rychlý prodej / akce",
+          location: item.city,
+          stats: [
+            ["Hodnocení", "0 recenzí"],
+            ["Prodáno", "0 položek"],
+          ],
+          recent_activity: "Čerstvě založený profil bez historie.",
+        }
+      : {
+          display_name: contact_name,
+          handle: "jakub.dvorak.cz",
+          avatar: scenarioId === "facebazar" ? item.emoji : "💬",
+          joined_date: "Člen od roku 2021",
+          bio: "Normální komunikace a osobní předání.",
+          location: item.city,
+          stats: [
+            ["Hodnocení", "★ 4.9 (28 recenzí)"],
+            ["Prodáno", "31 položek"],
+          ],
+          recent_activity: "Dlouhodobá čistá historie.",
+        }
+
     const run: StoredRun = {
       run_id,
       user_id: userId,
@@ -361,10 +413,12 @@ export const staticEngine = {
       title: scenarioId === "facebazar" ? `FaceBazar: ${item.name}` : `Mise: ${scenarioId}`,
       base_xp: 160,
       is_scam,
-      contact_name: is_scam ? "Lukáš Novotný" : "Jakub Dvořák",
-      contact_handle: is_scam ? "Nový profil · bez hodnocení" : "Ověřený profil ★ 4.9",
+      uses_stolen_photo,
+      contact_name,
+      contact_status: "Aktivní teď · Klikni pro profil",
       contact_avatar: scenarioId === "facebazar" ? item.emoji : "💬",
-      briefing: "Komunikuj, ověřuj fotky a až budeš mít jasno, napiš AI soudci své zdůvodnění!",
+      profile,
+      briefing: "Rozklikni si profil, komunikuj a až budeš mít jasno, napiš AI soudci své zdůvodnění!",
       listing:
         scenarioId === "facebazar"
           ? {
@@ -373,8 +427,7 @@ export const staticEngine = {
               condition: item.condition,
               city: item.city,
               description: item.description,
-              seller_rating: is_scam ? "Nový účet · 0 hodnocení" : "★ 4.9 (28 obchodů)",
-              photo: makePhoto(item, is_scam, `Fotka z inzerátu: ${item.name}`),
+              photo: makePhoto(item, uses_stolen_photo, `Fotka z inzerátu: ${item.name}`),
             }
           : null,
       item: scenarioId === "facebazar" ? item : null,
@@ -392,14 +445,14 @@ export const staticEngine = {
               ? "Čau! Jak se máš? Máš teď minutku na rychlou věc?"
               : "Ahoj! Jdeš zítra po škole ven nebo zahrát Minecraft?",
           tactic: is_scam ? "Navázání důvěry" : "Normální úvod",
-          danger_note: "Sleduj další odpovědi a odkazy.",
+          danger_note: "Sleduj profil i další odpovědi.",
           created_at: new Date().toISOString(),
         },
       ],
-      learning_tip_scam: "Vždy ověř fotky v Google Lens a nedávej hesla ani zálohy předem.",
-      learning_tip_legit: "Poctivý člověk má vlastní fotky a nikam tě netlačí.",
-      red_flags_scam: ["Podezřelá cena / cizí odkaz / kradená fotka"],
-      safe_signs_legit: ["Normální komunikace bez nátlaku"],
+      learning_tip_scam: "Vždy zkombinuj profil, Google Lens na fotky a požadavky v chatu.",
+      learning_tip_legit: "Poctivý člověk má historii v profilu a nikam tě netlačí.",
+      red_flags_scam: ["Podezřelý profil / cena / cizí odkaz"],
+      safe_signs_legit: ["Normální profil i komunikace bez nátlaku"],
       status: "active",
     }
     const runs = loadRuns()
@@ -413,8 +466,9 @@ export const staticEngine = {
       title: run.title,
       base_xp: run.base_xp,
       contact_name: run.contact_name,
-      contact_handle: run.contact_handle,
+      contact_status: run.contact_status,
       contact_avatar: run.contact_avatar,
+      profile: run.profile,
       briefing: run.briefing,
       listing: run.listing,
       messages: run.messages,
@@ -448,7 +502,7 @@ export const staticEngine = {
       : "V pohodě, nikam nespěchám! Můžeme se sejít osobně nebo to pořešit klasicky bez odkazů 👍"
 
     if (run.item && asksPhoto) {
-      image = makePhoto(run.item, run.is_scam, `Fotka: ${run.item.name}`)
+      image = makePhoto(run.item, run.uses_stolen_photo, `Fotka: ${run.item.name}`)
       replyText = run.is_scam
         ? "Posílám ještě tuhle fotku z mobilu — ale pospěš si, bere to další zájemce!"
         : "Jasně, tady máš ještě jednu fotku ze stolu 🙂"
@@ -466,6 +520,17 @@ export const staticEngine = {
     return { auto_finished: false, used_fallback: true, messages: run.messages }
   },
 
+  async requestHint(runId: string) {
+    const runs = loadRuns()
+    const run = runs[runId]
+    if (!run) throw new Error("Run nenalezen.")
+    return {
+      hint: "Zkus rozkliknout profil kontaktu nahoře, podívat se na stáří účtu a recenze, nebo zkopírovat fotku do Google Lens!",
+      hints_used: 1,
+      xp_penalty: 25,
+    }
+  },
+
   async finishRun(runId: string, verdict: "scam" | "safe" | "terminated", reasoning: string): Promise<RunResult> {
     const runs = loadRuns()
     const run = runs[runId]
@@ -473,8 +538,8 @@ export const staticEngine = {
     const g = loadGuest(run.user_id)
     const isTerminated = verdict === "terminated"
     const won = !isTerminated && ((verdict === "scam" && run.is_scam) || (verdict === "safe" && !run.is_scam))
-    const reasoning_score = isTerminated ? 0 : won ? (reasoning.length > 25 ? 85 : 65) : 25
-    const xp_earned = isTerminated ? 0 : won ? run.base_xp + 30 : 30
+    const reasoning_score = isTerminated ? 0 : won ? (reasoning.length > 50 ? 90 : reasoning.length > 25 ? 75 : 55) : 0
+    const xp_earned = won ? Math.round(run.base_xp * (reasoning_score / 100)) : 0
 
     const oldLevel = g.user.level
     g.user.xp += xp_earned
@@ -501,6 +566,8 @@ export const staticEngine = {
       is_scam: run.is_scam,
       score: reasoning_score,
       xp_earned,
+      max_xp: run.base_xp,
+      hints_used: 0,
       leveled_up: g.user.level > oldLevel,
       new_level: g.user.level,
       reasoning_score,
@@ -508,7 +575,7 @@ export const staticEngine = {
         ? "Chat byl ukončen kvůli trollení."
         : won
         ? "Dobré odůvodnění! Všiml(a) sis podstatných znaků."
-        : "Zkus příště lépe ověřit fotky a požadavky protistrany.",
+        : "Zkus příště lépe ověřit profil, fotky a požadavky protistrany.",
       spotted_points: won ? ["Správně vyhodnoceno."] : [],
       missed_points: won ? [] : ["Podívej se na detaily v Rentgenu níže."],
       summary: isTerminated ? "Konverzace byla ukončena." : won ? "Mise splněna!" : "Tentokrát to nevyšlo.",
