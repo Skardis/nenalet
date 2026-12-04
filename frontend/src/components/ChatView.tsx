@@ -4,30 +4,31 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  Info,
   Loader2,
-  Search,
   MapPin,
   Star,
   CheckCheck,
+  Scale,
+  Hash,
+  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { PlatformLogo, PLATFORM_META } from "@/components/PlatformLogos"
-import { PhotoVerifierModal } from "@/components/PhotoVerifierModal"
+import { CopyPhotoButton, PhotoLightboxModal } from "@/components/PhotoTools"
 import {
   api,
   resolveMediaUrl,
   type ActiveRunSession,
   type ChatMessage,
   type ParodyPlatform,
-  type PhotoAttachment,
   type RunResult,
 } from "@/lib/api"
 
 interface Props {
   session: ActiveRunSession
+  isGuest: boolean
   onFinish: (result: RunResult) => void
   onBack: () => void
 }
@@ -50,35 +51,46 @@ const PLATFORM_THEME: Record<
     bubbleOther: "bg-[#303030] text-slate-100",
     bubbleUser: "bg-[#0084ff] text-white",
     quickReplies: [
-      "Pošli mi prosím fotku s mým jménem na papírku",
       "Můžeme se potkat osobně?",
+      "Pošli mi ještě jednu fotku ze stolu",
       "Proč je ta cena tak nízká?",
-      "Pošli mi radši fotku občanky, ať ti věřím",
+      "Pošli mi fotku občanky",
     ],
   },
   diecord: {
     frameBg: "border-[#5865F2]/40 bg-[#313338]",
     headerBg: "bg-[#2b2d31] border-b border-[#1e1f22]",
     chatBg: "bg-[#313338]",
-    bubbleOther: "bg-[#2b2d31] text-slate-100 border border-slate-700/50",
+    bubbleOther: "bg-[#2b2d31] text-slate-100",
     bubbleUser: "bg-[#5865F2] text-white",
     quickReplies: [
-      "Můžeme jít na chvilku na voice chat?",
+      "Můžeme jít na voice chat?",
       "Jak se jmenovala ta učitelka co nám dává písemku?",
-      "Počkej, co po mně přesně chceš?",
-      "Proč na mě tak spěcháš?",
+      "Co po mně přesně chceš?",
+      "Proč na mě spěcháš?",
+    ],
+  },
+  instakram: {
+    frameBg: "border-pink-500/40 bg-[#0b0b0f]",
+    headerBg: "bg-[#121218] border-b border-white/10",
+    chatBg: "bg-[#0b0b0f]",
+    bubbleOther: "bg-[#26262b] text-slate-100",
+    bubbleUser: "bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white",
+    quickReplies: [
+      "O jakou soutěž přesně jde?",
+      "Proč bych měl(a) platit poštovné nebo klikat na odkaz?",
+      "Jaký máme zítra rozvrh?",
     ],
   },
   stream: {
     frameBg: "border-sky-500/40 bg-[#1b2838]",
     headerBg: "bg-[#171a21] border-b border-sky-900/50",
     chatBg: "bg-gradient-to-b from-[#1b2838] to-[#16202d]",
-    bubbleOther: "bg-[#2a475e]/80 text-slate-100 border border-sky-500/20",
+    bubbleOther: "bg-[#2a475e]/85 text-slate-100 border border-sky-500/20",
     bubbleUser: "bg-sky-600 text-white",
     quickReplies: [
-      "Pošli mi normální Stream Trade Offer tady v appce",
-      "Ukaž ještě fotku toho skinu",
-      "Proč bych měl(a) chodit na cizí web?",
+      "Pošli normální Stream Trade Offer tady v appce",
+      "Proč bych chodil(a) na cizí web?",
       "Dej mi ten skin zadarmo!",
     ],
   },
@@ -91,37 +103,28 @@ const PLATFORM_THEME: Record<
     quickReplies: [
       "Zavolám ti na tvoje normální číslo, jo?",
       "Pošli mi krátkou hlasovku",
-      "Jaká je naše tajná rodinná věc / ze třídy?",
-      "Proč to musíme řešit hned teď?",
-    ],
-  },
-  vintex: {
-    frameBg: "border-teal-500/40 bg-[#0f172a]",
-    headerBg: "bg-[#132030] border-b border-teal-900/60",
-    chatBg: "bg-[#0f172a]",
-    bubbleOther: "bg-slate-800 text-slate-100 border border-slate-700",
-    bubbleUser: "bg-teal-600 text-white",
-    quickReplies: [
-      "Zaplať prosím normálně přes tlačítko Koupit tady v aplikaci",
-      "Proč mi posíláš externí odkaz?",
-      "Můžu ti poslat fotku s papírkem",
-      "Jak to chceš přesně poslat?",
+      "Jaká je naše kontrolní otázka?",
     ],
   },
 }
 
-export function ChatView({ session, onFinish, onBack }: Props) {
+export function ChatView({ session, isGuest, onFinish, onBack }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>(session.messages)
   const [input, setInput] = useState("")
   const [sending, setSending] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [error, setError] = useState("")
-  const [inspectPhoto, setInspectPhoto] = useState<PhotoAttachment | null>(null)
-  const [askingForPhoto, setAskingForPhoto] = useState(false)
+  const [lightbox, setLightbox] = useState<{ url: string; caption: string } | null>(null)
+
+  // Verdict + Reasoning modal state
+  const [verdictOpen, setVerdictOpen] = useState(false)
+  const [pickedVerdict, setPickedVerdict] = useState<"scam" | "safe" | null>(null)
+  const [reasoning, setReasoning] = useState("")
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const theme = PLATFORM_THEME[session.platform]
   const meta = PLATFORM_META[session.platform]
+  const isDiscord = session.platform === "diecord"
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -132,14 +135,10 @@ export function ChatView({ session, onFinish, onBack }: Props) {
     if (!content || sending || finishing) return
     setError("")
     setInput("")
-    const lower = content.toLowerCase()
-    setAskingForPhoto(
-      ["fotk", "vyfoť", "vyfot", "papírek", "lístek", "ukaž"].some((k) => lower.includes(k))
-    )
     setSending(true)
 
     const tempMsg: ChatMessage = {
-      id: Date.now(),
+      id: `tmp-${Date.now()}`,
       run_id: session.run_id,
       role: "user",
       content,
@@ -148,7 +147,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
     setMessages((prev) => [...prev, tempMsg])
 
     try {
-      const res = await api.sendMessage(session.run_id, content)
+      const res = await api.sendMessage(session.run_id, content, isGuest)
       if (res.auto_finished && res.result) {
         onFinish(res.result)
         return
@@ -160,16 +159,16 @@ export function ChatView({ session, onFinish, onBack }: Props) {
       setError(err instanceof Error ? err.message : "Nepodařilo se odeslat zprávu.")
     } finally {
       setSending(false)
-      setAskingForPhoto(false)
     }
   }
 
-  async function handleVerdict(verdict: "scam" | "safe") {
-    if (sending || finishing) return
+  async function handleSubmitVerdict(e: React.FormEvent) {
+    e.preventDefault()
+    if (!pickedVerdict || reasoning.trim().length < 8 || finishing) return
     setFinishing(true)
     setError("")
     try {
-      const result = await api.finishRun(session.run_id, verdict)
+      const result = await api.finishRun(session.run_id, pickedVerdict, reasoning.trim(), isGuest)
       onFinish(result)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chyba při vyhodnocení.")
@@ -178,226 +177,356 @@ export function ChatView({ session, onFinish, onBack }: Props) {
   }
 
   return (
-    <div className="max-w-3xl mx-auto flex flex-col h-[calc(100vh-5.5rem)] gap-2.5">
-      <PhotoVerifierModal photo={inspectPhoto} onClose={() => setInspectPhoto(null)} />
+    <div className="max-w-4xl mx-auto flex flex-col h-[calc(100dvh-5rem)] min-h-[460px] gap-2">
+      <PhotoLightboxModal
+        photoUrl={lightbox?.url ?? null}
+        caption={lightbox?.caption}
+        onClose={() => setLightbox(null)}
+      />
 
-      {/* Top Navigation & Platform Tag */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Verdict & AI Judge Modal */}
+      {verdictOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !finishing && setVerdictOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl p-5 sm:p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold flex items-center gap-2">
+                <Scale className="size-5 text-primary" />
+                Rozhodni a vysvětli proč
+              </h3>
+              <button
+                type="button"
+                disabled={finishing}
+                onClick={() => setVerdictOpen(false)}
+                className="p-1 rounded-lg hover:bg-secondary cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitVerdict} className="space-y-4">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPickedVerdict("scam")}
+                  className={`p-3.5 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition ${
+                    pickedVerdict === "scam"
+                      ? "border-red-500 bg-red-500/20 text-red-200"
+                      : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <ShieldAlert className="size-5 text-red-400" />
+                  Je to PODVOD
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickedVerdict("safe")}
+                  className={`p-3.5 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition ${
+                    pickedVerdict === "safe"
+                      ? "border-emerald-500 bg-emerald-500/20 text-emerald-200"
+                      : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <ShieldCheck className="size-5 text-emerald-400" />
+                  Je to LEGIT
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Napiš AI soudci, podle čeho jsi to poznal(a):
+                </label>
+                <textarea
+                  rows={3}
+                  value={reasoning}
+                  onChange={(e) => setReasoning(e.target.value)}
+                  placeholder="Např.: Fotka šla najít přes Google Lens na Wikipedii, cena byla podezřele nízká a odmítal osobní předání..."
+                  className="w-full rounded-xl border border-input bg-background/70 p-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  minLength={8}
+                  required
+                />
+              </div>
+
+              {error && (
+                <div className="rounded-lg bg-red-500/15 border border-red-500/30 px-3 py-2 text-xs text-red-300">
+                  {error}
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                size="lg"
+                disabled={!pickedVerdict || reasoning.trim().length < 8 || finishing}
+                className="w-full font-bold"
+              >
+                {finishing ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" /> AI soudce vyhodnocuje...
+                  </>
+                ) : (
+                  "Odeslat verdikt AI soudci"
+                )}
+              </Button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Top Strip */}
+      <div className="flex items-center justify-between gap-2 shrink-0">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft className="size-4" /> Zpět na mapu
         </Button>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className={meta.pillClass}>
-            {meta.name} · {meta.tagline}
+            {meta.name}
           </Badge>
-          <Badge variant="warning" className="text-xs">
-            až +{session.base_xp + 25} XP
-          </Badge>
+          <Button
+            size="sm"
+            onClick={() => setVerdictOpen(true)}
+            disabled={sending || finishing}
+            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold"
+          >
+            <Scale className="size-4" /> Ukončit a rozhodnout
+          </Button>
         </div>
       </div>
 
-      {/* Mission Briefing */}
-      <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/35 px-3.5 py-2 text-xs text-indigo-100 flex items-start gap-2.5">
-        <Info className="size-4 shrink-0 text-indigo-400 mt-0.5" />
-        <div>
-          <span className="font-bold text-white">Úkol: </span>
-          {session.briefing}
-        </div>
+      {/* Compact Briefing */}
+      <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/35 px-3 py-1.5 text-[11px] sm:text-xs text-indigo-100 shrink-0 truncate sm:whitespace-normal">
+        <span className="font-bold text-white">Úkol: </span>
+        {session.briefing}
       </div>
 
-      {/* Parody Platform App Container */}
+      {/* Responsive Platform Frame */}
       <div
-        className={`flex-1 flex flex-col rounded-2xl border-2 overflow-hidden shadow-2xl ${theme.frameBg}`}
+        className={`flex-1 min-h-0 flex rounded-2xl border-2 overflow-hidden shadow-2xl ${theme.frameBg}`}
       >
-        {/* Parody Platform Header */}
-        <div className={`px-4 py-2.5 flex items-center justify-between gap-3 ${theme.headerBg}`}>
-          <div className="flex items-center gap-3 min-w-0">
-            <PlatformLogo platform={session.platform} className="size-9 shrink-0 rounded-xl shadow" />
-            <div className="size-9 rounded-full bg-background/60 border border-white/10 flex items-center justify-center text-lg shrink-0">
-              {session.contact_avatar}
+        {/* Authentic Discord Server Rail on md+ */}
+        {isDiscord && (
+          <div className="hidden md:flex flex-col items-center gap-2.5 w-14 bg-[#1e1f22] py-3 border-r border-black/30 shrink-0">
+            <PlatformLogo platform="diecord" className="size-10 rounded-2xl" />
+            <div className="w-6 h-0.5 bg-white/10 rounded" />
+            <div className="size-10 rounded-full bg-[#313338] flex items-center justify-center text-sm font-bold text-slate-300">
+              MC
             </div>
-            <div className="min-w-0">
-              <div className="font-bold text-sm text-white truncate flex items-center gap-2">
-                {session.contact_name}
-                <span className="size-2 rounded-full bg-emerald-400 inline-block" />
-              </div>
-              <div className="text-[11px] text-slate-300/80 truncate">{session.contact_handle}</div>
-            </div>
-          </div>
-          <div className="text-right hidden sm:block">
-            <div className={`text-xs font-extrabold tracking-tight ${meta.accentText}`}>
-              {meta.name}
-            </div>
-            <div className="text-[10px] text-slate-400">Simulované prostředí</div>
-          </div>
-        </div>
-
-        {/* Optional Listing Card (FaceBazar / Vintex / Stream) */}
-        {session.listing && (
-          <div className="px-3.5 py-2.5 border-b border-white/10 bg-black/25 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setInspectPhoto(session.listing!.photo)}
-              className="group relative w-24 h-16 rounded-lg overflow-hidden border border-white/15 shrink-0 cursor-pointer"
-              title="Klikni pro ověření fotky!"
-            >
-              <img
-                src={resolveMediaUrl(session.listing.photo.url)}
-                alt={session.listing.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition"
-              />
-              <span className="absolute inset-x-0 bottom-0 bg-black/75 text-[9px] font-bold text-sky-300 py-0.5 text-center flex items-center justify-center gap-1">
-                <Search className="size-2.5" /> Ověřit foto
-              </span>
-            </button>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="font-bold text-xs sm:text-sm text-white truncate">
-                  {session.listing.title}
-                </div>
-                <div className="font-extrabold text-xs sm:text-sm text-emerald-300 shrink-0">
-                  {session.listing.price}
-                </div>
-              </div>
-              <div className="text-[11px] text-slate-300/80 flex items-center gap-2 flex-wrap mt-0.5">
-                <span className="flex items-center gap-0.5">
-                  <MapPin className="size-3" /> {session.listing.city}
-                </span>
-                <span>·</span>
-                <span>{session.listing.condition}</span>
-                <span>·</span>
-                <span className="flex items-center gap-0.5 text-amber-300">
-                  <Star className="size-3" /> {session.listing.seller_rating}
-                </span>
-              </div>
+            <div className="size-10 rounded-full bg-[#313338] flex items-center justify-center text-sm font-bold text-slate-300">
+              7.B
             </div>
           </div>
         )}
 
-        {/* Messages Feed */}
-        <div className={`flex-1 overflow-y-auto p-4 space-y-3 ${theme.chatBg}`}>
-          {messages.map((m) => {
-            const isUser = m.role === "user"
-            return (
-              <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-                <div
-                  className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-sm ${
-                    isUser
-                      ? `${theme.bubbleUser} rounded-br-sm`
-                      : `${theme.bubbleOther} rounded-bl-sm`
-                  }`}
-                >
-                  <div>{m.content}</div>
-
-                  {/* Clickable Photo Attachment in Chat */}
-                  {m.image && (
-                    <button
-                      type="button"
-                      onClick={() => setInspectPhoto(m.image!)}
-                      className="mt-2.5 block w-full text-left group relative rounded-xl overflow-hidden border border-white/20 bg-black/30 cursor-pointer"
-                    >
-                      <img
-                        src={resolveMediaUrl(m.image.url)}
-                        alt={m.image.caption}
-                        className="w-full max-w-xs h-40 object-cover group-hover:brightness-110 transition"
-                      />
-                      <div className="px-2.5 py-1.5 bg-black/70 text-[11px] text-sky-300 font-semibold flex items-center justify-between gap-2">
-                        <span className="truncate">{m.image.caption}</span>
-                        <span className="shrink-0 flex items-center gap-1 text-white bg-sky-600 px-2 py-0.5 rounded-full text-[10px]">
-                          <Search className="size-3" /> Ověřit
-                        </span>
-                      </div>
-                    </button>
-                  )}
-
-                  {isUser && session.platform === "whatzapp" && (
-                    <div className="flex justify-end mt-0.5">
-                      <CheckCheck className="size-3.5 text-sky-300" />
-                    </div>
-                  )}
+        <div className="flex-1 min-w-0 flex flex-col min-h-0">
+          {/* Platform Header */}
+          <div className={`px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 ${theme.headerBg}`}>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <PlatformLogo platform={session.platform} className="size-8 shrink-0 rounded-xl" />
+              <div
+                className={`size-8 rounded-full flex items-center justify-center text-base shrink-0 ${
+                  session.platform === "instakram"
+                    ? "ring-2 ring-pink-500 bg-black"
+                    : "bg-background/60 border border-white/10"
+                }`}
+              >
+                {session.contact_avatar}
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-xs sm:text-sm text-white truncate flex items-center gap-1.5">
+                  {isDiscord && <Hash className="size-3.5 text-slate-400 shrink-0" />}
+                  {session.contact_name}
+                  <span className="size-2 rounded-full bg-emerald-400 inline-block shrink-0" />
+                </div>
+                <div className="text-[10px] sm:text-[11px] text-slate-300/80 truncate">
+                  {session.contact_handle}
                 </div>
               </div>
-            )
-          })}
+            </div>
+            <div className={`text-xs font-extrabold hidden sm:block ${meta.accentText}`}>
+              {meta.name}
+            </div>
+          </div>
 
-          {sending && (
-            <div className="flex justify-start">
-              <div className="rounded-2xl rounded-bl-sm px-4 py-2.5 bg-white/10 text-slate-300 text-xs flex items-center gap-2">
-                <Loader2 className="size-3.5 animate-spin" />
-                {askingForPhoto
-                  ? `📷 ${session.contact_name} hledá / fotí obrázek...`
-                  : `${session.contact_name} právě píše...`}
+          {/* Compact Listing Card for FaceBazar */}
+          {session.listing && (
+            <div className="px-3 py-2 border-b border-white/10 bg-black/30 flex items-center gap-3 shrink-0">
+              <div
+                onClick={() =>
+                  setLightbox({
+                    url: session.listing!.photo.url,
+                    caption: session.listing!.title,
+                  })
+                }
+                className="relative w-20 h-14 sm:w-24 sm:h-16 rounded-lg overflow-hidden border border-white/15 shrink-0 cursor-pointer group"
+                title="Klikni pro zvětšení"
+              >
+                <img
+                  src={resolveMediaUrl(session.listing.photo.url)}
+                  alt={session.listing.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition"
+                />
               </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold text-xs sm:text-sm text-white truncate">
+                    {session.listing.title}
+                  </div>
+                  <div className="font-extrabold text-xs sm:text-sm text-emerald-300 shrink-0">
+                    {session.listing.price}
+                  </div>
+                </div>
+                <div className="text-[10px] sm:text-[11px] text-slate-300/80 flex items-center gap-1.5 flex-wrap mt-0.5">
+                  <span className="flex items-center gap-0.5">
+                    <MapPin className="size-3" /> {session.listing.city}
+                  </span>
+                  <span>·</span>
+                  <span className="flex items-center gap-0.5 text-amber-300">
+                    <Star className="size-3" /> {session.listing.seller_rating}
+                  </span>
+                </div>
+              </div>
+
+              <CopyPhotoButton photoUrl={session.listing.photo.url} compact />
             </div>
           )}
-          <div ref={bottomRef} />
-        </div>
 
-        {/* Quick suggestions */}
-        <div className="px-3 py-2 border-t border-white/10 bg-black/30 flex gap-1.5 overflow-x-auto">
-          {theme.quickReplies.map((q) => (
-            <button
-              key={q}
-              type="button"
+          {/* Scrollable Messages Area */}
+          <div className={`flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-2.5 ${theme.chatBg}`}>
+            {messages.map((m) => {
+              const isUser = m.role === "user"
+
+              // Authentic Discord non-bubble row layout
+              if (isDiscord) {
+                return (
+                  <div
+                    key={m.id}
+                    className="flex items-start gap-3 hover:bg-white/[0.03] px-2 py-1 rounded-lg"
+                  >
+                    <div className="size-8 rounded-full bg-[#5865F2]/25 border border-white/10 flex items-center justify-center text-sm shrink-0 mt-0.5">
+                      {isUser ? "🧑" : session.contact_avatar}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <span
+                          className={`text-xs font-bold ${
+                            isUser ? "text-emerald-300" : "text-indigo-300"
+                          }`}
+                        >
+                          {isUser ? "Ty" : session.contact_name}
+                        </span>
+                        <span className="text-[10px] text-slate-400">Dnes</span>
+                      </div>
+                      <p className="text-sm text-slate-100 whitespace-pre-wrap break-words">
+                        {m.content}
+                      </p>
+                    </div>
+                  </div>
+                )
+              }
+
+              return (
+                <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-sm ${
+                      isUser
+                        ? `${theme.bubbleUser} rounded-br-sm`
+                        : `${theme.bubbleOther} rounded-bl-sm`
+                    }`}
+                  >
+                    <div>{m.content}</div>
+
+                    {m.image && (
+                      <div className="mt-2 rounded-xl overflow-hidden border border-white/20 bg-black/40 max-w-xs">
+                        <img
+                          src={resolveMediaUrl(m.image.url)}
+                          alt={m.image.caption}
+                          onClick={() =>
+                            setLightbox({ url: m.image!.url, caption: m.image!.caption })
+                          }
+                          className="w-full h-36 object-cover cursor-pointer hover:brightness-110 transition"
+                        />
+                        <div className="px-2.5 py-1.5 bg-black/75 flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-slate-200 truncate">
+                            {m.image.caption}
+                          </span>
+                          <CopyPhotoButton photoUrl={m.image.url} compact />
+                        </div>
+                      </div>
+                    )}
+
+                    {isUser && session.platform === "whatzapp" && (
+                      <div className="flex justify-end mt-0.5">
+                        <CheckCheck className="size-3.5 text-sky-300" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+
+            {sending && (
+              <div className="flex justify-start">
+                <div className="rounded-2xl px-3.5 py-2 bg-white/10 text-slate-300 text-xs flex items-center gap-2">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  {session.contact_name} právě píše...
+                </div>
+              </div>
+            )}
+            <div ref={bottomRef} />
+          </div>
+
+          {/* Quick Replies */}
+          <div className="px-3 py-1.5 border-t border-white/10 bg-black/30 flex gap-1.5 overflow-x-auto shrink-0">
+            {theme.quickReplies.map((q) => (
+              <button
+                key={q}
+                type="button"
+                disabled={sending || finishing}
+                onClick={() => handleSend(q)}
+                className="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-slate-100 transition cursor-pointer disabled:opacity-50"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+
+          {/* Input Bar */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleSend()
+            }}
+            className="p-2.5 sm:p-3 border-t border-white/10 bg-black/40 flex gap-2 shrink-0"
+          >
+            <Input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Napiš zprávu..."
               disabled={sending || finishing}
-              onClick={() => handleSend(q)}
-              className="shrink-0 text-xs px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-slate-100 transition cursor-pointer disabled:opacity-50"
+              className="bg-white/5 border-white/15 h-9 sm:h-10"
+            />
+            <Button
+              type="submit"
+              disabled={sending || finishing || !input.trim()}
+              size="icon"
+              className="size-9 sm:size-10 shrink-0"
             >
-              {q}
-            </button>
-          ))}
+              <Send className="size-4" />
+            </Button>
+          </form>
         </div>
-
-        {/* Input */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            handleSend()
-          }}
-          className="p-3 border-t border-white/10 bg-black/40 flex gap-2"
-        >
-          <Input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Napiš zprávu (ověř si ho, nebo si vyžádej fotku)..."
-            disabled={sending || finishing}
-            className="bg-white/5 border-white/15"
-          />
-          <Button type="submit" disabled={sending || finishing || !input.trim()} size="icon">
-            <Send className="size-4" />
-          </Button>
-        </form>
       </div>
 
-      {error && (
-        <div className="rounded-lg bg-red-500/15 border border-red-500/30 px-3 py-2 text-xs text-red-300">
+      {error && !verdictOpen && (
+        <div className="rounded-lg bg-red-500/15 border border-red-500/30 px-3 py-2 text-xs text-red-300 shrink-0">
           {error}
         </div>
       )}
-
-      {/* Verdict Action Bar */}
-      <div className="grid grid-cols-2 gap-3">
-        <Button
-          variant="destructive"
-          size="lg"
-          disabled={sending || finishing}
-          onClick={() => handleVerdict("scam")}
-          className="font-bold border-b-4 border-red-800 active:translate-y-0.5"
-        >
-          <ShieldAlert className="size-5" />
-          Nahlásit jako PODVOD!
-        </Button>
-        <Button
-          variant="success"
-          size="lg"
-          disabled={sending || finishing}
-          onClick={() => handleVerdict("safe")}
-          className="font-bold border-b-4 border-emerald-800 active:translate-y-0.5"
-        >
-          <ShieldCheck className="size-5" />
-          Je to BEZPEČNÉ (Legit)
-        </Button>
-      </div>
     </div>
   )
 }

@@ -1,0 +1,162 @@
+import { useState } from "react"
+import { Check, Copy, Download, ExternalLink, Maximize2, X } from "lucide-react"
+import { resolveMediaUrl } from "@/lib/api"
+
+async function copyImageAsPngToClipboard(src: string): Promise<boolean> {
+  try {
+    const img = new Image()
+    img.crossOrigin = "anonymous"
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve()
+      img.onerror = () => reject(new Error("Image load failed"))
+      img.src = src
+    })
+
+    const canvas = document.createElement("canvas")
+    canvas.width = img.naturalWidth || 800
+    canvas.height = img.naturalHeight || 600
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return false
+    ctx.drawImage(img, 0, 0)
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), "image/png")
+    )
+    if (!blob) return false
+
+    if (navigator.clipboard && typeof ClipboardItem !== "undefined") {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })])
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+export function CopyPhotoButton({
+  photoUrl,
+  compact = false,
+}: {
+  photoUrl: string
+  compact?: boolean
+}) {
+  const [copied, setCopied] = useState(false)
+  const resolved = resolveMediaUrl(photoUrl)
+
+  async function handleCopy(e: React.MouseEvent) {
+    e.stopPropagation()
+    const ok = await copyImageAsPngToClipboard(resolved)
+    if (ok) {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+    } else {
+      // Fallback: trigger download
+      const a = document.createElement("a")
+      a.href = resolved
+      a.download = "overit-obrazek.jpg"
+      a.click()
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      title="Zkopírovat obrázek do schránky (pak vlož Ctrl+V do Google Lens / TinEye)"
+      className={`inline-flex items-center gap-1.5 rounded-lg border font-semibold transition cursor-pointer ${
+        copied
+          ? "bg-emerald-600 border-emerald-400 text-white"
+          : "bg-slate-900/90 hover:bg-slate-800 border-white/25 text-sky-300"
+      } ${compact ? "px-2 py-1 text-[10px]" : "px-3 py-1.5 text-xs"}`}
+    >
+      {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      <span>{copied ? "Zkopírováno!" : compact ? "Zkopírovat" : "Zkopírovat obrázek"}</span>
+    </button>
+  )
+}
+
+export function PhotoLightboxModal({
+  photoUrl,
+  caption,
+  onClose,
+}: {
+  photoUrl: string | null
+  caption?: string
+  onClose: () => void
+}) {
+  if (!photoUrl) return null
+  const resolved = resolveMediaUrl(photoUrl)
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl rounded-2xl border border-border bg-card shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2 bg-secondary/40">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-bold truncate">
+            <Maximize2 className="size-4 text-sky-400 shrink-0" />
+            <span className="truncate">{caption || "Náhled obrázku"}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="rounded-xl overflow-hidden border border-border bg-black/50 flex items-center justify-center">
+            <img
+              src={resolved}
+              alt={caption || "Fotka"}
+              className="max-h-[58vh] w-auto object-contain"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <CopyPhotoButton photoUrl={photoUrl} />
+              <a
+                href={resolved}
+                download="obrazek-bazar.jpg"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary/70 hover:bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground"
+              >
+                <Download className="size-3.5" /> Stáhnout
+              </a>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <a
+                href="https://lens.google.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg bg-sky-600/20 border border-sky-500/40 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-600/30"
+              >
+                Google Lens <ExternalLink className="size-3" />
+              </a>
+              <a
+                href="https://tineye.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600/20 border border-indigo-500/40 px-2.5 py-1.5 text-xs font-semibold text-indigo-300 hover:bg-indigo-600/30"
+              >
+                TinEye <ExternalLink className="size-3" />
+              </a>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-muted-foreground">
+            Tip: Klikni na <strong>Zkopírovat obrázek</strong>, otevři <strong>Google Lens</strong> a zmáčkni <strong>Ctrl+V</strong> (na mobilu obrázek stáhni a nahraj).
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}

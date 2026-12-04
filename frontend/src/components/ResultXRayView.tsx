@@ -1,4 +1,3 @@
-import { useState } from "react"
 import {
   CheckCircle2,
   XCircle,
@@ -7,13 +6,13 @@ import {
   ScanSearch,
   ArrowRight,
   ShieldCheck,
-  Search,
+  Scale,
+  Ban,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { PhotoVerifierModal } from "@/components/PhotoVerifierModal"
-import type { ActiveRunSession, PhotoAttachment, RunResult } from "@/lib/api"
+import { resolveMediaUrl, type ActiveRunSession, type RunResult } from "@/lib/api"
 
 interface Props {
   session: ActiveRunSession
@@ -22,16 +21,16 @@ interface Props {
 }
 
 export function ResultXRayView({ session, result, onContinue }: Props) {
-  const [inspectPhoto, setInspectPhoto] = useState<PhotoAttachment | null>(null)
+  const isTerminated = result.status === "terminated"
 
   return (
     <div className="max-w-3xl mx-auto space-y-5 pb-10">
-      <PhotoVerifierModal photo={inspectPhoto} onClose={() => setInspectPhoto(null)} />
-
-      {/* Victory / Defeat Banner */}
+      {/* Banner */}
       <Card
         className={`border-2 ${
-          result.won
+          isTerminated
+            ? "border-amber-500/60 bg-amber-950/25"
+            : result.won
             ? "border-emerald-500/50 bg-emerald-950/25"
             : "border-red-500/50 bg-red-950/25"
         }`}
@@ -40,12 +39,16 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
           <div className="flex items-start gap-4">
             <div
               className={`size-14 rounded-2xl flex items-center justify-center shrink-0 ${
-                result.won
+                isTerminated
+                  ? "bg-amber-500/20 text-amber-400"
+                  : result.won
                   ? "bg-emerald-500/20 text-emerald-400"
                   : "bg-red-500/20 text-red-400"
               }`}
             >
-              {result.won ? (
+              {isTerminated ? (
+                <Ban className="size-8" />
+              ) : result.won ? (
                 <CheckCircle2 className="size-8" />
               ) : (
                 <XCircle className="size-8" />
@@ -53,13 +56,15 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-2xl font-extrabold">
-                  {result.won ? "Mise splněna!" : "Tentokrát to nevyšlo!"}
+                <h2 className="text-xl sm:text-2xl font-extrabold">
+                  {isTerminated
+                    ? "Konverzace ukončena!"
+                    : result.won
+                    ? "Mise splněna!"
+                    : "Tentokrát to nevyšlo!"}
                 </h2>
                 <Badge variant={result.is_scam ? "destructive" : "success"}>
-                  {result.is_scam
-                    ? "Pravda: Byl to PODVOD"
-                    : "Pravda: Byl to LEGIT člověk"}
+                  {result.is_scam ? "Pravda: Byl to PODVOD" : "Pravda: Byl to LEGIT člověk"}
                 </Badge>
               </div>
               <p className="text-sm text-muted-foreground">{result.summary}</p>
@@ -79,32 +84,60 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
         </CardContent>
       </Card>
 
-      {/* Newly unlocked badges */}
-      {result.new_badges.length > 0 && (
-        <Card className="border-amber-500/40 bg-amber-950/20">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base text-amber-300">
-              🏆 Nově odemčené odznaky!
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3">
-            {result.new_badges.map((b) => (
-              <div
-                key={b.id}
-                className="flex items-center gap-2.5 rounded-xl bg-background/60 border border-amber-500/30 px-3.5 py-2"
-              >
-                <span className="text-2xl">{b.icon}</span>
-                <div>
-                  <div className="text-sm font-semibold">{b.name}</div>
-                  <div className="text-xs text-muted-foreground">{b.description}</div>
-                </div>
+      {/* AI Judge Evaluation */}
+      <Card className="border-indigo-500/35 bg-indigo-950/20">
+        <CardHeader className="pb-2 flex flex-row items-center justify-between">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Scale className="size-5 text-indigo-400" />
+            Hodnocení AI soudce
+          </CardTitle>
+          <Badge variant={result.reasoning_score >= 70 ? "success" : "warning"}>
+            Kvalita rozboru: {result.reasoning_score} %
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p className="text-slate-100 leading-relaxed">{result.ai_feedback}</p>
+          {result.spotted_points.length > 0 && (
+            <div className="text-xs text-emerald-300 space-y-1">
+              <div className="font-bold uppercase">Co jsi trefil(a):</div>
+              {result.spotted_points.map((p, i) => (
+                <div key={i}>✓ {p}</div>
+              ))}
+            </div>
+          )}
+          {result.missed_points.length > 0 && (
+            <div className="text-xs text-amber-300 space-y-1">
+              <div className="font-bold uppercase">Na co příště pozor:</div>
+              {result.missed_points.map((p, i) => (
+                <div key={i}>• {p}</div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Photo Truth Reveal if listing exists */}
+      {result.listing && (
+        <Card>
+          <CardContent className="p-4 flex items-center gap-4">
+            <img
+              src={resolveMediaUrl(result.listing.photo.url)}
+              alt={result.listing.title}
+              className="w-24 h-16 object-cover rounded-lg border border-border shrink-0"
+            />
+            <div className="space-y-1">
+              <div className="text-xs font-bold uppercase text-muted-foreground">
+                Původ fotografie z inzerátu
               </div>
-            ))}
+              <p className="text-xs sm:text-sm text-foreground">
+                {result.listing.photo.reveal_note}
+              </p>
+            </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Key lesson & Red Flags / Safe Signs */}
+      {/* Key lesson & Red Flags */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
@@ -114,23 +147,18 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm leading-relaxed text-slate-200">{result.learning_tip}</p>
-          <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {result.is_scam ? "Varovné signály v tomto chatu:" : "Proč byl tento chat v pořádku:"}
-            </div>
-            <ul className="space-y-1.5">
-              {result.key_red_flags.map((flag, idx) => (
-                <li key={idx} className="text-sm flex items-start gap-2">
-                  <AlertTriangle
-                    className={`size-4 shrink-0 mt-0.5 ${
-                      result.is_scam ? "text-amber-400" : "text-emerald-400"
-                    }`}
-                  />
-                  <span>{flag}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul className="space-y-1.5">
+            {result.key_red_flags.map((flag, idx) => (
+              <li key={idx} className="text-sm flex items-start gap-2">
+                <AlertTriangle
+                  className={`size-4 shrink-0 mt-0.5 ${
+                    result.is_scam ? "text-amber-400" : "text-emerald-400"
+                  }`}
+                />
+                <span>{flag}</span>
+              </li>
+            ))}
+          </ul>
         </CardContent>
       </Card>
 
@@ -139,7 +167,7 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <ScanSearch className="size-5 text-fuchsia-400" />
-            Rentgen konverzace — rozbor každé zprávy
+            Rentgen konverzace
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -165,16 +193,6 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
                   )}
                 </div>
                 <p className="text-sm text-foreground">{m.content}</p>
-                {m.image && (
-                  <button
-                    type="button"
-                    onClick={() => setInspectPhoto(m.image!)}
-                    className="mt-2 inline-flex items-center gap-2 rounded-lg border border-border bg-background/50 px-2.5 py-1.5 text-xs text-sky-300 hover:bg-background cursor-pointer"
-                  >
-                    <Search className="size-3.5" />
-                    Zobrazit / ověřit fotku ({m.image.is_stolen ? "stažená z internetu" : "originální"})
-                  </button>
-                )}
                 {!isUser && m.danger_note && (
                   <div className="mt-2 pt-2 border-t border-border/60 text-xs text-indigo-300">
                     🔍 <strong>Rozbor:</strong> {m.danger_note}

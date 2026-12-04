@@ -1,64 +1,3 @@
-use serde::Serialize;
-
-#[derive(Debug, Clone, Serialize)]
-pub struct BadgeDef {
-    pub id: &'static str,
-    pub name: &'static str,
-    pub description: &'static str,
-    pub icon: &'static str,
-}
-
-pub const BADGES: &[BadgeDef] = &[
-    BadgeDef {
-        id: "scholar",
-        name: "Absolvent základů",
-        description: "Dokončil(a) jsi všechny 3 naučné lekce v první sekci.",
-        icon: "🎓",
-    },
-    BadgeDef {
-        id: "first_win",
-        name: "První zásah",
-        description: "Úspěšně jsi vyřešil(a) svou první chatovou misi.",
-        icon: "🛡️",
-    },
-    BadgeDef {
-        id: "photo_detective",
-        name: "Foto-detektiv",
-        description: "Správně jsi vyřešil(a) bazarovou misi na FaceBazaru nebo Vintexu.",
-        icon: "📷",
-    },
-    BadgeDef {
-        id: "streak_3",
-        name: "Tři v řadě",
-        description: "Zvládl(a) jsi 3 mise po sobě bez chyby.",
-        icon: "🔥",
-    },
-    BadgeDef {
-        id: "safe_detector",
-        name: "Klidná hlava",
-        description: "Správně jsi poznal(a) poctivého a bezpečného člověka.",
-        icon: "🤝",
-    },
-    BadgeDef {
-        id: "anti_scammer",
-        name: "Lovec podvodníků",
-        description: "Odhalil(a) jsi alespoň 3 různé podvodné scénáře.",
-        icon: "🕵️",
-    },
-    BadgeDef {
-        id: "level_3",
-        name: "Kyber-Detektiv",
-        description: "Dosáhl(a) jsi 3. úrovně.",
-        icon: "⭐",
-    },
-    BadgeDef {
-        id: "level_5",
-        name: "Kyber-Ninja",
-        description: "Dosáhl(a) jsi 5. úrovně.",
-        icon: "🥷",
-    },
-];
-
 pub fn calculate_level(xp: i64) -> i64 {
     let thresholds = [0, 150, 350, 600, 900, 1250, 1650, 2100, 2600, 3200];
     let mut lvl = 1;
@@ -88,8 +27,4 @@ pub fn rank_title(level: i64) -> &'static str {
         6 => "Strážce sítě",
         _ => "Anti-Scam Legenda",
     }
-}
-
-pub fn badge_by_id(id: &str) -> Option<&'static BadgeDef> {
-    BADGES.iter().find(|b| b.id == id)
 }

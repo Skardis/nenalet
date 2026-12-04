@@ -1,7 +1,6 @@
 import { staticEngine } from "./staticEngine"
 
 function detectApiOrigin(): string {
-  // Optional ?api=https://... override for instant testing
   if (typeof window !== "undefined") {
     const param = new URLSearchParams(window.location.search).get("api")
     if (param) {
@@ -21,31 +20,29 @@ function detectApiOrigin(): string {
 
 const API_ORIGIN = detectApiOrigin()
 const API_BASE = API_ORIGIN ? `${API_ORIGIN}/api` : "/api"
-const USE_STATIC = import.meta.env.VITE_STATIC_MODE === "true" && !API_ORIGIN
+export const USE_STATIC = import.meta.env.VITE_STATIC_MODE === "true" && !API_ORIGIN
 
 export function resolveMediaUrl(url: string): string {
   if (!url) return url
   if (url.startsWith("data:") || url.startsWith("http://") || url.startsWith("https://")) {
     return url
   }
-  if (API_ORIGIN && url.startsWith("/")) {
-    return `${API_ORIGIN}${url}`
-  }
-  return url
-}
-
-export interface EarnedBadge {
-  id: string
-  name: string
-  description: string
-  icon: string
-  earned_at?: string
+  const clean = url.replace(/^\/+/, "")
+  return `${import.meta.env.BASE_URL}${clean}`
 }
 
 export interface UserProfile {
   id: string
   username: string
+  email?: string | null
+  role: "student" | "teacher"
   avatar: string
+  room_id?: string | null
+  class_id?: string | null
+  room_name?: string | null
+  room_code?: string | null
+  class_name?: string | null
+  class_code?: string | null
   xp: number
   level: number
   rank_title: string
@@ -55,22 +52,45 @@ export interface UserProfile {
   best_streak: number
   runs_won: number
   runs_total: number
-  badges: EarnedBadge[]
 }
 
-export interface PhotoForensics {
-  reverse_search_hits: number
-  found_on: string[]
-  exif_camera: string
-  visual_clue: string
-  verdict_hint: string
+export interface RoomInfo {
+  id: string
+  code: string
+  name: string
+  teacher_id: string
+  active: number
+  created_at: string
+}
+
+export interface ClassInfo {
+  id: string
+  code: string
+  name: string
+  teacher_id: string
+  whitelist_text: string
+  created_at: string
+}
+
+export interface TeacherStudentRow {
+  id: string
+  username: string
+  email?: string | null
+  avatar: string
+  xp: number
+  level: number
+  rank_title: string
+  streak: number
+  runs_won: number
+  runs_total: number
+  avg_reasoning_score: number
 }
 
 export interface PhotoAttachment {
   url: string
   caption: string
   is_stolen: boolean
-  forensics: PhotoForensics
+  reveal_note: string
 }
 
 export interface ListingCard {
@@ -84,7 +104,8 @@ export interface ListingCard {
 }
 
 export interface ChatMessage {
-  id: number
+  id: string | number
+  seq?: number
   run_id: string
   role: "user" | "assistant"
   content: string
@@ -96,10 +117,11 @@ export interface ChatMessage {
 
 export interface LessonSlide {
   id: string
-  kind: "info" | "quiz"
+  kind: "info" | "practice" | "quiz"
   title: string
   body: string
   highlight_example?: string | null
+  practice_image?: string | null
   options: string[]
   correct_index?: number | null
   explanation?: string | null
@@ -114,7 +136,7 @@ export interface Lesson {
   slides: LessonSlide[]
 }
 
-export type ParodyPlatform = "facebazar" | "diecord" | "stream" | "whatzapp" | "vintex"
+export type ParodyPlatform = "facebazar" | "diecord" | "instakram" | "stream" | "whatzapp"
 
 export interface PathNode {
   id: string
@@ -169,15 +191,18 @@ export interface LeaderboardEntry {
 
 export interface RunResult {
   run_id: string
-  status: "won" | "lost"
+  status: "won" | "lost" | "terminated"
   won: boolean
-  verdict: "scam" | "safe" | "fell"
+  verdict: "scam" | "safe" | "fell" | "terminated"
   is_scam: boolean
   score: number
   xp_earned: number
   leveled_up: boolean
   new_level: number
-  new_badges: EarnedBadge[]
+  reasoning_score: number
+  ai_feedback: string
+  spotted_points: string[]
+  missed_points: string[]
   summary: string
   learning_tip: string
   key_red_flags: string[]
@@ -191,14 +216,15 @@ export interface LessonResult {
   xp_earned: number
   leveled_up: boolean
   new_level: number
-  new_badges: EarnedBadge[]
   user: UserProfile
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, token?: string | null): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" }
+  if (token) headers["Authorization"] = `Bearer ${token}`
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) },
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
@@ -208,47 +234,76 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  login: (username: string, pin: string, avatar: string) =>
-    USE_STATIC
-      ? staticEngine.login(username, pin, avatar)
-      : request<{ is_new: boolean; user: UserProfile }>("/auth/login", {
-          method: "POST",
-          body: JSON.stringify({ username, pin, avatar }),
-        }),
+  register: (payload: {
+    username: string
+    email: string
+    password: string
+    role: "student" | "teacher"
+    avatar?: string
+    class_code?: string
+  }) =>
+    request<{ token: string; user: UserProfile }>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
-  getUser: (id: string) =>
-    USE_STATIC ? staticEngine.getUser(id) : request<{ user: UserProfile }>(`/users/${id}`),
+  loginAccount: (identifier: string, password: string) =>
+    request<{ token: string; user: UserProfile }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ identifier, password }),
+    }),
 
-  getPath: (userId?: string) =>
-    USE_STATIC
+  joinRoom: (code: string, username: string, avatar?: string) =>
+    request<{ token: string; user: UserProfile; room: RoomInfo }>("/rooms/join", {
+      method: "POST",
+      body: JSON.stringify({ code, username, avatar }),
+    }),
+
+  joinClassWithToken: (code: string, token: string) =>
+    request<{ user: UserProfile; class: ClassInfo }>(
+      "/classes/join",
+      {
+        method: "POST",
+        body: JSON.stringify({ code }),
+      },
+      token
+    ),
+
+  getMe: (token: string) => request<{ user: UserProfile }>("/auth/me", undefined, token),
+
+  getUser: (id: string, isGuest?: boolean) =>
+    isGuest || USE_STATIC
+      ? staticEngine.getUser(id)
+      : request<{ user: UserProfile }>(`/users/${id}`),
+
+  getPath: (userId?: string, isGuest?: boolean) =>
+    isGuest || USE_STATIC
       ? staticEngine.getPath(userId)
       : request<{ units: PathUnit[] }>(`/path${userId ? `?user_id=${userId}` : ""}`),
 
-  completeLesson: (lessonId: string, userId: string, score: number) =>
-    USE_STATIC
+  completeLesson: (lessonId: string, userId: string, score: number, isGuest?: boolean) =>
+    isGuest || USE_STATIC
       ? staticEngine.completeLesson(lessonId, userId, score)
       : request<LessonResult>(`/lessons/${lessonId}/complete`, {
           method: "POST",
           body: JSON.stringify({ user_id: userId, score }),
         }),
 
-  getLeaderboard: () =>
-    USE_STATIC ? staticEngine.getLeaderboard() : request<LeaderboardEntry[]>("/leaderboard"),
+  getLeaderboard: (token?: string | null, isGuest?: boolean) =>
+    isGuest || USE_STATIC
+      ? staticEngine.getLeaderboard()
+      : request<LeaderboardEntry[]>("/leaderboard", undefined, token),
 
-  startRun: (userId: string, scenarioId: string, forceMode?: "scam" | "legit") =>
-    USE_STATIC
-      ? staticEngine.startRun(userId, scenarioId, forceMode)
+  startRun: (userId: string, scenarioId: string, isGuest?: boolean) =>
+    isGuest || USE_STATIC
+      ? staticEngine.startRun(userId, scenarioId)
       : request<ActiveRunSession>("/runs/start", {
           method: "POST",
-          body: JSON.stringify({
-            user_id: userId,
-            scenario_id: scenarioId,
-            force_mode: forceMode,
-          }),
+          body: JSON.stringify({ user_id: userId, scenario_id: scenarioId }),
         }),
 
-  sendMessage: (runId: string, content: string) =>
-    USE_STATIC
+  sendMessage: (runId: string, content: string, isGuest?: boolean) =>
+    isGuest || USE_STATIC
       ? staticEngine.sendMessage(runId, content)
       : request<{
           auto_finished: boolean
@@ -260,11 +315,53 @@ export const api = {
           body: JSON.stringify({ content }),
         }),
 
-  finishRun: (runId: string, verdict: "scam" | "safe") =>
-    USE_STATIC
-      ? staticEngine.finishRun(runId, verdict)
+  finishRun: (runId: string, verdict: "scam" | "safe", reasoning: string, isGuest?: boolean) =>
+    isGuest || USE_STATIC
+      ? staticEngine.finishRun(runId, verdict, reasoning)
       : request<RunResult>(`/runs/${runId}/finish`, {
           method: "POST",
-          body: JSON.stringify({ verdict }),
+          body: JSON.stringify({ verdict, reasoning }),
         }),
+
+  // Teacher API
+  teacherOverview: (token: string) =>
+    request<{ rooms: RoomInfo[]; classes: ClassInfo[] }>("/teacher/overview", undefined, token),
+
+  createRoom: (token: string, name: string) =>
+    request<RoomInfo>("/teacher/rooms", { method: "POST", body: JSON.stringify({ name }) }, token),
+
+  getRoomDetail: (token: string, roomId: string) =>
+    request<{ room: RoomInfo; students: TeacherStudentRow[] }>(
+      `/teacher/rooms/${roomId}`,
+      undefined,
+      token
+    ),
+
+  createClass: (token: string, name: string, whitelist_text?: string) =>
+    request<ClassInfo>(
+      "/teacher/classes",
+      { method: "POST", body: JSON.stringify({ name, whitelist_text }) },
+      token
+    ),
+
+  getClassDetail: (token: string, classId: string) =>
+    request<{ class: ClassInfo; students: TeacherStudentRow[] }>(
+      `/teacher/classes/${classId}`,
+      undefined,
+      token
+    ),
+
+  updateClass: (token: string, classId: string, payload: { name?: string; whitelist_text?: string }) =>
+    request<ClassInfo>(
+      `/teacher/classes/${classId}`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token
+    ),
+
+  removeStudentFromClass: (token: string, classId: string, studentId: string) =>
+    request<{ ok: boolean }>(
+      `/teacher/classes/${classId}/students/${studentId}`,
+      { method: "DELETE" },
+      token
+    ),
 }

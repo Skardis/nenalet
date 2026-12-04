@@ -1,0 +1,398 @@
+import { useCallback, useEffect, useState } from "react"
+import {
+  Copy,
+  Check,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Users,
+  Sparkles,
+  ShieldCheck,
+  Eye,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  api,
+  type ClassInfo,
+  type RoomInfo,
+  type TeacherStudentRow,
+} from "@/lib/api"
+
+interface Props {
+  token: string
+}
+
+export function TeacherDashboard({ token }: Props) {
+  const [rooms, setRooms] = useState<RoomInfo[]>([])
+  const [classes, setClasses] = useState<ClassInfo[]>([])
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null)
+  const [selectedClassId, setSelectedClassId] = useState<string | null>(null)
+  const [roomStudents, setRoomStudents] = useState<TeacherStudentRow[]>([])
+  const [classStudents, setClassStudents] = useState<TeacherStudentRow[]>([])
+  const [whitelistDraft, setWhitelistDraft] = useState("")
+  const [newRoomName, setNewRoomName] = useState("")
+  const [newClassName, setNewClassName] = useState("")
+  const [newClassWhitelist, setNewClassWhitelist] = useState("")
+  const [projectorTop3, setProjectorTop3] = useState(false)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [statusMsg, setStatusMsg] = useState("")
+
+  const loadOverview = useCallback(async () => {
+    const res = await api.teacherOverview(token)
+    setRooms(res.rooms)
+    setClasses(res.classes)
+    if (!selectedRoomId && res.rooms.length > 0) setSelectedRoomId(res.rooms[0].id)
+    if (!selectedClassId && res.classes.length > 0) setSelectedClassId(res.classes[0].id)
+  }, [token, selectedRoomId, selectedClassId])
+
+  const loadRoomDetail = useCallback(async (rid: string) => {
+    const res = await api.getRoomDetail(token, rid)
+    setRoomStudents(res.students)
+  }, [token])
+
+  const loadClassDetail = useCallback(async (cid: string) => {
+    const res = await api.getClassDetail(token, cid)
+    setClassStudents(res.students)
+    setWhitelistDraft(res.class.whitelist_text || "")
+  }, [token])
+
+  useEffect(() => {
+    loadOverview()
+  }, [loadOverview])
+
+  useEffect(() => {
+    if (!selectedRoomId) return
+    loadRoomDetail(selectedRoomId)
+    const id = setInterval(() => loadRoomDetail(selectedRoomId), 5000)
+    return () => clearInterval(id)
+  }, [selectedRoomId, loadRoomDetail])
+
+  useEffect(() => {
+    if (!selectedClassId) return
+    loadClassDetail(selectedClassId)
+  }, [selectedClassId, loadClassDetail])
+
+  function copyText(text: string, id: string) {
+    navigator.clipboard?.writeText(text)
+    setCopiedId(id)
+    setTimeout(() => setCopiedId(null), 2000)
+  }
+
+  async function handleCreateRoom(e: React.FormEvent) {
+    e.preventDefault()
+    if (!newRoomName.trim()) return
+    const r = await api.createRoom(token, newRoomName.trim())
+    setNewRoomName("")
+    setSelectedRoomId(r.id)
+    await loadOverview()
+  }
+
+  async function handleCreateClass(e: React.FormEvent) {
+    e.preventDefault()
+    if (!newClassName.trim()) return
+    const c = await api.createClass(token, newClassName.trim(), newClassWhitelist)
+    setNewClassName("")
+    setNewClassWhitelist("")
+    setSelectedClassId(c.id)
+    await loadOverview()
+  }
+
+  async function handleSaveWhitelist() {
+    if (!selectedClassId) return
+    await api.updateClass(token, selectedClassId, { whitelist_text: whitelistDraft })
+    setStatusMsg("Whitelist uložen!")
+    setTimeout(() => setStatusMsg(""), 2500)
+    await loadOverview()
+  }
+
+  async function handleRemoveStudent(studentId: string) {
+    if (!selectedClassId) return
+    await api.removeStudentFromClass(token, selectedClassId, studentId)
+    await loadClassDetail(selectedClassId)
+  }
+
+  const activeRoom = rooms.find((r) => r.id === selectedRoomId)
+  const activeClass = classes.find((c) => c.id === selectedClassId)
+  const baseUrl = window.location.origin + import.meta.env.BASE_URL
+
+  const displayedRoomStudents = projectorTop3 ? roomStudents.slice(0, 3) : roomStudents
+
+  return (
+    <div className="space-y-6">
+      <Tabs defaultValue="rooms">
+        <TabsList className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex">
+          <TabsTrigger value="rooms" className="gap-2">
+            <Sparkles className="size-4" /> Kahoot místnosti
+          </TabsTrigger>
+          <TabsTrigger value="classes" className="gap-2">
+            <Users className="size-4" /> Dlouhodobé třídy
+          </TabsTrigger>
+        </TabsList>
+
+        {/* KAHOOT ROOMS */}
+        <TabsContent value="rooms" className="space-y-5">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Vytvořit novou živou místnost</CardTitle>
+              <CardDescription>
+                Žáci se připojí jen přezdívkou a 6místným kódem — výsledky uvidíte živě na tabuli.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreateRoom} className="flex flex-col sm:flex-row gap-2">
+                <Input
+                  placeholder="Název místnosti (např. 7.B – Hodina Kyberbezpečnosti)"
+                  value={newRoomName}
+                  onChange={(e) => setNewRoomName(e.target.value)}
+                  required
+                />
+                <Button type="submit" className="shrink-0">
+                  <Plus className="size-4" /> Vytvořit místnost
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          {rooms.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {rooms.map((r) => (
+                <Button
+                  key={r.id}
+                  size="sm"
+                  variant={r.id === selectedRoomId ? "default" : "outline"}
+                  onClick={() => setSelectedRoomId(r.id)}
+                >
+                  {r.name} ({r.code})
+                </Button>
+              ))}
+            </div>
+          )}
+
+          {activeRoom && (
+            <Card className="border-rose-500/35">
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <CardTitle className="text-lg">{activeRoom.name}</CardTitle>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-2xl font-black tracking-widest text-amber-300 bg-black/40 px-3 py-1 rounded-xl border border-amber-500/30">
+                      {activeRoom.code}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => copyText(`${baseUrl}?room=${activeRoom.code}`, "room-link")}
+                    >
+                      {copiedId === "room-link" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                      {copiedId === "room-link" ? "Odkaz zkopírován!" : "Kopírovat pozvánku"}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant={projectorTop3 ? "default" : "outline"}
+                    onClick={() => setProjectorTop3((v) => !v)}
+                  >
+                    <Eye className="size-3.5" />
+                    {projectorTop3 ? "Zobrazit všechny" : "Projektor: Jen TOP 3"}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => loadRoomDetail(activeRoom.id)}>
+                    <RefreshCw className="size-3.5" />
+                  </Button>
+                </div>
+              </CardHeader>
+
+              <CardContent>
+                {displayedRoomStudents.length === 0 ? (
+                  <div className="text-center py-8 text-sm text-muted-foreground">
+                    Zatím se nikdo nepřipojil. Promítněte kód <strong>{activeRoom.code}</strong> třídě!
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {displayedRoomStudents.map((s, idx) => (
+                      <div
+                        key={s.id}
+                        className="flex items-center justify-between rounded-xl border border-border bg-secondary/30 px-4 py-3"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="w-6 text-center font-bold text-sm">
+                            {idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`}
+                          </span>
+                          <span className="text-2xl">{s.avatar}</span>
+                          <div>
+                            <div className="font-bold text-sm">{s.username}</div>
+                            <div className="text-xs text-muted-foreground">
+                              Výhry: {s.runs_won}/{s.runs_total} · AI Soudce: {s.avg_reasoning_score} %
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-extrabold text-amber-300">{s.xp} XP</div>
+                          <div className="text-[11px] text-muted-foreground">Lv.{s.level}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* LONG-TERM CLASSES */}
+        <TabsContent value="classes" className="space-y-5">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Vytvořit dlouhodobou třídu</CardTitle>
+              <CardDescription>
+                Žáci se připojí s účtem přes kód nebo pozvánkový odkaz. Můžete omezit přístup e-mailovým whitelistem.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreateClass} className="space-y-3">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Input
+                    placeholder="Název třídy (např. 8.A Informatika)"
+                    value={newClassName}
+                    onChange={(e) => setNewClassName(e.target.value)}
+                    required
+                  />
+                  <Button type="submit" className="shrink-0">
+                    <Plus className="size-4" /> Založit třídu
+                  </Button>
+                </div>
+                <textarea
+                  rows={2}
+                  value={newClassWhitelist}
+                  onChange={(e) => setNewClassWhitelist(e.target.value)}
+                  placeholder="Nepovinný whitelist e-mailů (každý na řádek, např. @skola.cz nebo pepa@skola.cz)"
+                  className="w-full rounded-lg border border-input bg-background/60 p-2.5 text-xs text-foreground"
+                />
+              </form>
+            </CardContent>
+          </Card>
+
+          {classes.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {classes.map((c) => (
+                <Button
+                  key={c.id}
+                  size="sm"
+                  variant={c.id === selectedClassId ? "default" : "outline"}
+                  onClick={() => setSelectedClassId(c.id)}
+                >
+                  {c.name} ({c.code})
+                </Button>
+              ))}
+            </div>
+          )}
+
+          {activeClass && (
+            <div className="grid lg:grid-cols-3 gap-4">
+              <Card className="lg:col-span-1">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <ShieldCheck className="size-4 text-emerald-400" />
+                    Pozvánka &amp; Whitelist
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-black/30 p-3 border border-border">
+                    <span className="font-black tracking-widest text-lg text-amber-300">
+                      {activeClass.code}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => copyText(`${baseUrl}?class=${activeClass.code}`, "cls-link")}
+                    >
+                      {copiedId === "cls-link" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                      Odkaz
+                    </Button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground">
+                      Povolené e-maily / domény (prázdné = kdokoli s kódem)
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={whitelistDraft}
+                      onChange={(e) => setWhitelistDraft(e.target.value)}
+                      placeholder="@mojeskola.cz&#10;jan.novak@gmail.com"
+                      className="w-full rounded-lg border border-input bg-background/60 p-2.5 text-xs text-foreground font-mono"
+                    />
+                    <Button size="sm" onClick={handleSaveWhitelist} className="w-full">
+                      Uložit whitelist
+                    </Button>
+                    {statusMsg && (
+                      <p className="text-xs text-emerald-400 font-semibold">{statusMsg}</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="lg:col-span-2">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="text-base">
+                      Žáci ve třídě ({classStudents.length})
+                    </CardTitle>
+                    <CardDescription>Kompletní přehled všech žáků (žáci vidí jen TOP 3)</CardDescription>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => loadClassDetail(activeClass.id)}>
+                    <RefreshCw className="size-3.5" />
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {classStudents.length === 0 ? (
+                    <div className="text-center py-8 text-sm text-muted-foreground">
+                      Ve třídě zatím nikdo není. Pošlete žákům pozvánkový odkaz!
+                    </div>
+                  ) : (
+                    classStudents.map((s, idx) => (
+                      <div
+                        key={s.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-border bg-secondary/30 px-3.5 py-2.5"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="text-xs font-bold w-6 text-center text-muted-foreground">
+                            #{idx + 1}
+                          </span>
+                          <span className="text-xl">{s.avatar}</span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-sm truncate">{s.username}</div>
+                            <div className="text-[11px] text-muted-foreground truncate">
+                              {s.email || "bez e-mailu"} · Výhry: {s.runs_won}/{s.runs_total} · AI: {s.avg_reasoning_score} %
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <Badge variant="warning">{s.xp} XP</Badge>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleRemoveStudent(s.id)}
+                            title="Odebrat žáka ze třídy"
+                            className="text-red-400 hover:text-red-300 hover:bg-red-500/15"
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

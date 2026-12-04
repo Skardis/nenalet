@@ -1,19 +1,21 @@
 import { useState } from "react"
-import { X, Sparkles, CheckCircle2, XCircle, ArrowRight, Lightbulb } from "lucide-react"
+import { X, Sparkles, CheckCircle2, XCircle, ArrowRight, Lightbulb, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
-import { api, type Lesson, type LessonResult } from "@/lib/api"
+import { CopyPhotoButton } from "@/components/PhotoTools"
+import { api, resolveMediaUrl, type Lesson, type LessonResult } from "@/lib/api"
 
 interface Props {
   lesson: Lesson
   userId: string
+  isGuest: boolean
   onCompleted: (result: LessonResult) => void
   onClose: () => void
 }
 
-export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
+export function LessonView({ lesson, userId, isGuest, onCompleted, onClose }: Props) {
   const [index, setIndex] = useState(0)
   const [selectedOption, setSelectedOption] = useState<number | null>(null)
   const [checked, setChecked] = useState(false)
@@ -24,11 +26,12 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
 
   const slides = lesson.slides
   const slide = slides[index]
-  const totalQuizzes = slides.filter((s) => s.kind === "quiz").length
-  const progress = Math.round(((index + (checked || slide.kind === "info" ? 1 : 0)) / slides.length) * 100)
+  const isQuestion = slide.kind === "quiz" || slide.kind === "practice"
+  const totalQuizzes = slides.filter((s) => s.kind === "quiz" || s.kind === "practice").length
+  const progress = Math.round(((index + (checked || !isQuestion ? 1 : 0)) / slides.length) * 100)
 
   const isCorrect =
-    slide.kind === "quiz" &&
+    isQuestion &&
     selectedOption !== null &&
     slide.correct_index !== undefined &&
     slide.correct_index !== null &&
@@ -54,7 +57,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
     setError("")
     const score = totalQuizzes > 0 ? Math.round((correctCount / totalQuizzes) * 100) : 100
     try {
-      const res = await api.completeLesson(lesson.id, userId, score)
+      const res = await api.completeLesson(lesson.id, userId, score, isGuest)
       setFinishedResult(res)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nepodařilo se uložit lekci.")
@@ -69,7 +72,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
         <Card className="border-2 border-emerald-500/50 bg-gradient-to-b from-emerald-950/40 to-card text-center p-6 space-y-5">
           <div className="text-5xl">{lesson.icon}</div>
           <div className="space-y-1">
-            <h2 className="text-2xl font-extrabold text-emerald-300">Lekce dokončena!</h2>
+            <h2 className="text-2xl font-extrabold text-emerald-300">Kurz dokončen!</h2>
             <p className="text-sm text-muted-foreground">{lesson.title}</p>
           </div>
 
@@ -90,19 +93,6 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
             )}
           </div>
 
-          {finishedResult.new_badges.length > 0 && (
-            <div className="space-y-2 pt-2">
-              <div className="text-xs font-semibold text-amber-300 uppercase">Nové odznaky</div>
-              <div className="flex flex-wrap justify-center gap-2">
-                {finishedResult.new_badges.map((b) => (
-                  <Badge key={b.id} variant="warning" className="px-3 py-1 text-xs">
-                    {b.icon} {b.name}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
-
           <Button
             size="lg"
             className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold border-b-4 border-emerald-800 active:translate-y-0.5"
@@ -117,13 +107,12 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
 
   return (
     <div className="max-w-2xl mx-auto py-4 space-y-6">
-      {/* Top Duolingo-style header bar */}
       <div className="flex items-center gap-4">
         <button
           type="button"
           onClick={onClose}
           className="p-2 rounded-xl hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
-          title="Zavřít lekci"
+          title="Zavřít kurz"
         >
           <X className="size-5" />
         </button>
@@ -133,32 +122,74 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
         </Badge>
       </div>
 
-      {/* Slide Content */}
       <Card className="border-border/80 shadow-xl">
-        <CardContent className="p-6 sm:p-8 space-y-5">
+        <CardContent className="p-5 sm:p-8 space-y-5">
           <div className="flex items-center gap-3">
             <span className="text-3xl">{lesson.icon}</span>
             <div>
               <div className="text-xs font-bold uppercase tracking-wider text-primary">
-                {slide.kind === "info" ? "Tip do života" : "Rychlý kvíz"} · {index + 1}/{slides.length}
+                {slide.kind === "info"
+                  ? "Tip do života"
+                  : slide.kind === "practice"
+                  ? "Praktický trénink"
+                  : "Rychlý kvíz"}{" "}
+                · {index + 1}/{slides.length}
               </div>
-              <h2 className="text-xl font-extrabold">{slide.title}</h2>
+              <h2 className="text-lg sm:text-xl font-extrabold">{slide.title}</h2>
             </div>
           </div>
 
-          <p className="text-base leading-relaxed text-slate-200">{slide.body}</p>
+          <p className="text-sm sm:text-base leading-relaxed text-slate-200 whitespace-pre-line">
+            {slide.body}
+          </p>
 
           {slide.highlight_example && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-950/25 p-4 flex items-start gap-3">
               <Lightbulb className="size-5 text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-sm font-medium text-amber-100 leading-relaxed">
+              <div className="text-xs sm:text-sm font-medium text-amber-100 leading-relaxed">
                 {slide.highlight_example}
               </div>
             </div>
           )}
 
-          {slide.kind === "quiz" && (
-            <div className="space-y-2.5 pt-2">
+          {slide.kind === "practice" && slide.practice_image && (
+            <div className="rounded-xl border border-sky-500/35 bg-sky-950/20 p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <img
+                  src={resolveMediaUrl(slide.practice_image)}
+                  alt="Obrázek k ověření"
+                  className="w-44 h-32 object-cover rounded-lg border border-white/15 shrink-0"
+                />
+                <div className="space-y-2.5 flex-1">
+                  <div className="text-xs font-semibold text-sky-200">
+                    Zkopíruj obrázek a zkus ho najít v jednom z nástrojů:
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <CopyPhotoButton photoUrl={slide.practice_image} />
+                    <a
+                      href="https://lens.google.com/"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-sky-600/25 border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-600/40"
+                    >
+                      Otevřít Google Lens <ExternalLink className="size-3" />
+                    </a>
+                    <a
+                      href="https://tineye.com/"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600/25 border border-indigo-400/40 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/40"
+                    >
+                      Otevřít TinEye <ExternalLink className="size-3" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isQuestion && (
+            <div className="space-y-2.5 pt-1">
               {slide.options.map((opt, idx) => {
                 const isSelected = selectedOption === idx
                 const isAnswer = slide.correct_index === idx
@@ -182,7 +213,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                     type="button"
                     disabled={checked}
                     onClick={() => setSelectedOption(idx)}
-                    className={`w-full text-left rounded-xl border-2 p-4 text-sm font-medium transition-all flex items-center justify-between gap-3 cursor-pointer ${btnStyle}`}
+                    className={`w-full text-left rounded-xl border-2 p-3.5 text-sm font-medium transition-all flex items-center justify-between gap-3 cursor-pointer ${btnStyle}`}
                   >
                     <span>{opt}</span>
                     {checked && isAnswer && <CheckCircle2 className="size-5 text-emerald-400 shrink-0" />}
@@ -204,7 +235,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
               }`}
             >
               <div className="font-bold mb-1">
-                {isCorrect ? "✅ Správná odpověď!" : "💡 Nevadí, podívej se na vysvětlení:"}
+                {isCorrect ? "✅ Správná odpověď!" : "💡 Vysvětlení:"}
               </div>
               {slide.explanation}
             </div>
@@ -217,7 +248,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
           )}
 
           <div className="pt-2 flex justify-end">
-            {slide.kind === "quiz" && !checked ? (
+            {isQuestion && !checked ? (
               <Button
                 size="lg"
                 disabled={selectedOption === null}
@@ -237,7 +268,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                   ? "Ukládám..."
                   : index + 1 < slides.length
                   ? "Pokračovat"
-                  : "Dokončit lekci"}
+                  : "Dokončit kurz"}
                 <ArrowRight className="size-4" />
               </Button>
             )}
