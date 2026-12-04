@@ -6,7 +6,6 @@ import {
   Play,
   ScanSearch,
   ShieldAlert,
-  Sparkles,
   Star,
   Unlock,
 } from "lucide-react"
@@ -248,8 +247,11 @@ export function LearningPath({
                           ) : (
                             <>
                               <Play className="size-4" />
-                              {node.completed ? "Spustit znovu" : "Spustit"} (až +{node.xp_reward} XP
-                              <Sparkles className="size-3.5" />)
+                              {node.completed
+                                ? "Spustit znovu"
+                                : isScenario
+                                ? `Spustit (až +${node.xp_reward} XP)`
+                                : `Spustit (+${node.xp_reward} XP)`}
                             </>
                           )}
                         </Button>

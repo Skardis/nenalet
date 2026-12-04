@@ -21,6 +21,8 @@ pub struct PhotoAttachment {
     pub is_stolen: bool,
     #[serde(default)]
     pub reveal_note: String,
+    #[serde(default)]
+    pub proof_note: Option<String>,
 }
 
 pub const FACEBAZAR_ITEMS: &[MarketItem] = &[
@@ -140,5 +142,28 @@ pub fn build_photo_attachment(item: &MarketItem, is_scam: bool, caption: &str) -
         caption: caption.to_string(),
         is_stolen: is_scam,
         reveal_note,
+        proof_note: None,
+    }
+}
+
+pub fn build_proof_photo_attachment(
+    item: &MarketItem,
+    player_name: &str,
+    date_cz: &str,
+) -> PhotoAttachment {
+    let clean_player = if player_name.trim().is_empty() {
+        "Hráč"
+    } else {
+        player_name.trim()
+    };
+    PhotoAttachment {
+        url: format!("photos/legit/{}", item.photo_slug),
+        caption: format!("Ověřovací fotka s cedulkou ({}): {}", clean_player, item.name),
+        is_stolen: false,
+        reveal_note: format!(
+            "Poctivý prodejce vyfotil zboží nově s ručně psanou cedulkou „Pro: {} ({})“ — tuto fotku nelze ukrást z webu.",
+            clean_player, date_cz
+        ),
+        proof_note: Some(format!("Pro: {}\n{}", clean_player, date_cz)),
     }
 }

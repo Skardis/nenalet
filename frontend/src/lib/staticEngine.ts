@@ -184,8 +184,8 @@ const LESSONS: Lesson[] = [
       {
         id: "l2-s2",
         kind: "info",
-        title: "Největší červená vlajka: Tajemství!",
-        body: "Nikdy netaj výhry ani zprávy před rodiči.",
+        title: "Největší Redflag: Tajemství!",
+        body: "Nikdy netaj výhry ani zprávy před rodiči — to je vždy Redflag.",
         options: [],
       },
       {
@@ -228,14 +228,14 @@ const LESSONS: Lesson[] = [
         id: "l3-practice",
         kind: "practice",
         title: "Praktický trénink: Otestuj si Google Lens!",
-        body: "Zkopíruj obrázek sluchátek níže, otevři Google Lens / TinEye v novém okně a vlož ho tam. Najdeš ho na internetu?",
-        practice_image: "photos/web/airpods-pro.jpg",
+        body: "Zkopíruj obrázek PlayStation 5 níže, otevři Google Lens / TinEye v novém okně a vlož ho tam (Ctrl+V). Stejně pak ověřuj fotky i v reálném životě! Najdeš ho na internetu?",
+        practice_image: "photos/web/ps5.jpg",
         options: [
-          "Ano! Google Lens / TinEye našel stejnou fotku na internetu",
+          "Ano! Google Lens / TinEye našel tuhle fotku na internetu",
           "Ne, obrázek na internetu vůbec neexistuje",
         ],
         correct_index: 0,
-        explanation: "Super! Právě jsi provedl(a) skutečný Reverse Image Search.",
+        explanation: "Super! Právě jsi provedl(a) skutečný Reverse Image Search — používej ho jak v misích, tak při nákupech v reálném životě.",
       },
     ],
   },
@@ -495,17 +495,29 @@ export const staticEngine = {
       return { auto_finished: true, used_fallback: true, result: res }
     }
 
-    const asksPhoto = ["fotk", "vyfoť", "vyfot", "ukaž"].some((k) => lower.includes(k))
+    const asksPhoto = ["fotk", "vyfoť", "vyfot", "ukaž", "cedulk", "papír", "papir", "lístek"].some((k) => lower.includes(k))
+    const wantsProof = ["cedulk", "papír", "papir", "lístek", "listek", "jmén", "jmen", "datum"].some((k) => lower.includes(k))
     let image: PhotoAttachment | undefined
     let replyText = run.is_scam
       ? "Osobní předání nestíhám, píše mi jiný zájemce — potvrď to pls přes https://overeni-platby-cz.top/link nebo pošli zálohu 500 Kč!"
       : "V pohodě, nikam nespěchám! Můžeme se sejít osobně nebo to pořešit klasicky bez odkazů 👍"
 
     if (run.item && asksPhoto) {
-      image = makePhoto(run.item, run.uses_stolen_photo, `Fotka: ${run.item.name}`)
-      replyText = run.is_scam
-        ? "Posílám ještě tuhle fotku z mobilu — ale pospěš si, bere to další zájemce!"
-        : "Jasně, tady máš ještě jednu fotku ze stolu 🙂"
+      if (run.is_scam) {
+        image = undefined
+        replyText = wantsProof
+          ? "Promiň, teď jsem v práci a věc mám doma zabalenou v krabici, takže fotku s cedulkou teď nevyfotím. Ale zboží odpovídá inzerátu!"
+          : "Jsem teď mimo domov, nemám věc u sebe — podívej se na fotku v inzerátu, ale spěchej, píše další zájemce!"
+      } else {
+        const g = loadGuest(run.user_id)
+        const d = new Date()
+        const dateCz = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`
+        image = {
+          ...makePhoto(run.item, false, `Ověřovací fotka s cedulkou (${g.user.username}): ${run.item.name}`),
+          proof_note: `Pro: ${g.user.username}\n${dateCz}`,
+        }
+        replyText = `Jasně, napsal jsem na papírek „Pro: ${g.user.username}“ a vyfotil ${run.item.name} znovu 🙂`
+      }
     }
 
     run.messages.push({

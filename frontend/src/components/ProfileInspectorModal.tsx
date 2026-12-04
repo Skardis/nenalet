@@ -46,21 +46,21 @@ export function ProfileInspectorModal({ platform, profile, open, onClose }: Prop
           </button>
         </div>
 
-        {/* Avatar + Name */}
-        <div className="px-5 pb-5 -mt-10 space-y-4">
+        {/* Avatar + Name (cleanly layered without banner overlap) */}
+        <div className="px-5 pb-5 space-y-4">
           <div className="flex items-end gap-3.5">
             <div
-              className={`size-20 rounded-2xl bg-card border-4 border-card shadow-xl flex items-center justify-center text-4xl shrink-0 ${
+              className={`relative z-10 -mt-10 size-20 rounded-2xl bg-card border-4 border-card shadow-xl flex items-center justify-center text-4xl shrink-0 ${
                 platform === "instakram" ? "ring-2 ring-pink-500" : ""
               }`}
             >
               {profile.avatar}
             </div>
-            <div className="pb-1 min-w-0">
-              <h3 className="text-lg font-extrabold text-foreground truncate">
+            <div className="pt-2.5 min-w-0 flex-1">
+              <h3 className="text-lg font-extrabold text-foreground truncate leading-tight">
                 {profile.display_name}
               </h3>
-              <div className="text-xs text-muted-foreground truncate">{profile.handle}</div>
+              <div className="text-xs text-muted-foreground truncate mt-0.5">{profile.handle}</div>
             </div>
           </div>
 

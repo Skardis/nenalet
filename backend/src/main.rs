@@ -1573,8 +1573,16 @@ async fn send_message(
         })
         .collect();
 
+    let player_name: String = sqlx::query_as::<_, (String,)>("SELECT username FROM users WHERE id = $1")
+        .bind(&run.user_id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .map(|r| r.0)
+        .unwrap_or_else(|| "Hráč".to_string());
+
     let ai_reply =
-        ai::generate_reply(&state.http, &state.ai, &ctx, is_scam, item, &history, &content).await;
+        ai::generate_reply(&state.http, &state.ai, &ctx, is_scam, item, &player_name, &history, &content).await;
 
     let image_json = ai_reply
         .photo

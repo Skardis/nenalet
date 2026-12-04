@@ -102,6 +102,7 @@ export interface PhotoAttachment {
   caption: string
   is_stolen: boolean
   reveal_note: string
+  proof_note?: string | null
 }
 
 export interface ListingCard {

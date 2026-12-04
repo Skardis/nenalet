@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { GuideAvatar } from "@/components/GuideAvatar"
+import { GlossaryText } from "@/components/GlossaryText"
 import { resolveMediaUrl, type ActiveRunSession, type RunResult } from "@/lib/api"
 
 interface Props {
@@ -165,7 +166,9 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-sm leading-relaxed text-slate-200">{result.learning_tip}</p>
+          <p className="text-sm leading-relaxed text-slate-200">
+            <GlossaryText text={result.learning_tip} />
+          </p>
           <ul className="space-y-1.5">
             {result.key_red_flags.map((flag, idx) => (
               <li key={idx} className="text-sm flex items-start gap-2">
@@ -174,7 +177,9 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
                     result.is_scam ? "text-amber-400" : "text-emerald-400"
                   }`}
                 />
-                <span>{flag}</span>
+                <span>
+                  <GlossaryText text={flag} />
+                </span>
               </li>
             ))}
           </ul>

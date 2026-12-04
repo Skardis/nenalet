@@ -40,7 +40,7 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
     case "fox":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Liška">
-          <rect width="48" height="48" rx="14" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
           <path d="M10 14 L18 22 L12 28 Z" fill="#FFD621" />
           <path d="M38 14 L30 22 L36 28 Z" fill="#FFD621" />
           <path d="M12 22 C12 16, 36 16, 36 22 L24 38 Z" fill="#7F7FF0" />
@@ -53,7 +53,7 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
     case "wolf":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Vlk">
-          <rect width="48" height="48" rx="14" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
           <path d="M12 11 L20 20 L11 26 Z" fill="#EDEDFE" />
           <path d="M36 11 L28 20 L37 26 Z" fill="#EDEDFE" />
           <polygon points="24,14 36,24 31,37 17,37 12,24" fill="#7F7FF0" />
@@ -66,7 +66,7 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
     case "owl":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Sova">
-          <rect width="48" height="48" rx="14" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
           <circle cx="24" cy="26" r="13" fill="#7F7FF0" />
           <circle cx="18.5" cy="24" r="5" fill="#EDEDFE" />
           <circle cx="29.5" cy="24" r="5" fill="#EDEDFE" />
@@ -79,7 +79,7 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
     case "cat":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Kočka">
-          <rect width="48" height="48" rx="14" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
           <path d="M12 13 L21 20 L13 27 Z" fill="#7F7FF0" />
           <path d="M36 13 L27 20 L35 27 Z" fill="#7F7FF0" />
           <ellipse cx="24" cy="27" rx="12" ry="10.5" fill="#EDEDFE" />
@@ -92,7 +92,7 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
     case "bot":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Robot">
-          <rect width="48" height="48" rx="14" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
           <line x1="24" y1="9" x2="24" y2="15" stroke="#FFD621" strokeWidth="2.5" strokeLinecap="round" />
           <circle cx="24" cy="9" r="2.4" fill="#FFD621" />
           <rect x="12" y="15" width="24" height="20" rx="6" fill="#7F7FF0" />
@@ -105,7 +105,7 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
     case "shield":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Strážce">
-          <rect width="48" height="48" rx="14" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
           <path d="M24 10 L36 15 V25 C36 32 30.5 36.5 24 39 C17.5 36.5 12 32 12 25 V15 Z" fill="#7F7FF0" />
           <path d="M24 14 L32 17.5 V24.5 C32 29.5 28.5 33 24 35 C19.5 33 16 29.5 16 24.5 V17.5 Z" fill="#070042" />
           <path d="M19.5 24.5 L22.8 28 L29 21" fill="none" stroke="#FFD621" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
@@ -114,7 +114,7 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
     case "ninja":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Ninja">
-          <rect width="48" height="48" rx="14" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
           <circle cx="24" cy="25" r="13" fill="#070042" stroke="#EDEDFE" strokeWidth="1.8" />
           <rect x="11" y="18" width="26" height="4.5" rx="2" fill="#7F7FF0" />
           <rect x="14" y="22.5" width="20" height="7" rx="3.5" fill="#EDEDFE" />
@@ -126,7 +126,7 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
     case "dog":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Detektiv">
-          <rect width="48" height="48" rx="14" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
           <ellipse cx="14" cy="24" rx="4" ry="8" fill="#7F7FF0" />
           <ellipse cx="34" cy="24" rx="4" ry="8" fill="#7F7FF0" />
           <circle cx="24" cy="25" r="11" fill="#EDEDFE" />
@@ -141,7 +141,7 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
     case "🎓":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Učitel">
-          <rect width="48" height="48" rx="14" fill="#181263" stroke="#FFD621" strokeWidth="2" />
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#FFD621" strokeWidth="2" />
           <polygon points="24,12 39,19 24,26 9,19" fill="#FFD621" />
           <path d="M15 23 V31 C15 34 33 34 33 31 V23" fill="#7F7FF0" />
           <line x1="36" y1="20.5" x2="36" y2="30" stroke="#EDEDFE" strokeWidth="2" strokeLinecap="round" />

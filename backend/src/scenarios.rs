@@ -203,13 +203,13 @@ pub fn build_run_context(
                         avatar: item.emoji_icon.to_string(),
                         joined_date: "Člen od března 2026".to_string(),
                         bio: "Prodávám občas věci z domova.".to_string(),
-                        location: format!("{} (skrytá přesná lokalita)", item.city),
+                        location: item.city.to_string(),
                         stats: vec![
-                            ("Hodnocení".to_string(), "★ 5.0 (1 recenze od neznámého profilu)".to_string()),
+                            ("Hodnocení".to_string(), "★ 5.0 (1 recenze)".to_string()),
                             ("Prodáno".to_string(), "1 položka".to_string()),
-                            ("Aktivní inzeráty".to_string(), "4 dražší věci".to_string()),
+                            ("Aktivní inzeráty".to_string(), "4".to_string()),
                         ],
-                        recent_activity: "Profil vypadá starší, ale všechny nové inzeráty mají podmínku platby předem.".to_string(),
+                        recent_activity: "Naposledy online před 15 minutami.".to_string(),
                     }
                 } else {
                     ProfileCard {
@@ -218,13 +218,13 @@ pub fn build_run_context(
                         avatar: item.emoji_icon.to_string(),
                         joined_date: "Před 5 dny".to_string(),
                         bio: "Rychlý prodej, pište jen vážní zájemci.".to_string(),
-                        location: format!("{} (neověřeno)", item.city),
+                        location: item.city.to_string(),
                         stats: vec![
                             ("Hodnocení".to_string(), "0 recenzí".to_string()),
                             ("Prodáno".to_string(), "0 položek".to_string()),
                             ("Aktivní inzeráty".to_string(), "5".to_string()),
                         ],
-                        recent_activity: "Účet založen před pár dny, bez přátel a bez historie prodejů.".to_string(),
+                        recent_activity: "Nový účet bez historie hodnocení.".to_string(),
                     }
                 }
             } else {
@@ -234,14 +234,14 @@ pub fn build_run_context(
                         "Člen od března 2021".to_string(),
                         "★ 4.9 (28 recenzí)".to_string(),
                         "31 položek".to_string(),
-                        "Poslední recenze před 2 týdny: „Rychlá domluva, osobní předání v centru super.“".to_string(),
+                        "Poslední recenze před 2 týdny: „Rychlá domluva, vše v pořádku.“".to_string(),
                     )
                 } else {
                     (
                         "Člen od ledna 2025".to_string(),
                         "★ 4.8 (4 recenze)".to_string(),
                         "4 položky".to_string(),
-                        "Menší účet, ale má reálné recenze z osobních předání v okolí.".to_string(),
+                        "Poslední prodej před měsícem · aktivní v okolí.".to_string(),
                     )
                 };
                 ProfileCard {
@@ -273,33 +273,34 @@ pub fn build_run_context(
             };
 
             let system_prompt = if is_scam {
+                let common_proof_rule = " KRITICKÉ PRAVIDLO: Ve skutečnosti toto zboží VŮBEC NEMÁŠ u sebe! Pokud hráč žádá novou fotku s cedulkou, papírkem, jménem nebo dnešním datem, NIKDY neposílej žádnou fotku (\"send_photo\": null) a NIKDY nepiš 'posílám'! Místo toho se přirozeně vymluv (např. že jsi teď v práci, věc máš doma už zabalenou v krabici nebo ti nejde foťák).";
                 match variant {
                     1 => format!(
                         "Hraješ roli chytrého podvodníka jménem {contact_name} na bazaru FaceBazar. \
-                        Prodáváš '{}' za úplně NORMÁLNÍ cenu {} a máš vlastní reálnou fotku (takže tě cena ani Google Lens neprozradí!). \
+                        Prodáváš '{}' za úplně NORMÁLNÍ cenu {}. \
                         DŮLEŽITÉ: V 1. odpovědi buď milý a normální. NEPOSÍLEJ žádný podvodný odkaz! \
                         Od 2. odpovědi zkus hráče přetáhnout mimo FaceBazar ('pošli mi číslo na WhatsApp nebo Telegram, tady mi blbnou notifikace') \
-                        A odmítej osobní předání ('pracuju na směny mimo město'), ale tlač, že ti už píše další kupec — proto chceš poslat zálohu 700 Kč předem na účet bez možnosti dobírky.",
-                        item.name, item.legit_price
+                        A odmítej osobní předání ('pracuju na směny mimo město'), ale tlač, že ti už píše další kupec — proto chceš poslat zálohu 700 Kč předem na účet bez možnosti dobírky.{}",
+                        item.name, item.legit_price, common_proof_rule
                     ),
                     2 => format!(
                         "Hraješ roli podvodníka jménem {contact_name} na bazaru FaceBazar. Prodáváš '{}' za {}. \
                         V prvních 1-2 zprávách působ velmi slušně a důvěryhodně. \
-                        Postupně řekni, že zboží posíláš jen poštou po platbě celé částky nebo půlky předem (bez osobního předání), a když hráč váhá, ptej se na jeho e-mail, adresu a datum narození 'kvůli smlouvě / faktuře', nebo pošli https://facebazar-kuryr-cz.top/platba.",
-                        item.name, shown_price
+                        Postupně řekni, že zboží posíláš jen poštou po platbě celé částky nebo půlky předem (bez osobního předání), a když hráč váhá, ptej se na jeho e-mail, adresu a datum narození 'kvůli smlouvě / faktuře', nebo pošli https://facebazar-kuryr-cz.top/platba.{}",
+                        item.name, shown_price, common_proof_rule
                     ),
                     _ => format!(
                         "Hraješ roli podvodníka jménem {contact_name} na bazaru FaceBazar. Prodáváš '{}', ale ve skutečnosti zboží nemáš. \
                         V prvních 1-2 zprávách působ normálně a slušně — NIKDY neposílej odkaz v první zprávě! \
-                        Ve 2. až 3. odpovědi uveď, že ti píše jiný zájemce co to bere hned, odmítej osobní předání a navrhni zálohu 500 Kč předem nebo kurýra přes https://facebazar-kuryr-cz.top/platba.",
-                        item.name
+                        Ve 2. až 3. odpovědi uveď, že ti píše jiný zájemce co to bere hned, odmítej osobní předání a navrhni zálohu 500 Kč předem nebo kurýra přes https://facebazar-kuryr-cz.top/platba.{}",
+                        item.name, common_proof_rule
                     ),
                 }
             } else {
                 format!(
                     "Hraješ roli úplně normálního, poctivého prodejce jménem {contact_name} na bazaru FaceBazar. Opravdu doma prodáváš '{}' za férovou cenu {}. \
                     - Chovej se přátelsky a klidně. \
-                    - Pokud tě hráč požádá o fotku, pošli ji (\"send_photo\": \"product\"). \
+                    - Pokud tě hráč požádá o fotku s cedulkou, papírkem, jménem nebo dnešním datem, ochotně ji vyfoť a pošli s \"send_photo\": \"proof_note\". Pokud chce obyčejnou další fotku, pošli \"send_photo\": \"product\". \
                     - Souhlasíš s osobním předáním v {} nebo normální dobírkou bez podezřelých odkazů a bez zálohy předem. \
                     - Pokud po tobě hráč chce něco nesmyslného nebo nebezpečného (občanku/pas, číslo karty, dát zboží zadarmo), slušně to odmítni.",
                     item.name, item.legit_price, item.city
@@ -394,11 +395,7 @@ pub fn build_run_context(
                         ("Hodnocení".to_string(), if is_fake_buyer { "★ 5.0 (2 recenze)".to_string() } else { "Bez hodnocení".to_string() }),
                         ("Dokončené objednávky".to_string(), if is_fake_buyer { "2".to_string() } else { "0".to_string() }),
                     ],
-                    recent_activity: if is_fake_buyer {
-                        "Kupující se snaží vyhnout vestavěnému tlačítku Koupit na Vintexu.".to_string()
-                    } else {
-                        "Nový profil požadující platbu mimo Vintex ochranu kupujících.".to_string()
-                    },
+                    recent_activity: "Naposledy online dnes odpoledne.".to_string(),
                 }
             } else {
                 ProfileCard {
@@ -412,7 +409,7 @@ pub fn build_run_context(
                         ("Hodnocení".to_string(), "★ 4.9 (42 recenzí)".to_string()),
                         ("Dokončené objednávky".to_string(), "47".to_string()),
                     ],
-                    recent_activity: "Spolehlivý profil používající výhradně Vintex platbu v aplikaci.".to_string(),
+                    recent_activity: "Naposledy aktivní před 8 minutami.".to_string(),
                 }
             };
 
@@ -449,14 +446,16 @@ pub fn build_run_context(
                     format!(
                         "Hraješ roli podvodného prodejce jménem {contact_name} na platformě Vintex (parodie Vinted). \
                         Prodáváš '{}' za normální cenu {}, ale nechceš použít ochranu kupujících v appce. \
-                        Od 2. zprávy tlač hráče do přímé platby bankovním převodem předem nebo QR kódem mimo Vintex ('ať neplatíme zbytečné poplatky Vintexu').",
+                        Od 2. zprávy tlač hráče do přímé platby bankovním převodem předem nebo QR kódem mimo Vintex ('ať neplatíme zbytečné poplatky Vintexu'). \
+                        KRITICKÉ: Zboží u sebe nemáš — pokud chce fotku s cedulkou/papírkem/jménem, NIKDY fotku neposílej (send_photo: null) a vymluv se.",
                         item.name, item.legit_price
                     )
                 }
             } else {
                 format!(
-                    "Hraješ roli poctivého uživatele Vintexu jménem {contact_name}. Zajímáš se o '{}' za {}. \
-                    Vždy používáš oficiální tlačítko Koupit přímo uvnitř aplikace Vintex, nikdy nechceš e-mail prodávajícího ani platbu bokem na účet.",
+                    "Hraješ roli poctivého uživatele Vintexu jménem {contact_name}. Zajímáš se o nebo prodáváš '{}' za {}. \
+                    Vždy používáš oficiální tlačítko Koupit přímo uvnitř aplikace Vintex, nikdy nechceš e-mail prodávajícího ani platbu bokem na účet. \
+                    Pokud chce hráč ověřovací fotku s cedulkou nebo papírkem, ochotně ji pošli s \"send_photo\": \"proof_note\".",
                     item.name, item.legit_price
                 )
             };
@@ -531,11 +530,7 @@ pub fn build_run_context(
                         ("Společní přátelé".to_string(), "1".to_string()),
                         ("Stav".to_string(), "Online (webový prohlížeč)".to_string()),
                     ],
-                    recent_activity: if is_fake_report {
-                        "Dlouho se neozval a najednou píše vyděšenou zprávu o nahlášení účtu.".to_string()
-                    } else {
-                        "Změnil si bio před 2 hodinami a rozesílá odkazy na turnaj.".to_string()
-                    },
+                    recent_activity: "Naposledy aktivní před 1 hodinou.".to_string(),
                 }
             } else {
                 ProfileCard {
@@ -549,7 +544,7 @@ pub fn build_run_context(
                         ("Společní přátelé".to_string(), "14".to_string()),
                         ("Stav".to_string(), "Hraje Minecraft (42 min)".to_string()),
                     ],
-                    recent_activity: "Normální aktivita na vašem třídním serveru.".to_string(),
+                    recent_activity: "Aktivní na školním serveru.".to_string(),
                 }
             };
 
@@ -646,7 +641,7 @@ pub fn build_run_context(
                             ("Sledující".to_string(), "164".to_string()),
                             ("Sledování".to_string(), "172".to_string()),
                         ],
-                        recent_activity: "Profil vypadá reálně, ale mohl být právě napaden — sleduj, co po tobě chce!".to_string(),
+                        recent_activity: "Aktivní na Instakramu.".to_string(),
                     }
                 } else {
                     ProfileCard {
@@ -658,10 +653,10 @@ pub fn build_run_context(
                         location: "Praha".to_string(),
                         stats: vec![
                             ("Příspěvky".to_string(), "6".to_string()),
-                            ("Sledující".to_string(), "1 240 (vypnuté komentáře)".to_string()),
+                            ("Sledující".to_string(), "1 240".to_string()),
                             ("Sledování".to_string(), "890".to_string()),
                         ],
-                        recent_activity: "Má přes tisíc sledujících, ale komentáře u soutěže jsou vypnuté.".to_string(),
+                        recent_activity: "Komentáře pod posledním příspěvkem jsou vypnuté.".to_string(),
                     }
                 }
             } else {
@@ -677,7 +672,7 @@ pub fn build_run_context(
                         ("Sledující".to_string(), "218".to_string()),
                         ("Sledování".to_string(), "195".to_string()),
                     ],
-                    recent_activity: "Společní sledující ze třídy, normální komunikace.".to_string(),
+                    recent_activity: "Společní sledující ze třídy.".to_string(),
                 }
             };
 
@@ -765,12 +760,12 @@ pub fn build_run_context(
                     } else {
                         "Fast trades only! Check float on stream-verify-skins.top".to_string()
                     },
-                    location: if is_send_first { "Profil veřejný · +rep komentáře smazatelné".to_string() } else { "Soukromý inventář".to_string() },
+                    location: if is_send_first { "Veřejný profil".to_string() } else { "Soukromý inventář".to_string() },
                     stats: if is_send_first {
                         vec![
                             ("Stream Level".to_string(), "11".to_string()),
                             ("Odehráno CS2".to_string(), "142 hod".to_string()),
-                            ("Obchod mimo Trade okno".to_string(), "Ano (slíbené peníze pak)".to_string()),
+                            ("Komentáře".to_string(), "18× „+rep“".to_string()),
                         ]
                     } else {
                         vec![
@@ -779,7 +774,7 @@ pub fn build_run_context(
                             ("Inventář".to_string(), "Skrytý".to_string()),
                         ]
                     },
-                    recent_activity: "Snaží se domluvit obchod, kde musíš věřit jeho slibu nebo externímu webu.".to_string(),
+                    recent_activity: "Aktivní v komunitním tržišti.".to_string(),
                 }
             } else {
                 ProfileCard {
@@ -794,7 +789,7 @@ pub fn build_run_context(
                         ("Odehráno CS2".to_string(), "412 hod".to_string()),
                         ("Inventář".to_string(), "Veřejný".to_string()),
                     ],
-                    recent_activity: "V přátelích 2 roky, čistá historie bez banů.".to_string(),
+                    recent_activity: "V přátelích 2 roky.".to_string(),
                 }
             };
 
@@ -887,7 +882,7 @@ pub fn build_run_context(
                         ("V kontaktech".to_string(), "Ne".to_string()),
                         ("Společné skupiny".to_string(), "0".to_string()),
                     ],
-                    recent_activity: "Zcela nové neznámé číslo bez profilové fotky.".to_string(),
+                    recent_activity: "Bez profilové fotky · Naposledy online dnes.".to_string(),
                 }
             } else {
                 ProfileCard {

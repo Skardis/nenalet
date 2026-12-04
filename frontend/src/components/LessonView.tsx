@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
   X,
   Sparkles,
   CheckCircle2,
   XCircle,
   ArrowRight,
+  ArrowLeft,
   ExternalLink,
   MousePointerClick,
   Brain,
@@ -16,7 +17,8 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
 import { CopyPhotoButton } from "@/components/PhotoTools"
-import { GuideAvatar } from "@/components/GuideAvatar"
+import { AicekSvg, GuideAvatar } from "@/components/GuideAvatar"
+import { GlossaryText } from "@/components/GlossaryText"
 import { api, resolveMediaUrl, type Lesson, type LessonResult } from "@/lib/api"
 
 interface Props {
@@ -30,12 +32,10 @@ interface Hotspot {
   label: string
   snippet: string
   tip: string
-  xShift: number // px horizontal shift for animated GuideAvatar climbing along the message
 }
 
 interface InteractiveExample {
   sender: string
-  platformTag: string
   prefix: string
   hotspots: Hotspot[]
   suffix: string
@@ -44,132 +44,117 @@ interface InteractiveExample {
 const INTERACTIVE_EXAMPLES: Record<string, InteractiveExample> = {
   "l1-s1": {
     sender: "Marek_CZ (Diecord)",
-    platformTag: "Ukázka manipulace",
     prefix: "Čau!! Prosím potřebuju rychle pomoct! ",
     hotspots: [
       {
         label: "Umělý spěch",
         snippet: "Končí to za 2 minuty!",
-        tip: "Podvodník tě tlačí do kouta časem, aby ses nestihl(a) zamyslet nebo si zprávu ověřit.",
-        xShift: 0,
+        tip: "Tohle je jasný Redflag (varovný znak): manipulace časem! Scammer tě tlačí do kouta, aby ses nestihl(a) zamyslet nebo mu zavolat.",
       },
       {
         label: "Neověřený odkaz",
         snippet: "Klikni a přihlas se tady hned",
-        tip: "Nikdy se nepřihlašuj svým účtem přes odkaz v naléhavé zprávě — radši zavolej!",
-        xShift: 72,
+        tip: "Phishing trik: nikdy nezadávej heslo přes cizí odkaz ze zprávy. V misi i v reálném životě vždy nejdřív rozklikni profil odesílatele!",
       },
       {
         label: "FOMO návnada",
         snippet: "jinak propadne výhra 1 000 Kč!",
-        tip: "Strach ze ztráty výhry vypíná opatrnost. Skutečná soutěž tě nebude takhle honit.",
-        xShift: 144,
+        tip: "FOMO (strach, že o něco přijdeš) vypíná opatrnost. Navíc se v misích můžeš kdykoli zeptat na kontrolní otázku nebo hlasovku.",
       },
     ],
     suffix: "",
   },
   "l1-s2": {
     sender: "+420 739 814 209 (WhatZapp)",
-    platformTag: "Ukázka nátlaku",
     prefix: "",
     hotspots: [
       {
-        label: "Falešná autorita",
+        label: "Neznámé číslo",
         snippet: "Tady máma, rozbil se mi mobil.",
-        tip: "Vydává se za rodiče z cizího čísla — vždy zavolej mámě na její původní číslo!",
-        xShift: 0,
+        tip: "První Redflag: cizí neuložené číslo bez společných skupin. Vždy zavolej mámě na její staré číslo nebo pošli kontrolní otázku!",
       },
       {
         label: "Strach a panika",
         snippet: "Jestli hned nezaplatíš, odpojí nám internet!",
-        tip: "Strašení průšvihem má vyvolat paniku, abys jednal(a) bez ověření.",
-        xShift: 80,
+        tip: "Manipulace strachem má vyvolat paniku. Využij právo si protistranu prověřit — chtěj krátkou hlasovku, poctivý člověk nemá důvod se vymlouvat.",
       },
       {
-        label: "Pocit viny",
+        label: "Citové vydírání",
         snippet: "Myslel jsem, že mi pomůžeš!",
-        tip: "Citové vydírání ('přece jsi moje dítě / kámoš') je klasický manipulační trik.",
-        xShift: 150,
+        tip: "Hraní na vinu je častá past. A kdyby sis v chatu nebyl(a) jistý(á), vždycky si můžeš zavolat mě (Aička) na pomoc!",
       },
     ],
     suffix: "",
   },
   "l2-s1": {
     sender: "Pro_Trader_CS (Stream)",
-    platformTag: "Kontrola domény",
     prefix: "Mrkni na ten náš trade tady: ",
     hotspots: [
       {
-        label: "Překlep v názvu",
+        label: "Typosquatting v adrese",
         snippet: "https://stream-verify",
-        tip: "Pozor na jedno písmenko navíc! Oficiální web je steamcommunity.com, ne 'stream' nebo 'diecord'!",
-        xShift: 0,
+        tip: "Pozor na Typosquatting! Oficiální web je steamcommunity.com, ne „stream“, „diecord“ nebo „instakram“. Stačí jedno změněné písmenko.",
       },
       {
         label: "Podezřelá koncovka",
         snippet: "-skins.top/login",
-        tip: "Podvodníci milují levné koncovky jako .top, .xyz nebo .club pro falešné přihlašovací stránky.",
-        xShift: 110,
+        tip: "Scam weby často používají levné koncovky jako .top nebo .xyz. Vždy kontroluj celou doménu před prvním lomítkem!",
       },
     ],
     suffix: " a potvrď účet.",
   },
   "l2-s2": {
     sender: "Admin_Helper (Herní chat)",
-    platformTag: "Nebezpečné tajemství",
     prefix: "Vyhrál jsi 10 000 mincí! ",
     hotspots: [
       {
         label: "Nereálná odměna",
         snippet: "10 000 mincí zdarma",
-        tip: "Nic drahého na internetu není úplně zadarmo — tohle je návnada na chamtivost.",
-        xShift: 0,
+        tip: "Nic drahého na internetu není úplně zadarmo. Všechny herní obchody (Stream, Vintex) dělej výhradně přes oficiální tlačítka uvnitř appky!",
       },
       {
         label: "Zákaz říct rodičům",
         snippet: "ale nikomu to neříkej, ani rodičům!",
-        tip: "NEJVĚTŠÍ ČERVENÁ VLAJKA! Jakmile tě cizí člověk žádá o tajemství před rodiči, okamžitě konči chat.",
-        xShift: 115,
+        tip: "Obrovský Redflag! Jakmile po tobě někdo chce tajemství před rodiči, chce tvůj e-mail nebo platbu předem, okamžitě konči.",
       },
     ],
     suffix: "",
   },
   "l3-s1": {
-    sender: "FaceBazar Inzerát",
-    platformTag: "Ukázka z bazaru",
-    prefix: "Prodám AirPods Pro. ",
+    sender: "FaceBazar / Vintex Inzerát",
+    prefix: "Prodám PlayStation 5. ",
     hotspots: [
       {
         label: "Podezřelá fotka",
-        snippet: "[Kradená fotka z Wikipedie/e-shopu]",
-        tip: "Podvodník věc nemá — fotku stáhne z internetu. V misích ji můžeš zkopírovat a vložit do Google Lens!",
-        xShift: 0,
+        snippet: "[Fotka z internetu / e-shopu]",
+        tip: "Podvodník věc nemá doma a fotku stáhne z webu. V misích — a hlavně v reálném životě na Bazoši či Vintedu — ji ověř přes Reverse Image Search!",
       },
       {
-        label: "Profil bez historie",
-        snippet: "Účet starý 3 dny · 0 recenzí",
-        tip: "Vždy rozklikni profil prodejce! Čerstvý účet + extrémně nízká cena = velké varování.",
-        xShift: 115,
+        label: "Ověření fotkou s cedulkou",
+        snippet: "Požádej o fotku s tvým jménem na papírku",
+        tip: "Skvělý trik do života: napiš prodejci o novou fotku s tvým jménem a datem na papírku! Legit prodejce ji pošle, scammer se vymluví.",
+      },
+      {
+        label: "Rozklikni profil",
+        snippet: "Stáří účtu · Recenze · Chování",
+        tip: "Nikdy nedej jen na cenu nebo jednu fotku! Vždy rozklikni profil prodejce — ale pozor, i starší účet může být kradený, rozhoduje chování v chatu.",
       },
     ],
     suffix: "",
   },
   "l3-s2": {
-    sender: "Jak použít Reverse Search",
-    platformTag: "Návod krok za krokem",
-    prefix: "1) ",
+    sender: "Reverse Image Search v praxi",
+    prefix: "Postup pro mise i reálný život: ",
     hotspots: [
       {
-        label: "Zkopíruj fotku",
-        snippet: "Klikni na 📋 Zkopírovat obrázek",
-        tip: "Tlačítko převede obrázek do schránky, takže ho nemusíš složitě ukládat.",
-        xShift: 0,
+        label: "Zkopíruj obrázek",
+        snippet: "Klikni na Zkopírovat obrázek",
+        tip: "Tlačítko uloží fotku přímo do schránky. V reálném životě stačí kliknout pravým tlačítkem na obrázek v inzerátu a dát „Kopírovat obrázek“.",
       },
       {
         label: "Google Lens / TinEye",
-        snippet: "Vlož (Ctrl+V) do lens.google.com nebo tineye.com",
-        tip: "Pokud vyhledávač najde stejnou fotku na Wikipedii nebo v článcích, prodejce ji ukradl z webu!",
-        xShift: 120,
+        snippet: "Vlož (Ctrl+V) do Google Lens nebo TinEye",
+        tip: "Pokud Google Lens nebo TinEye najde fotku na Wikipedii, v recenzích nebo na cizím bazaru, je to Redflag — prodejce ji jen ukradl z webu!",
       },
     ],
     suffix: "",
@@ -213,6 +198,13 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
   const [finishedResult, setFinishedResult] = useState<LessonResult | null>(null)
   const [error, setError] = useState("")
 
+  // Flying Aiček position + typewriter synced state
+  const railRef = useRef<HTMLDivElement>(null)
+  const hotspotRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const [aicekX, setAicekX] = useState(32)
+  const [isFlying, setIsFlying] = useState(false)
+  const [typedLen, setTypedLen] = useState(0)
+
   const slides = lesson.slides
   const slide = slides[index]
   const isQuestion = slide.kind === "quiz" || slide.kind === "practice"
@@ -225,8 +217,60 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
     [slide.id]
   )
 
-  const interactiveExample = INTERACTIVE_EXAMPLES[slide.id]
+  const interactiveExample = slide.kind === "info" ? INTERACTIVE_EXAMPLES[slide.id] : undefined
   const activeHotspot = interactiveExample?.hotspots[hotspotIdx]
+  const activeTip = activeHotspot?.tip || ""
+
+  // Measure horizontal target under the active highlighted clue so Aiček literally flies to it
+  useLayoutEffect(() => {
+    if (!interactiveExample) return
+    const updatePos = () => {
+      const railEl = railRef.current
+      const btnEl = hotspotRefs.current[hotspotIdx]
+      if (!railEl || !btnEl) return
+      const railRect = railEl.getBoundingClientRect()
+      const btnRect = btnEl.getBoundingClientRect()
+      const center = btnRect.left - railRect.left + btnRect.width / 2 - 36
+      const clamped = Math.max(8, Math.min(center, railRect.width - 80))
+      setAicekX(clamped)
+    }
+    updatePos()
+    window.addEventListener("resize", updatePos)
+    return () => window.removeEventListener("resize", updatePos)
+  }, [interactiveExample, hotspotIdx, slide.id])
+
+  // Brief flight tilt when moving between clues
+  useEffect(() => {
+    if (!interactiveExample) return
+    setIsFlying(true)
+    const t = window.setTimeout(() => setIsFlying(false), 450)
+    return () => window.clearTimeout(t)
+  }, [interactiveExample, hotspotIdx, slide.id])
+
+  // Typewriter reveal for Aiček's explanation while his mouth animates talking
+  useEffect(() => {
+    if (!activeTip) {
+      setTypedLen(0)
+      return
+    }
+    setTypedLen(0)
+    let cur = 0
+    const id = window.setInterval(() => {
+      cur += 2
+      if (cur >= activeTip.length) {
+        setTypedLen(activeTip.length)
+        window.clearInterval(id)
+      } else {
+        setTypedLen(cur)
+      }
+    }, 22)
+    return () => window.clearInterval(id)
+  }, [activeTip, slide.id, hotspotIdx])
+
+  const stillTypingTip = Boolean(activeTip && typedLen < activeTip.length)
+  const isLastHotspot = Boolean(
+    interactiveExample && hotspotIdx + 1 >= interactiveExample.hotspots.length
+  )
 
   const isCorrect =
     isQuestion &&
@@ -268,25 +312,26 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
   if (finishedResult) {
     return (
       <div className="max-w-xl mx-auto py-8 space-y-6">
-        <Card className="border-2 border-emerald-500/50 bg-gradient-to-b from-emerald-950/40 to-card text-center p-6 space-y-5">
+        <Card className="border-2 border-[#FFD621]/60 bg-[#100956] text-center p-6 space-y-5 shadow-2xl">
           <GuideAvatar
             mood="proud"
+            typewriter
             speech={`Skvělá práce! Právě jsi zvládl(a) kurz „${lesson.title}“. Jdeme na další krok!`}
             className="text-left"
           />
 
           <div className="flex items-center justify-center gap-4">
-            <div className="rounded-xl bg-amber-500/15 border border-amber-500/30 px-5 py-3">
-              <div className="text-xs text-amber-200/80 uppercase font-semibold">Získané XP</div>
-              <div className="text-2xl font-extrabold text-amber-300 flex items-center justify-center gap-1">
+            <div className="rounded-xl bg-[#070042] border border-[#FFD621]/45 px-5 py-3">
+              <div className="text-xs text-[#b8b8ea] uppercase font-semibold">Získané XP</div>
+              <div className="text-2xl font-extrabold text-[#FFD621] flex items-center justify-center gap-1">
                 <Sparkles className="size-5" /> +{finishedResult.xp_earned}
               </div>
             </div>
             {finishedResult.leveled_up && (
-              <div className="rounded-xl bg-indigo-500/20 border border-indigo-400/40 px-5 py-3">
-                <div className="text-xs text-indigo-200 uppercase font-semibold">Postup!</div>
-                <div className="text-xl font-extrabold text-indigo-300">
-                  🎉 Level {finishedResult.new_level}
+              <div className="rounded-xl bg-[#7F7FF0]/25 border border-[#7F7FF0]/55 px-5 py-3">
+                <div className="text-xs text-[#EDEDFE] uppercase font-semibold">Postup!</div>
+                <div className="text-xl font-extrabold text-[#FFD621]">
+                  Level {finishedResult.new_level}
                 </div>
               </div>
             )}
@@ -294,7 +339,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
 
           <Button
             size="lg"
-            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold border-b-4 border-emerald-800 active:translate-y-0.5"
+            className="w-full bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold border-b-4 border-[#b89400] active:translate-y-0.5"
             onClick={() => onCompleted(finishedResult)}
           >
             Pokračovat na mapu <ArrowRight className="size-4" />
@@ -321,14 +366,14 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
         </Badge>
       </div>
 
-      <Card className="border-border/80 shadow-xl">
+      <Card className="border-[#7F7FF0]/45 bg-[#100956] shadow-2xl">
         <CardContent className="p-5 sm:p-7 space-y-5">
           <div className="flex items-center gap-3">
             <div className="size-12 rounded-2xl bg-[#19126a] border border-[#7F7FF0]/45 flex items-center justify-center shrink-0">
               <LessonHeaderIcon icon={lesson.icon} />
             </div>
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-primary">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#FFD621]">
                 {slide.kind === "info"
                   ? "Interaktivní rozbor"
                   : slide.kind === "practice"
@@ -336,35 +381,39 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                   : "Rychlý kvíz"}{" "}
                 · {index + 1}/{slides.length}
               </div>
-              <h2 className="text-lg sm:text-xl font-extrabold">{slide.title}</h2>
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#EDEDFE]">{slide.title}</h2>
             </div>
           </div>
 
-          {/* Interactive animated Guide climbing over highlighted message clues */}
+          {/* Interactive Flying Aiček Walkthrough (no skip button!) */}
           {slide.kind === "info" && interactiveExample ? (
-            <div className="space-y-4">
-              {/* Mock Message Card with clickable hotspots */}
-              <div className="rounded-2xl border border-white/15 bg-slate-900/90 p-4 space-y-2.5 shadow-inner">
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span className="font-bold text-slate-200">{interactiveExample.sender}</span>
-                  <span className="flex items-center gap-1 text-sky-300">
-                    <MousePointerClick className="size-3.5" /> Klikni na zvýrazněné části
+            <div className="space-y-3" ref={railRef}>
+              <div className="rounded-2xl border border-[#7F7FF0]/40 bg-[#070042]/80 p-4 space-y-3 shadow-inner">
+                <div className="flex items-center justify-between text-[11px] text-[#b8b8ea]">
+                  <span className="font-bold text-[#EDEDFE]">{interactiveExample.sender}</span>
+                  <span className="flex items-center gap-1 text-[#FFD621]">
+                    <MousePointerClick className="size-3.5" /> Klikni na stopu nebo použij Další stopa
                   </span>
                 </div>
 
-                <div className="rounded-xl bg-slate-800/90 border border-slate-700 p-3.5 text-sm leading-relaxed text-slate-100">
+                <div className="rounded-xl bg-[#140d66]/90 border border-[#7F7FF0]/35 p-3.5 text-sm leading-loose text-[#EDEDFE]">
                   <span>{interactiveExample.prefix}</span>
                   {interactiveExample.hotspots.map((spot, idx) => {
                     const isActive = idx === hotspotIdx
                     return (
                       <button
                         key={spot.label}
+                        ref={(el) => {
+                          hotspotRefs.current[idx] = el
+                        }}
                         type="button"
                         onClick={() => setHotspotIdx(idx)}
-                        className={`inline mx-1 px-2 py-0.5 rounded-lg font-bold transition-all cursor-pointer border ${
+                        className={`inline mx-1 px-2.5 py-0.5 rounded-lg font-bold transition-all cursor-pointer border ${
                           isActive
-                            ? "bg-amber-500/30 border-amber-400 text-amber-200 ring-2 ring-amber-400/50 scale-105"
-                            : "bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25"
+                            ? "bg-[#FFD621] border-[#fff2a8] text-[#070042] ring-2 ring-[#FFD621]/50 scale-105 shadow-lg"
+                            : idx < hotspotIdx
+                            ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]"
+                            : "bg-rose-500/20 border-rose-400/50 text-rose-200 hover:bg-rose-500/30"
                         }`}
                       >
                         {spot.snippet}
@@ -374,73 +423,131 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                   <span>{interactiveExample.suffix}</span>
                 </div>
 
-                {/* Hotspot step pills */}
-                <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
-                  <div className="flex gap-1.5 flex-wrap">
-                    {interactiveExample.hotspots.map((spot, idx) => (
-                      <button
-                        key={spot.label}
-                        type="button"
-                        onClick={() => setHotspotIdx(idx)}
-                        className={`text-[11px] px-2.5 py-1 rounded-full font-semibold cursor-pointer transition ${
-                          idx === hotspotIdx
-                            ? "bg-amber-500 text-slate-950"
-                            : "bg-white/10 text-slate-300 hover:bg-white/20"
-                        }`}
-                      >
-                        {idx + 1}. {spot.label}
-                      </button>
-                    ))}
-                  </div>
-                  {hotspotIdx + 1 < interactiveExample.hotspots.length && (
+                <div className="flex gap-1.5 flex-wrap">
+                  {interactiveExample.hotspots.map((spot, idx) => (
                     <button
+                      key={spot.label}
                       type="button"
-                      onClick={() => setHotspotIdx((i) => i + 1)}
-                      className="text-xs font-bold text-sky-300 hover:text-sky-200 cursor-pointer"
+                      onClick={() => setHotspotIdx(idx)}
+                      className={`text-[11px] px-2.5 py-1 rounded-full font-bold cursor-pointer transition ${
+                        idx === hotspotIdx
+                          ? "bg-[#FFD621] text-[#070042]"
+                          : "bg-[#19126a] text-[#b8b8ea] hover:text-white border border-[#7F7FF0]/30"
+                      }`}
                     >
-                      Další stopa →
+                      {idx + 1}. {spot.label}
                     </button>
-                  )}
+                  ))}
                 </div>
               </div>
 
-              {/* Animated Guide Avatar moving horizontally along the hotspots */}
+              {/* Flying SVG Aiček positioning smoothly right under the active clue */}
+              <div className="relative h-[74px] w-full overflow-visible">
+                <div
+                  className="absolute top-0 left-0 size-[72px] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{ transform: `translateX(${aicekX}px)` }}
+                >
+                  <AicekSvg
+                    mood={hotspotIdx % 2 === 0 ? "hint" : "pointing"}
+                    isTalking={stillTypingTip}
+                    isFlying={isFlying}
+                  />
+                </div>
+              </div>
+
+              {/* Attached Aiček Chatbox with Typewriter, Glossary Tooltips, Zpět & Další */}
               {activeHotspot && (
-                <div className="pt-1 overflow-hidden">
+                <div className="relative rounded-2xl border-2 border-[#7F7FF0]/60 bg-[#070042]/95 p-4 shadow-xl space-y-3">
+                  {/* Speech pointer triangle tracking Aiček */}
                   <div
-                    className="transition-transform duration-500 ease-out mb-2 inline-block"
-                    style={{
-                      transform: `translateX(${Math.min(activeHotspot.xShift, 120)}px)`,
-                    }}
-                  >
-                    <GuideAvatar mood="pointing" compact />
-                  </div>
-                  <div className="rounded-2xl border border-sky-400/35 bg-sky-950/55 px-4 py-3 text-xs sm:text-sm text-sky-50 leading-relaxed">
-                    <span className="font-bold text-amber-300">
-                      🔍 {activeHotspot.label}:{" "}
+                    className="absolute -top-2.5 size-4 rotate-45 border-l-2 border-t-2 border-[#7F7FF0]/60 bg-[#070042] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{ left: `${aicekX + 28}px` }}
+                  />
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD621]">
+                      Aiček · Stopa {hotspotIdx + 1}/{interactiveExample.hotspots.length}: {activeHotspot.label}
                     </span>
-                    {activeHotspot.tip}
+                    <span className="text-[10px] text-[#b8b8ea]">
+                      Najeď na podtržené pojmy pro význam
+                    </span>
+                  </div>
+
+                  <div
+                    onClick={() => {
+                      if (stillTypingTip) setTypedLen(activeTip.length)
+                    }}
+                    className={`text-sm text-[#EDEDFE] leading-relaxed min-h-[3.2rem] ${
+                      stillTypingTip ? "cursor-pointer" : ""
+                    }`}
+                  >
+                    {stillTypingTip ? (
+                      <>
+                        {activeTip.slice(0, typedLen)}
+                        <span className="inline-block w-1.5 h-3.5 ml-0.5 bg-[#FFD621] animate-pulse align-middle" />
+                      </>
+                    ) : (
+                      <GlossaryText text={activeTip} />
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#7F7FF0]/25">
+                    <div>
+                      {hotspotIdx > 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setHotspotIdx((i) => Math.max(0, i - 1))}
+                          className="border-[#7F7FF0]/45 text-[#EDEDFE] hover:bg-[#7F7FF0]/20"
+                        >
+                          <ArrowLeft className="size-3.5" /> Zpět
+                        </Button>
+                      )}
+                    </div>
+
+                    {!isLastHotspot ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setHotspotIdx((i) => i + 1)}
+                        className="bg-[#7F7FF0] hover:bg-[#9393f7] text-[#070042] font-extrabold"
+                      >
+                        Další stopa <ArrowRight className="size-3.5" />
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={submitting}
+                        onClick={handleNext}
+                        className="bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold border-b-2 border-[#b89400]"
+                      >
+                        {index + 1 < slides.length ? "Další krok" : "Dokončit kurz"}{" "}
+                        <ArrowRight className="size-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}
             </div>
           ) : (
-            <p className="text-sm sm:text-base leading-relaxed text-slate-200 whitespace-pre-line">
-              {slide.body}
-            </p>
+            <div className="text-sm sm:text-base leading-relaxed text-[#EDEDFE] whitespace-pre-line">
+              <GlossaryText text={slide.body} />
+            </div>
           )}
 
           {slide.kind === "practice" && slide.practice_image && (
-            <div className="rounded-xl border border-sky-500/35 bg-sky-950/20 p-4 space-y-3">
+            <div className="rounded-xl border border-[#7F7FF0]/45 bg-[#070042]/75 p-4 space-y-3">
               <div className="flex flex-col sm:flex-row items-center gap-4">
                 <img
                   src={resolveMediaUrl(slide.practice_image)}
                   alt="Obrázek k ověření"
-                  className="w-44 h-32 object-cover rounded-lg border border-white/15 shrink-0"
+                  className="w-44 h-32 object-cover rounded-lg border border-[#7F7FF0]/40 shrink-0"
                 />
                 <div className="space-y-2.5 flex-1">
-                  <div className="text-xs font-semibold text-sky-200">
-                    Zkopíruj obrázek a zkus ho najít v jednom z nástrojů:
+                  <div className="text-xs font-semibold text-[#EDEDFE]">
+                    Zkopíruj obrázek a zkus ho najít v Google Lens nebo TinEye (stejně jako v reálném životě při nákupu!):
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <CopyPhotoButton photoUrl={slide.practice_image} />
@@ -448,7 +555,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                       href="https://lens.google.com/"
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-sky-600/25 border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-600/40"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#7F7FF0]/25 border border-[#7F7FF0]/55 px-3 py-1.5 text-xs font-semibold text-[#EDEDFE] hover:bg-[#7F7FF0]/40"
                     >
                       Otevřít Google Lens <ExternalLink className="size-3" />
                     </a>
@@ -456,7 +563,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                       href="https://tineye.com/"
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600/25 border border-indigo-400/40 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/40"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#FFD621]/15 border border-[#FFD621]/50 px-3 py-1.5 text-xs font-semibold text-[#FFD621] hover:bg-[#FFD621]/25"
                     >
                       Otevřít TinEye <ExternalLink className="size-3" />
                     </a>
@@ -473,17 +580,17 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                 const isSelected = selectedOrigIndex === opt.origIndex
                 const isAnswer = slide.correct_index === opt.origIndex
                 let btnStyle =
-                  "border-border bg-secondary/40 hover:bg-secondary/80 text-foreground"
+                  "border-[#7F7FF0]/30 bg-[#070042]/60 hover:bg-[#19126a] text-[#EDEDFE]"
                 if (checked) {
                   if (isAnswer) {
-                    btnStyle = "border-emerald-500 bg-emerald-500/20 text-emerald-200"
+                    btnStyle = "border-emerald-400 bg-emerald-500/20 text-emerald-200"
                   } else if (isSelected && !isAnswer) {
-                    btnStyle = "border-red-500 bg-red-500/20 text-red-200"
+                    btnStyle = "border-red-400 bg-red-500/20 text-red-200"
                   } else {
-                    btnStyle = "border-border/50 bg-secondary/20 text-muted-foreground opacity-60"
+                    btnStyle = "border-[#7F7FF0]/15 bg-[#070042]/30 text-[#b8b8ea] opacity-60"
                   }
                 } else if (isSelected) {
-                  btnStyle = "border-primary bg-primary/20 text-white ring-2 ring-primary/40"
+                  btnStyle = "border-[#FFD621] bg-[#7F7FF0]/25 text-white ring-2 ring-[#FFD621]/40"
                 }
 
                 return (
@@ -509,6 +616,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
             <GuideAvatar
               mood={isCorrect ? "proud" : "sad"}
               compact
+              typewriter
               speech={`${isCorrect ? "Správná odpověď! " : ""}${slide.explanation}`}
             />
           )}
@@ -519,32 +627,35 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
             </div>
           )}
 
-          <div className="pt-2 flex justify-end">
-            {isQuestion && !checked ? (
-              <Button
-                size="lg"
-                disabled={selectedOrigIndex === null}
-                onClick={handleCheckQuiz}
-                className="w-full sm:w-auto font-bold border-b-4 border-indigo-800 active:translate-y-0.5"
-              >
-                Zkontrolovat
-              </Button>
-            ) : (
-              <Button
-                size="lg"
-                disabled={submitting}
-                onClick={handleNext}
-                className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-bold border-b-4 border-emerald-800 active:translate-y-0.5"
-              >
-                {submitting
-                  ? "Ukládám..."
-                  : index + 1 < slides.length
-                  ? "Pokračovat"
-                  : "Dokončit kurz"}
-                <ArrowRight className="size-4" />
-              </Button>
-            )}
-          </div>
+          {/* Only render bottom action button on non-walkthrough slides so walkthrough cannot be skipped! */}
+          {!(slide.kind === "info" && interactiveExample) && (
+            <div className="pt-2 flex justify-end">
+              {isQuestion && !checked ? (
+                <Button
+                  size="lg"
+                  disabled={selectedOrigIndex === null}
+                  onClick={handleCheckQuiz}
+                  className="w-full sm:w-auto bg-[#7F7FF0] hover:bg-[#9393f7] text-[#070042] font-extrabold border-b-4 border-[#4d4dc2] active:translate-y-0.5"
+                >
+                  Zkontrolovat
+                </Button>
+              ) : (
+                <Button
+                  size="lg"
+                  disabled={submitting}
+                  onClick={handleNext}
+                  className="w-full sm:w-auto bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold border-b-4 border-[#b89400] active:translate-y-0.5"
+                >
+                  {submitting
+                    ? "Ukládám..."
+                    : index + 1 < slides.length
+                    ? "Pokračovat"
+                    : "Dokončit kurz"}
+                  <ArrowRight className="size-4" />
+                </Button>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

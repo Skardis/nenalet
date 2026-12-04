@@ -231,9 +231,9 @@ export default function App() {
                 </div>
                 {user.role !== "teacher" && (
                   <div className="mt-1 space-y-0.5">
-                    <div className="flex justify-between text-[10px] font-semibold">
-                      <span className="text-[#FFD621]">{user.xp} XP</span>
-                      <span className="text-[#b8b8ea] hidden sm:inline">/{user.xp_next_level}</span>
+                    <div className="text-[10px] font-semibold">
+                      <span className="text-[#FFD621]">{user.xp}</span>
+                      <span className="text-[#b8b8ea]"> / {user.xp_next_level} XP</span>
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-[#070042] overflow-hidden">
                       <div
