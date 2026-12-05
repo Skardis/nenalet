@@ -59,27 +59,41 @@ interface MarketItem {
 
 const GUEST_KEY = "nenalet_guest_state_v3"
 const RUNS_KEY = "nenalet_guest_runs_v3"
-const THRESHOLDS = [0, 150, 350, 600, 900, 1250, 1650, 2100, 2600, 3200, 4000]
+const THRESHOLDS = [
+  0, 150, 320, 520, 750, 1000, 1300, 1650, 2050, 2500,
+  3000, 3550, 4150, 4800, 5500, 6250, 7050, 7900, 8800, 9750, 10800,
+]
 
 function calcLevel(xp: number): number {
   let lvl = 1
-  THRESHOLDS.forEach((req, idx) => {
-    if (xp >= req) lvl = idx + 1
-  })
+  for (let i = 0; i < 20 && i < THRESHOLDS.length; i++) {
+    if (xp >= THRESHOLDS[i]) lvl = i + 1
+  }
   return lvl
 }
 
 function rankTitle(lvl: number): string {
-  const titles = ["Nováček", "Pozorovatel", "Kyber-Detektiv", "Lovec podvodů", "Kyber-Ninja", "Strážce sítě", "Anti-Scam Legenda"]
-  return titles[Math.min(Math.max(0, lvl - 1), titles.length - 1)]
+  if (lvl <= 1) return "Nováček"
+  if (lvl === 2) return "Pozorovatel"
+  if (lvl === 3) return "Kyber-Detektiv"
+  if (lvl === 4) return "Lovec podvodů"
+  if (lvl === 5) return "Kyber-Ninja"
+  if (lvl === 6) return "Strážce sítě"
+  if (lvl === 7) return "Mistr ověřování"
+  if (lvl === 8) return "Štít třídy"
+  if (lvl <= 11) return "Digitální Stopař"
+  if (lvl <= 14) return "Elitní Vyšetřovatel"
+  if (lvl <= 17) return "Kyber-Velmistr"
+  if (lvl <= 19) return "Strážce pravdy"
+  return "Anti-Scam Legenda"
 }
 
 function updateBounds(u: UserProfile) {
   u.level = calcLevel(u.xp)
   u.rank_title = rankTitle(u.level)
   const idx = Math.max(0, u.level - 1)
-  u.xp_current_level = THRESHOLDS[idx] ?? 3200
-  u.xp_next_level = THRESHOLDS[idx + 1] ?? u.xp_current_level + 800
+  u.xp_current_level = THRESHOLDS[idx] ?? 9750
+  u.xp_next_level = THRESHOLDS[idx + 1] ?? u.xp_current_level + 1050
 }
 
 function loadGuest(fallbackId = "guest"): GuestState {

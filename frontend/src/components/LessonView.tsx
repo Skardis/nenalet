@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { CopyPhotoButton } from "@/components/PhotoTools"
 import { AicekSvg, GuideAvatar } from "@/components/GuideAvatar"
 import { GlossaryText } from "@/components/GlossaryText"
+import { getSkinUnlockedAtLevel } from "@/lib/aicekSkins"
 import { api, resolveMediaUrl, type Lesson, type LessonResult } from "@/lib/api"
 
 interface Props {
@@ -350,14 +351,30 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                 <Sparkles className="size-5" /> +{finishedResult.xp_earned}
               </div>
             </div>
-            {finishedResult.leveled_up && (
-              <div className="rounded-xl bg-[#7F7FF0]/25 border border-[#7F7FF0]/55 px-5 py-3">
-                <div className="text-xs text-[#EDEDFE] uppercase font-semibold">Postup!</div>
-                <div className="text-xl font-extrabold text-[#FFD621]">
-                  Level {finishedResult.new_level}
-                </div>
-              </div>
-            )}
+            {finishedResult.leveled_up && (() => {
+              const unlockedSkin = getSkinUnlockedAtLevel(finishedResult.new_level)
+              return (
+                <>
+                  <div className="rounded-xl bg-[#7F7FF0]/25 border border-[#7F7FF0]/55 px-5 py-3">
+                    <div className="text-xs text-[#EDEDFE] uppercase font-semibold">Postup!</div>
+                    <div className="text-xl font-extrabold text-[#FFD621]">
+                      Level {finishedResult.new_level}
+                    </div>
+                  </div>
+                  {unlockedSkin && (
+                    <div className="rounded-xl bg-[#070042] border border-[#FFD621]/55 px-4 py-2 flex items-center gap-2.5 text-left">
+                      <div className="size-10 shrink-0">
+                        <AicekSvg skin={unlockedSkin.id} animateFloat={false} />
+                      </div>
+                      <div className="leading-tight">
+                        <div className="text-[10px] text-[#FFD621] uppercase font-bold">Nový skin!</div>
+                        <div className="text-xs font-extrabold text-[#EDEDFE]">{unlockedSkin.name}</div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )
+            })()}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2.5">

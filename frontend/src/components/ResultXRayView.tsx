@@ -12,8 +12,9 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { GuideAvatar } from "@/components/GuideAvatar"
+import { AicekSvg, GuideAvatar } from "@/components/GuideAvatar"
 import { GlossaryText } from "@/components/GlossaryText"
+import { getSkinUnlockedAtLevel } from "@/lib/aicekSkins"
 import { resolveMediaUrl, type ActiveRunSession, type RunResult } from "@/lib/api"
 
 interface Props {
@@ -91,11 +92,31 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
                 Rady Aička: {result.hints_used}× (-{(result.hints_used ?? 0) * 25} XP)
               </span>
             )}
-            {result.leveled_up && (
-              <Badge variant="warning" className="animate-pulse">
-                LEVEL UP! Úroveň {result.new_level}
-              </Badge>
-            )}
+            {result.leveled_up && (() => {
+              const unlockedSkin = getSkinUnlockedAtLevel(result.new_level)
+              return (
+                <div className="flex flex-col items-end gap-1.5">
+                  <Badge variant="warning" className="animate-pulse">
+                    LEVEL UP! Úroveň {result.new_level}
+                  </Badge>
+                  {unlockedSkin && (
+                    <div className="flex items-center gap-2 rounded-xl border border-[#FFD621]/55 bg-[#100956]/90 px-2.5 py-1 text-left">
+                      <div className="size-8 shrink-0">
+                        <AicekSvg skin={unlockedSkin.id} animateFloat={false} />
+                      </div>
+                      <div className="leading-tight">
+                        <div className="text-[10px] font-bold uppercase text-[#FFD621]">
+                          Nový skin odemčen!
+                        </div>
+                        <div className="text-xs font-extrabold text-[#EDEDFE]">
+                          {unlockedSkin.name}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
           </div>
         </CardContent>
       </Card>

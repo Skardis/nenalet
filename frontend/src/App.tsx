@@ -334,6 +334,7 @@ export default function App() {
                 <TabsContent value="path">
                   <LearningPath
                     units={units}
+                    userLevel={user.level}
                     demoUnlockAll={demoUnlockAll}
                     onToggleDemoUnlock={() => setDemoUnlockAll((v) => !v)}
                     onStartLesson={handleStartLesson}
@@ -434,6 +435,7 @@ export default function App() {
 
                 <LearningPath
                   units={units}
+                  userLevel={user.level}
                   demoUnlockAll={demoUnlockAll}
                   onToggleDemoUnlock={() => setDemoUnlockAll((v) => !v)}
                   onStartLesson={handleStartLesson}

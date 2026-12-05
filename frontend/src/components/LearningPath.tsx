@@ -3,6 +3,7 @@ import {
   Brain,
   Check,
   Lock,
+  Palette,
   Play,
   ScanSearch,
   ShieldAlert,
@@ -13,10 +14,13 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { PlatformLogo } from "@/components/PlatformLogos"
 import { GuideAvatar } from "@/components/GuideAvatar"
+import { AicekWardrobeModal } from "@/components/AicekWardrobeModal"
+import { AICEK_SKINS } from "@/lib/aicekSkins"
 import type { PathNode, PathUnit } from "@/lib/api"
 
 interface Props {
   units: PathUnit[]
+  userLevel: number
   demoUnlockAll: boolean
   onToggleDemoUnlock: () => void
   onStartLesson: (node: PathNode) => void
@@ -42,6 +46,7 @@ function LessonNodeIcon({ icon }: { icon: string }) {
 
 export function LearningPath({
   units,
+  userLevel,
   demoUnlockAll,
   onToggleDemoUnlock,
   onStartLesson,
@@ -49,6 +54,11 @@ export function LearningPath({
   startingNodeId,
 }: Props) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
+  const [wardrobeOpen, setWardrobeOpen] = useState(false)
+
+  const unlockedSkinsCount = demoUnlockAll
+    ? AICEK_SKINS.length
+    : AICEK_SKINS.filter((s) => userLevel >= s.unlockLevel).length
 
   const allNodes = units.flatMap((u) => u.nodes)
   const currentTargetId =
@@ -58,35 +68,54 @@ export function LearningPath({
 
   return (
     <div className="max-w-2xl mx-auto space-y-7 pb-12">
-      {/* Compact Aiček intro + Teacher / Demo Unlock Bar */}
+      <AicekWardrobeModal
+        open={wardrobeOpen}
+        userLevel={userLevel}
+        demoUnlockAll={demoUnlockAll}
+        onClose={() => setWardrobeOpen(false)}
+      />
+
+      {/* Compact Aiček intro + Wardrobe + Teacher / Demo Unlock Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/80 p-3.5 shadow-lg">
         <GuideAvatar
           mood="idle"
           compact
           speech="Ahoj! Já jsem Aiček. Postupuj po cestě a odhal manipulace i podvody na každé platformě!"
+          onAvatarClick={() => setWardrobeOpen(true)}
           className="flex-1"
         />
-        <Button
-          type="button"
-          size="sm"
-          variant={demoUnlockAll ? "default" : "outline"}
-          onClick={onToggleDemoUnlock}
-          className={
-            demoUnlockAll
-              ? "shrink-0 text-xs bg-[#FFD621] text-[#070042] hover:bg-[#ffe14d] font-bold"
-              : "shrink-0 text-xs border-[#7F7FF0]/45 text-[#EDEDFE] hover:bg-[#7F7FF0]/20"
-          }
-        >
-          {demoUnlockAll ? (
-            <>
-              <Unlock className="size-3.5" /> Demo: Vše odemčeno
-            </>
-          ) : (
-            <>
-              <Lock className="size-3.5" /> Odemknout vše
-            </>
-          )}
-        </Button>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setWardrobeOpen(true)}
+            className="shrink-0 text-xs border-[#FFD621]/55 bg-[#070042]/60 text-[#FFD621] hover:bg-[#FFD621]/15 font-bold"
+          >
+            <Palette className="size-3.5" /> Skiny ({unlockedSkinsCount}/{AICEK_SKINS.length})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={demoUnlockAll ? "default" : "outline"}
+            onClick={onToggleDemoUnlock}
+            className={
+              demoUnlockAll
+                ? "shrink-0 text-xs bg-[#FFD621] text-[#070042] hover:bg-[#ffe14d] font-bold"
+                : "shrink-0 text-xs border-[#7F7FF0]/45 text-[#EDEDFE] hover:bg-[#7F7FF0]/20"
+            }
+          >
+            {demoUnlockAll ? (
+              <>
+                <Unlock className="size-3.5" /> Demo: Vše odemčeno
+              </>
+            ) : (
+              <>
+                <Lock className="size-3.5" /> Odemknout vše
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {units.map((unit) => {
