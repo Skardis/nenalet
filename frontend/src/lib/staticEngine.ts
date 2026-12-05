@@ -163,7 +163,7 @@ const LESSONS: Lesson[] = [
           "Pošlu mu svoje heslo, ať to udělá sám",
         ],
         correct_index: 1,
-        explanation: "Správně! Jakmile na tebe někdo tlačí časem, zpomal a ověř si ho jiným kanálem.",
+        explanation: "Jakmile na tebe někdo tlačí časem, zpomal a ověř si ho jiným kanálem nebo kontrolní otázkou.",
       },
     ],
   },
@@ -199,7 +199,7 @@ const LESSONS: Lesson[] = [
           "https://www.instagram.com",
         ],
         correct_index: 1,
-        explanation: "Přesně! 'stream-gift-drop.top' má změněný název a podezřelou koncovku .top.",
+        explanation: "'stream-gift-drop.top' má změněný název, koncovku .top a slibuje dárek zdarma — jde o phishingový odkaz.",
       },
     ],
   },
@@ -235,7 +235,7 @@ const LESSONS: Lesson[] = [
           "Ne, obrázek na internetu vůbec neexistuje",
         ],
         correct_index: 0,
-        explanation: "Super! Právě jsi provedl(a) skutečný Reverse Image Search — používej ho jak v misích, tak při nákupech v reálném životě.",
+        explanation: "Reverse Image Search přes Google Lens nebo TinEye odhalí, jestli je fotka stažená z webu — používej ho jak v misích, tak při nákupech v reálném životě.",
       },
     ],
   },
@@ -354,9 +354,19 @@ export const staticEngine = {
     const lesson = LESSONS.find((l) => l.id === lessonId)
     if (!lesson) throw new Error("Lekce nenalezena.")
     const g = loadGuest(userId)
-    const already = g.completed_lessons[lessonId] !== undefined
-    const xp_earned = already ? 15 : lesson.xp_reward
-    g.completed_lessons[lessonId] = Math.max(g.completed_lessons[lessonId] ?? 0, score)
+    const prevScore = g.completed_lessons[lessonId]
+    const cleanScore = Math.max(0, Math.min(100, Math.round(score)))
+    let xp_earned = 0
+    if (prevScore === undefined) {
+      xp_earned = Math.round((lesson.xp_reward * cleanScore) / 100)
+    } else if (cleanScore > prevScore) {
+      const prevXp = Math.round((lesson.xp_reward * prevScore) / 100)
+      const nextXp = Math.round((lesson.xp_reward * cleanScore) / 100)
+      xp_earned = Math.max(0, nextXp - prevXp)
+    } else if (cleanScore >= 100) {
+      xp_earned = 10
+    }
+    g.completed_lessons[lessonId] = Math.max(prevScore ?? 0, cleanScore)
     const oldLevel = g.user.level
     g.user.xp += xp_earned
     updateBounds(g.user)

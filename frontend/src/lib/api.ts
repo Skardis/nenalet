@@ -97,6 +97,36 @@ export interface TeacherStudentRow {
   avg_reasoning_score: number
 }
 
+export interface TeacherStudentRunAnalysis {
+  run_id: string
+  scenario_id: string
+  title: string
+  platform: string
+  platform_display: string
+  contact_name: string
+  status: string
+  is_scam: boolean
+  player_verdict?: string | null
+  player_reasoning: string
+  reasoning_score: number
+  ai_feedback: string
+  hints_used: number
+  xp_earned: number
+  turns: number
+  summary: string
+  spotted_points: string[]
+  wrong_points: string[]
+  missed_points: string[]
+  created_at: string
+  finished_at?: string | null
+  messages: ChatMessage[]
+}
+
+export interface TeacherStudentRunsResponse {
+  student: TeacherStudentRow
+  runs: TeacherStudentRunAnalysis[]
+}
+
 export interface PhotoAttachment {
   url: string
   caption: string
@@ -402,6 +432,13 @@ export const api = {
     request<{ ok: boolean }>(
       `/teacher/classes/${classId}/students/${studentId}`,
       { method: "DELETE" },
+      token
+    ),
+
+  getTeacherStudentRuns: (token: string, studentId: string) =>
+    request<TeacherStudentRunsResponse>(
+      `/teacher/students/${studentId}/runs`,
+      undefined,
       token
     ),
 }

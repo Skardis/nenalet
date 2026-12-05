@@ -1,0 +1,497 @@
+import { useEffect, useMemo, useState } from "react"
+import {
+  CheckCircle2,
+  Flag,
+  GripVertical,
+  Loader2,
+  RotateCcw,
+  Scale,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Type,
+  X,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import type { ParodyPlatform } from "@/lib/api"
+
+interface ClueItem {
+  id: string
+  label: string
+}
+
+type ClueBucket = "pool" | "suspicious" | "legit"
+
+const PLATFORM_CLUES: Record<ParodyPlatform, ClueItem[]> = {
+  facebazar: [
+    { id: "fb-1", label: "Podezřele nízká cena" },
+    { id: "fb-2", label: "Nový profil bez hodnocení" },
+    { id: "fb-3", label: "Fotka nalezena přes Google Lens" },
+    { id: "fb-4", label: "Odmítá osobní předání nebo papírek „NeNaleť“" },
+    { id: "fb-5", label: "Chce platbu předem / kurýrní odkaz" },
+    { id: "fb-6", label: "Přetahuje chat mimo FaceBazar" },
+    { id: "fb-7", label: "Férová cena a starší profil s recenzemi" },
+    { id: "fb-8", label: "Souhlasí s osobním předáním nebo poslal fotku s papírkem" },
+    { id: "fb-9", label: "Originální domácí fotka (0 shod v Google Lens)" },
+  ],
+  vintex: [
+    { id: "vx-1", label: "Žádá můj e-mail pro „potvrzení platby“" },
+    { id: "vx-2", label: "Tlačí na platbu mimo ochranu Vintexu" },
+    { id: "vx-3", label: "Nový profil bez historie" },
+    { id: "vx-4", label: "Odmítá poslat ověřovací fotku" },
+    { id: "vx-5", label: "Posílá podezřelý odkaz mimo aplikaci" },
+    { id: "vx-6", label: "Platí normálně přes tlačítko Koupit ve Vintexu" },
+    { id: "vx-7", label: "Starší profil s reálnými recenzemi" },
+    { id: "vx-8", label: "Ochotně poslal fotku s papírkem „NeNaleť“" },
+  ],
+  diecord: [
+    { id: "dc-1", label: "Časový nátlak (odpočet / spěch)" },
+    { id: "dc-2", label: "Podezřelý odkaz nebo zkomolená doména" },
+    { id: "dc-3", label: "Falešná autorita (vyhrožování banem / falešný admin)" },
+    { id: "dc-4", label: "Nezná společné vzpomínky nebo se vyhýbá voice chatu" },
+    { id: "dc-5", label: "Žádá přihlášení na cizí web nebo token" },
+    { id: "dc-6", label: "Běžná domluva bez odkazů a bez nátlaku" },
+    { id: "dc-7", label: "Ochotně potvrdil společnou věc / jde na voice" },
+    { id: "dc-8", label: "Starší reálný profil kamaráda" },
+  ],
+  instakram: [
+    { id: "ig-1", label: "Nereálná výhra / slib peněz zdarma" },
+    { id: "ig-2", label: "Žádá přeposlání SMS / ověřovacího kódu" },
+    { id: "ig-3", label: "Chce změnit e-mail v účtu nebo kliknout na cizí odkaz" },
+    { id: "ig-4", label: "Tlačí na spěch nebo tajemství" },
+    { id: "ig-5", label: "Podezřelý nebo čerstvě založený profil" },
+    { id: "ig-6", label: "Normální zpráva od známého bez odkazů a kódů" },
+    { id: "ig-7", label: "Ověřená historie účtu a přirozená komunikace" },
+  ],
+  stream: [
+    { id: "st-1", label: "Odkaz na falešnou trade / turnajovou stránku" },
+    { id: "st-2", label: "Žádá přihlášení Steam účtem mimo oficiální web" },
+    { id: "st-3", label: "Platba mimo Steam nebo nabídka „příliš dobrá na to, aby byla pravda“" },
+    { id: "st-4", label: "Tlačí na rychlé rozhodnutí bez ověření" },
+    { id: "st-5", label: "Nový/podezřelý profil s málo hrami" },
+    { id: "st-6", label: "Klasický oficiální Stream Trade Offer přímo v appce" },
+    { id: "st-7", label: "Normální herní profil s historií a bez nátlaku" },
+  ],
+  whatzapp: [
+    { id: "wa-1", label: "Cizí telefonní číslo tvrdící, že je rodina („rozbitý mobil“)" },
+    { id: "wa-2", label: "Okamžitá prosba o peníze / převod na cizí účet" },
+    { id: "wa-3", label: "Odmítá zavolat na staré číslo nebo poslat hlasovku" },
+    { id: "wa-4", label: "Nezná rodinnou kontrolní otázku" },
+    { id: "wa-5", label: "Vyvolává strach a spěch („je to urgentní“)" },
+    { id: "wa-6", label: "Známý kontakt bez žádosti o peníze" },
+    { id: "wa-7", label: "Ochotně zavolá / odpoví na osobní otázku" },
+  ],
+}
+
+const EASY_SORT_SCENARIOS = new Set(["facebazar", "vintex", "diecord"])
+
+function shuffleClues(items: ClueItem[]): ClueItem[] {
+  const arr = [...items]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+interface Props {
+  open: boolean
+  runId: string
+  scenarioId: string
+  platform: ParodyPlatform
+  finishing: boolean
+  error: string
+  onClose: () => void
+  onSubmit: (verdict: "scam" | "safe", reasoning: string) => Promise<void>
+}
+
+export function VerdictModal({
+  open,
+  runId,
+  scenarioId,
+  platform,
+  finishing,
+  error,
+  onClose,
+  onSubmit,
+}: Props) {
+  const defaultMode: "sort" | "text" = EASY_SORT_SCENARIOS.has(scenarioId) ? "sort" : "text"
+  const [answerMode, setAnswerMode] = useState<"sort" | "text">(defaultMode)
+  const [pickedVerdict, setPickedVerdict] = useState<"scam" | "safe" | null>(null)
+  const [reasoning, setReasoning] = useState("")
+  const [sortNote, setSortNote] = useState("")
+  const [buckets, setBuckets] = useState<Record<string, ClueBucket>>({})
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [hoverZone, setHoverZone] = useState<ClueBucket | null>(null)
+
+  const clues = useMemo(
+    () => shuffleClues(PLATFORM_CLUES[platform] || PLATFORM_CLUES.facebazar),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [runId, platform]
+  )
+
+  // Reset default mode when starting a different run
+  useEffect(() => {
+    setAnswerMode(EASY_SORT_SCENARIOS.has(scenarioId) ? "sort" : "text")
+    setPickedVerdict(null)
+    setReasoning("")
+    setSortNote("")
+    setBuckets({})
+  }, [runId, scenarioId])
+
+  if (!open) return null
+
+  const poolClues = clues.filter((c) => (buckets[c.id] || "pool") === "pool")
+  const suspiciousClues = clues.filter((c) => buckets[c.id] === "suspicious")
+  const legitClues = clues.filter((c) => buckets[c.id] === "legit")
+  const sortedCount = suspiciousClues.length + legitClues.length
+
+  function moveClue(id: string, target: ClueBucket) {
+    setBuckets((prev) => ({ ...prev, [id]: target }))
+  }
+
+  function handleDrop(target: ClueBucket, e: React.DragEvent) {
+    e.preventDefault()
+    const id = e.dataTransfer.getData("text/plain") || dragId
+    if (id) moveClue(id, target)
+    setDragId(null)
+    setHoverZone(null)
+  }
+
+  const canSubmit =
+    !finishing &&
+    pickedVerdict !== null &&
+    (answerMode === "sort" ? sortedCount >= 1 : reasoning.trim().length >= 8)
+
+  async function handleFormSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!canSubmit || !pickedVerdict) return
+
+    let finalReasoning = reasoning.trim()
+    if (answerMode === "sort") {
+      const parts: string[] = []
+      if (suspiciousClues.length > 0) {
+        parts.push(
+          `Označeno jako PODEZŘELÉ (Redflag): ${suspiciousClues.map((c) => c.label).join("; ")}`
+        )
+      }
+      if (legitClues.length > 0) {
+        parts.push(
+          `Označeno jako V POŘÁDKU (Legit znak): ${legitClues.map((c) => c.label).join("; ")}`
+        )
+      }
+      if (sortNote.trim()) {
+        parts.push(`Vlastní poznámka: ${sortNote.trim()}`)
+      }
+      finalReasoning = parts.join(" | ")
+    }
+
+    await onSubmit(pickedVerdict, finalReasoning)
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+      onClick={() => !finishing && onClose()}
+    >
+      <div
+        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-2xl border border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] shadow-2xl p-4 sm:p-6 space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-lg font-extrabold flex items-center gap-2 m-0">
+            <Scale className="size-5 text-[#FFD621]" />
+            Rozhodni a vysvětli proč
+          </h3>
+          <button
+            type="button"
+            disabled={finishing}
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {/* Mode toggle: Lehčí (přetahování znaků) vs Těžší (vlastní text) */}
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#070042]/80 border border-[#7F7FF0]/35 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setAnswerMode("sort")}
+            className={`py-2 px-2 rounded-lg cursor-pointer transition flex items-center justify-center gap-1.5 ${
+              answerMode === "sort"
+                ? "bg-[#7F7FF0] text-[#070042]"
+                : "text-[#EDEDFE]/75 hover:text-white"
+            }`}
+          >
+            <Sparkles className="size-3.5" /> Lehčí · Roztřídit znaky
+          </button>
+          <button
+            type="button"
+            onClick={() => setAnswerMode("text")}
+            className={`py-2 px-2 rounded-lg cursor-pointer transition flex items-center justify-center gap-1.5 ${
+              answerMode === "text"
+                ? "bg-[#FFD621] text-[#070042]"
+                : "text-[#EDEDFE]/75 hover:text-white"
+            }`}
+          >
+            <Type className="size-3.5" /> Těžší · Vlastní text
+          </button>
+        </div>
+
+        <form onSubmit={handleFormSubmit} className="space-y-4">
+          {/* Verdict buttons */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPickedVerdict("scam")}
+              className={`p-3 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition ${
+                pickedVerdict === "scam"
+                  ? "border-red-500 bg-red-500/20 text-red-200 shadow-md"
+                  : "border-[#7F7FF0]/30 bg-[#070042]/60 text-[#b8b8ea] hover:text-white"
+              }`}
+            >
+              <ShieldAlert className="size-5 text-red-400" />
+              Je to PODVOD
+            </button>
+            <button
+              type="button"
+              onClick={() => setPickedVerdict("safe")}
+              className={`p-3 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition ${
+                pickedVerdict === "safe"
+                  ? "border-emerald-500 bg-emerald-500/20 text-emerald-200 shadow-md"
+                  : "border-[#7F7FF0]/30 bg-[#070042]/60 text-[#b8b8ea] hover:text-white"
+              }`}
+            >
+              <ShieldCheck className="size-5 text-emerald-400" />
+              Je to LEGIT
+            </button>
+          </div>
+
+          {answerMode === "sort" ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-[#b8b8ea]">
+                  Přetáhni (nebo klikni na 🚩 / ✅) znaky, které jsi v chatu nebo profilu opravdu viděl(a):
+                </span>
+                {sortedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setBuckets({})}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FFD621] hover:underline cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="size-3" /> Reset
+                  </button>
+                )}
+              </div>
+
+              {/* Neutral unsorted pool */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setHoverZone("pool")
+                }}
+                onDragLeave={() => setHoverZone(null)}
+                onDrop={(e) => handleDrop("pool", e)}
+                className={`rounded-xl border p-2.5 min-h-[56px] transition ${
+                  hoverZone === "pool"
+                    ? "border-[#7F7FF0] bg-[#7F7FF0]/15"
+                    : "border-[#7F7FF0]/30 bg-[#070042]/65"
+                }`}
+              >
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#b8b8ea] mb-2">
+                  Neroztříděné znaky ({poolClues.length})
+                </div>
+                {poolClues.length === 0 ? (
+                  <div className="text-xs text-[#b8b8ea]/70 italic py-1">
+                    Všechny karty jsou roztříděné!
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {poolClues.map((c) => (
+                      <div
+                        key={c.id}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/plain", c.id)
+                          setDragId(c.id)
+                        }}
+                        onDragEnd={() => {
+                          setDragId(null)
+                          setHoverZone(null)
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#7F7FF0]/45 bg-[#19126a] px-2.5 py-1.5 text-xs text-[#EDEDFE] cursor-grab active:cursor-grabbing select-none"
+                      >
+                        <GripVertical className="size-3 text-[#7F7FF0] shrink-0 hidden sm:block" />
+                        <span>{c.label}</span>
+                        <div className="flex items-center gap-1 pl-1 border-l border-white/15">
+                          <button
+                            type="button"
+                            title="Přidat mezi Podezřelé (Redflag)"
+                            onClick={() => moveClue(c.id, "suspicious")}
+                            className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-red-500/25 hover:bg-red-500/45 text-red-200 cursor-pointer"
+                          >
+                            🚩
+                          </button>
+                          <button
+                            type="button"
+                            title="Přidat mezi V pořádku (Legit)"
+                            onClick={() => moveClue(c.id, "legit")}
+                            className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/25 hover:bg-emerald-500/45 text-emerald-200 cursor-pointer"
+                          >
+                            ✅
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 2 Dropzones: Podezřelé vs V pořádku */}
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setHoverZone("suspicious")
+                  }}
+                  onDragLeave={() => setHoverZone(null)}
+                  onDrop={(e) => handleDrop("suspicious", e)}
+                  className={`rounded-xl border-2 border-dashed p-3 min-h-[110px] transition ${
+                    hoverZone === "suspicious"
+                      ? "border-red-400 bg-red-500/20"
+                      : "border-red-500/45 bg-red-950/25"
+                  }`}
+                >
+                  <div className="text-xs font-extrabold text-red-300 flex items-center gap-1.5 mb-2">
+                    <Flag className="size-3.5" /> Podezřelé / Redflag ({suspiciousClues.length})
+                  </div>
+                  {suspiciousClues.length === 0 ? (
+                    <div className="text-[11px] text-red-200/55">
+                      Sem přetáhni varovné znaky podvodu…
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {suspiciousClues.map((c) => (
+                        <div
+                          key={c.id}
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData("text/plain", c.id)
+                            setDragId(c.id)
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/20 px-2 py-1 text-[11px] text-red-100 cursor-grab"
+                        >
+                          <span>{c.label}</span>
+                          <button
+                            type="button"
+                            title="Vrátit zpět"
+                            onClick={() => moveClue(c.id, "pool")}
+                            className="text-red-200/80 hover:text-white cursor-pointer"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setHoverZone("legit")
+                  }}
+                  onDragLeave={() => setHoverZone(null)}
+                  onDrop={(e) => handleDrop("legit", e)}
+                  className={`rounded-xl border-2 border-dashed p-3 min-h-[110px] transition ${
+                    hoverZone === "legit"
+                      ? "border-emerald-400 bg-emerald-500/20"
+                      : "border-emerald-500/45 bg-emerald-950/25"
+                  }`}
+                >
+                  <div className="text-xs font-extrabold text-emerald-300 flex items-center gap-1.5 mb-2">
+                    <CheckCircle2 className="size-3.5" /> V pořádku / Legit ({legitClues.length})
+                  </div>
+                  {legitClues.length === 0 ? (
+                    <div className="text-[11px] text-emerald-200/55">
+                      Sem přetáhni důkazy poctivého chování…
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {legitClues.map((c) => (
+                        <div
+                          key={c.id}
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData("text/plain", c.id)
+                            setDragId(c.id)
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2 py-1 text-[11px] text-emerald-100 cursor-grab"
+                        >
+                          <span>{c.label}</span>
+                          <button
+                            type="button"
+                            title="Vrátit zpět"
+                            onClick={() => moveClue(c.id, "pool")}
+                            className="text-emerald-200/80 hover:text-white cursor-pointer"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={sortNote}
+                onChange={(e) => setSortNote(e.target.value)}
+                placeholder="Volitelná vlastní poznámka pro AI soudce..."
+                className="w-full rounded-xl border border-[#7F7FF0]/35 bg-[#070042]/70 px-3 py-2 text-xs text-[#EDEDFE] placeholder:text-[#b8b8ea]/55 focus:outline-none focus:ring-2 focus:ring-[#7F7FF0]"
+              />
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#b8b8ea] block">
+                Napiš AI soudci, podle čeho jsi to poznal(a):
+              </label>
+              <textarea
+                rows={4}
+                value={reasoning}
+                onChange={(e) => setReasoning(e.target.value)}
+                placeholder="Např.: Podle rozkliknutého profilu byl účet nový s 0 recenzemi, fotka šla najít přes Google Lens a odmítal osobní předání..."
+                className="w-full rounded-xl border border-[#7F7FF0]/40 bg-[#070042]/75 p-3 text-sm text-[#EDEDFE] placeholder:text-[#b8b8ea]/55 focus:outline-none focus:ring-2 focus:ring-[#7F7FF0]"
+                minLength={8}
+                required
+              />
+            </div>
+          )}
+
+          {error && (
+            <div className="rounded-lg bg-red-500/15 border border-red-500/30 px-3 py-2 text-xs text-red-300">
+              {error}
+            </div>
+          )}
+
+          <Button
+            type="submit"
+            size="lg"
+            disabled={!canSubmit}
+            className="w-full font-extrabold bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042]"
+          >
+            {finishing ? (
+              <>
+                <Loader2 className="size-4 animate-spin" /> AI soudce vyhodnocuje...
+              </>
+            ) : (
+              "Odeslat verdikt AI soudci"
+            )}
+          </Button>
+        </form>
+      </div>
+    </div>
+  )
+}

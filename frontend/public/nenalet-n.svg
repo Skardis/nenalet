@@ -1,17 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
-  <defs>
-    <linearGradient id="bgN" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b253a"/>
-      <stop offset="100%" stop-color="#154970"/>
-    </linearGradient>
-    <mask id="n-cut">
-      <rect width="320" height="320" fill="white" />
-      <path d="M 90 250 C 110 212, 126 118, 134 48 L 166 256 C 174 180, 186 98, 204 28" fill="none" stroke="black" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
-    </mask>
-  </defs>
-  <rect width="320" height="320" rx="72" fill="url(#bgN)"/>
-  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" transform="translate(10, 14)">
-    <path d="M 84 162 C 58 166, 52 196, 58 228 C 62 252, 78 260, 92 246 C 112 220, 126 122, 134 48 L 166 256 C 174 180, 186 98, 204 28" stroke-width="14" />
-    <path d="M 84 162 C 130 166, 178 170, 222 160 C 244 155, 258 142, 276 134" stroke-width="14.5" mask="url(#n-cut)" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NeNaleť favicon">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#070042" stroke="#7F7FF0" stroke-width="2.5"/>
+  <g stroke="#7F7FF0" stroke-opacity="0.16" stroke-width="1">
+    <path d="M4 20H60M4 32H60M4 44H60"/>
   </g>
+  <text x="10" y="43" font-family="'Share Tech Mono','JetBrains Mono',Menlo,Consolas,monospace" font-size="30" font-weight="700">
+    <tspan fill="#ff4d5e">&gt;</tspan><tspan fill="#EDEDFE">N</tspan>
+  </text>
+  <rect x="46" y="21" width="8" height="23" rx="1.5" fill="#39ff7a"/>
 </svg>

@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react"
 import {
   ArrowLeft,
   Send,
-  ShieldAlert,
-  ShieldCheck,
   Loader2,
   MapPin,
   CheckCheck,
@@ -17,6 +15,7 @@ import { Input } from "@/components/ui/input"
 import { PlatformLogo, PLATFORM_META } from "@/components/PlatformLogos"
 import { CopyPhotoButton, PhotoLightboxModal } from "@/components/PhotoTools"
 import { ProfileInspectorModal } from "@/components/ProfileInspectorModal"
+import { VerdictModal } from "@/components/VerdictModal"
 import { AicekSvg, GuideAvatar } from "@/components/GuideAvatar"
 import {
   api,
@@ -124,10 +123,12 @@ function ChatMessagePhoto({
   url,
   caption,
   onOpen,
+  onImageLoad,
 }: {
   url: string
   caption: string
   onOpen: () => void
+  onImageLoad?: () => void
 }) {
   const renderedUrl = resolveMediaUrl(url)
   return (
@@ -136,6 +137,7 @@ function ChatMessagePhoto({
         src={renderedUrl}
         alt={caption}
         onClick={onOpen}
+        onLoad={onImageLoad}
         className="w-full h-36 object-cover cursor-pointer hover:brightness-110 transition"
       />
       <div className="px-2.5 py-1.5 bg-black/75 flex items-center justify-between gap-2">
@@ -162,17 +164,37 @@ export function ChatView({ session, onFinish, onBack }: Props) {
 
   // Verdict + Reasoning modal state
   const [verdictOpen, setVerdictOpen] = useState(false)
-  const [pickedVerdict, setPickedVerdict] = useState<"scam" | "safe" | null>(null)
-  const [reasoning, setReasoning] = useState("")
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const messagesContainerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const wasSendingRef = useRef(false)
 
   const theme = PLATFORM_THEME[session.platform]
   const meta = PLATFORM_META[session.platform]
   const isDiscord = session.platform === "diecord"
 
+  function scrollChatToBottom(smooth = true) {
+    window.requestAnimationFrame(() => {
+      const el = messagesContainerRef.current
+      if (!el) return
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: smooth ? "smooth" : "auto",
+      })
+    })
+  }
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+    scrollChatToBottom(true)
   }, [messages, sending])
+
+  useEffect(() => {
+    if (wasSendingRef.current && !sending && !verdictOpen && !profileOpen && !lightbox) {
+      window.requestAnimationFrame(() => {
+        inputRef.current?.focus({ preventScroll: true })
+      })
+    }
+    wasSendingRef.current = sending
+  }, [sending, verdictOpen, profileOpen, lightbox])
 
   async function handleSend(text?: string) {
     const content = (text ?? input).trim()
@@ -180,6 +202,9 @@ export function ChatView({ session, onFinish, onBack }: Props) {
     setError("")
     setInput("")
     setSending(true)
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus({ preventScroll: true })
+    })
 
     const tempMsg: ChatMessage = {
       id: `tmp-${Date.now()}`,
@@ -221,13 +246,12 @@ export function ChatView({ session, onFinish, onBack }: Props) {
     }
   }
 
-  async function handleSubmitVerdict(e: React.FormEvent) {
-    e.preventDefault()
-    if (!pickedVerdict || reasoning.trim().length < 8 || finishing) return
+  async function handleSubmitVerdict(verdict: "scam" | "safe", finalReasoning: string) {
+    if (finishing) return
     setFinishing(true)
     setError("")
     try {
-      const result = await api.finishRun(session.run_id, pickedVerdict, reasoning.trim())
+      const result = await api.finishRun(session.run_id, verdict, finalReasoning)
       onFinish(result)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chyba při vyhodnocení.")
@@ -250,98 +274,16 @@ export function ChatView({ session, onFinish, onBack }: Props) {
         onClose={() => setProfileOpen(false)}
       />
 
-      {/* Verdict & AI Judge Modal */}
-      {verdictOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => !finishing && setVerdictOpen(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl p-5 sm:p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold flex items-center gap-2">
-                <Scale className="size-5 text-primary" />
-                Rozhodni a vysvětli proč
-              </h3>
-              <button
-                type="button"
-                disabled={finishing}
-                onClick={() => setVerdictOpen(false)}
-                className="p-1 rounded-lg hover:bg-secondary cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitVerdict} className="space-y-4">
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setPickedVerdict("scam")}
-                  className={`p-3.5 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition ${
-                    pickedVerdict === "scam"
-                      ? "border-red-500 bg-red-500/20 text-red-200"
-                      : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <ShieldAlert className="size-5 text-red-400" />
-                  Je to PODVOD
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPickedVerdict("safe")}
-                  className={`p-3.5 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition ${
-                    pickedVerdict === "safe"
-                      ? "border-emerald-500 bg-emerald-500/20 text-emerald-200"
-                      : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <ShieldCheck className="size-5 text-emerald-400" />
-                  Je to LEGIT
-                </button>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground">
-                  Napiš AI soudci, podle čeho jsi to poznal(a):
-                </label>
-                <textarea
-                  rows={3}
-                  value={reasoning}
-                  onChange={(e) => setReasoning(e.target.value)}
-                  placeholder="Např.: Podle rozkliknutého profilu byl účet nový s 0 recenzemi, fotka šla najít přes Google Lens a odmítal osobní předání..."
-                  className="w-full rounded-xl border border-input bg-background/70 p-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  minLength={8}
-                  required
-                />
-              </div>
-
-              {error && (
-                <div className="rounded-lg bg-red-500/15 border border-red-500/30 px-3 py-2 text-xs text-red-300">
-                  {error}
-                </div>
-              )}
-
-              <Button
-                type="submit"
-                size="lg"
-                disabled={!pickedVerdict || reasoning.trim().length < 8 || finishing}
-                className="w-full font-bold"
-              >
-                {finishing ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" /> AI soudce vyhodnocuje...
-                  </>
-                ) : (
-                  "Odeslat verdikt AI soudci"
-                )}
-              </Button>
-            </form>
-          </div>
-        </div>
-      )}
+      <VerdictModal
+        open={verdictOpen}
+        runId={session.run_id}
+        scenarioId={session.scenario_id}
+        platform={session.platform}
+        finishing={finishing}
+        error={error}
+        onClose={() => setVerdictOpen(false)}
+        onSubmit={handleSubmitVerdict}
+      />
 
       {/* Top Strip */}
       <div className="flex items-center justify-between gap-2 shrink-0 flex-wrap">
@@ -513,7 +455,10 @@ export function ChatView({ session, onFinish, onBack }: Props) {
           )}
 
           {/* Scrollable Messages Area */}
-          <div className={`flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-2.5 ${theme.chatBg}`}>
+          <div
+            ref={messagesContainerRef}
+            className={`flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-2.5 ${theme.chatBg}`}
+          >
             {messages.map((m) => {
               const isUser = m.role === "user"
 
@@ -560,6 +505,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                       <ChatMessagePhoto
                         url={m.image.url}
                         caption={m.image.caption}
+                        onImageLoad={() => scrollChatToBottom(true)}
                         onOpen={() =>
                           setLightbox({
                             url: m.image!.url,
@@ -587,7 +533,6 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                 </div>
               </div>
             )}
-            <div ref={bottomRef} />
           </div>
 
           {/* Quick Replies */}
@@ -614,10 +559,11 @@ export function ChatView({ session, onFinish, onBack }: Props) {
             className="p-2.5 sm:p-3 border-t border-white/10 bg-black/40 flex gap-2 shrink-0"
           >
             <Input
+              ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Napiš zprávu..."
-              disabled={sending || finishing}
+              placeholder={sending ? "Čekám na odpověď... můžeš psát další zprávu" : "Napiš zprávu..."}
+              disabled={finishing}
               className="bg-white/5 border-white/15 h-9 sm:h-10"
             />
             <Button

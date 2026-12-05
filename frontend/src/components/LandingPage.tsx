@@ -549,7 +549,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
                     </label>
                     <input
                       className="modal-input uppercase tracking-widest"
-                      placeholder="např. TRIDA7B"
+                      placeholder="např. XD765K"
                       value={classCode}
                       onChange={(e) => setClassCode(e.target.value.toUpperCase())}
                       required
@@ -774,8 +774,8 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         </div>
 
         <div className="top-left-bar">
-          <div className="top-logo-pill inline-flex items-center rounded-2xl bg-[#070042]/75 backdrop-blur-md px-3.5 py-1.5 shadow-lg">
-            <NenaletLogo className="h-8 sm:h-10 w-auto text-[#EDEDFE]" />
+          <div className="top-logo-pill inline-flex items-center rounded-2xl bg-[#070042]/75 backdrop-blur-md p-1 shadow-lg">
+            <NenaletLogo className="h-9 sm:h-10 w-auto" />
           </div>
         </div>
 

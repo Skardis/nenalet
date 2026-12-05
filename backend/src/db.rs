@@ -91,6 +91,7 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
             turns BIGINT NOT NULL DEFAULT 0,
             tactics_json TEXT NOT NULL DEFAULT '[]',
             context_json TEXT NOT NULL DEFAULT '{}',
+            analysis_json TEXT NOT NULL DEFAULT '{}',
             summary TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL,
             finished_at TEXT
@@ -135,6 +136,7 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
         "ALTER TABLE runs ADD COLUMN reasoning_score BIGINT NOT NULL DEFAULT 0",
         "ALTER TABLE runs ADD COLUMN ai_feedback TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE runs ADD COLUMN hints_used BIGINT NOT NULL DEFAULT 0",
+        "ALTER TABLE runs ADD COLUMN analysis_json TEXT NOT NULL DEFAULT '{}'",
         "ALTER TABLE messages ADD COLUMN seq BIGINT NOT NULL DEFAULT 0",
     ];
     for sql in alters {

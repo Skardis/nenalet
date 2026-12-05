@@ -287,6 +287,16 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
     }
   }
 
+  function resetLesson() {
+    setIndex(0)
+    setHotspotIdx(0)
+    setSelectedOrigIndex(null)
+    setChecked(false)
+    setCorrectCount(0)
+    setFinishedResult(null)
+    setError("")
+  }
+
   async function handleNext() {
     if (index + 1 < slides.length) {
       setIndex((i) => i + 1)
@@ -309,18 +319,31 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
     }
   }
 
+  const finalScore = totalQuizzes > 0 ? Math.round((correctCount / totalQuizzes) * 100) : 100
+
   if (finishedResult) {
+    const perfect = finalScore >= 100
     return (
       <div className="max-w-xl mx-auto py-8 space-y-6">
-        <Card className="border-2 border-[#FFD621]/60 bg-[#100956] text-center p-6 space-y-5 shadow-2xl">
+        <Card className={`border-2 ${perfect ? "border-[#FFD621]/60" : "border-[#7F7FF0]/60"} bg-[#100956] text-center p-6 space-y-5 shadow-2xl`}>
           <GuideAvatar
-            mood="proud"
+            mood={perfect ? "proud" : "hint"}
             typewriter
-            speech={`Skvělá práce! Právě jsi zvládl(a) kurz „${lesson.title}“. Jdeme na další krok!`}
+            speech={
+              perfect
+                ? `Skvělá práce! Právě jsi zvládl(a) kurz „${lesson.title}“ na 100 %. Jdeme na další krok!`
+                : `Kurz „${lesson.title}“ máš projitý (${finalScore} % správně). Pro plný počet XP si ho můžeš zopakovat!`
+            }
             className="text-left"
           />
 
-          <div className="flex items-center justify-center gap-4">
+          <div className="flex items-center justify-center gap-4 flex-wrap">
+            <div className="rounded-xl bg-[#070042] border border-[#7F7FF0]/45 px-5 py-3">
+              <div className="text-xs text-[#b8b8ea] uppercase font-semibold">Úspěšnost</div>
+              <div className={`text-2xl font-extrabold ${perfect ? "text-emerald-300" : "text-amber-300"}`}>
+                {finalScore} %
+              </div>
+            </div>
             <div className="rounded-xl bg-[#070042] border border-[#FFD621]/45 px-5 py-3">
               <div className="text-xs text-[#b8b8ea] uppercase font-semibold">Získané XP</div>
               <div className="text-2xl font-extrabold text-[#FFD621] flex items-center justify-center gap-1">
@@ -337,13 +360,26 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
             )}
           </div>
 
-          <Button
-            size="lg"
-            className="w-full bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold border-b-4 border-[#b89400] active:translate-y-0.5"
-            onClick={() => onCompleted(finishedResult)}
-          >
-            Pokračovat na mapu <ArrowRight className="size-4" />
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            {!perfect && (
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                onClick={resetLesson}
+                className="sm:flex-1 border-[#7F7FF0]/50 bg-[#070042]/70 text-[#EDEDFE] hover:bg-[#19126a]"
+              >
+                Zopakovat kurz
+              </Button>
+            )}
+            <Button
+              size="lg"
+              className="sm:flex-1 bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold border-b-4 border-[#b89400] active:translate-y-0.5"
+              onClick={() => onCompleted(finishedResult)}
+            >
+              Pokračovat na mapu <ArrowRight className="size-4" />
+            </Button>
+          </div>
         </Card>
       </div>
     )
@@ -612,13 +648,25 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
             </div>
           )}
 
-          {checked && slide.explanation && (
-            <GuideAvatar
-              mood={isCorrect ? "proud" : "sad"}
-              compact
-              typewriter
-              speech={`${isCorrect ? "Správná odpověď! " : ""}${slide.explanation}`}
-            />
+          {checked && (
+            <div
+              className={`rounded-xl border p-1 ${
+                isCorrect
+                  ? "border-emerald-400/45 bg-emerald-500/10"
+                  : "border-red-400/45 bg-red-500/10"
+              }`}
+            >
+              <GuideAvatar
+                mood={isCorrect ? "proud" : "sad"}
+                compact
+                typewriter
+                speech={
+                  isCorrect
+                    ? `Správně! ${slide.explanation || ""}`
+                    : `Špatně — tohle by byla chyba! ${slide.explanation || ""}`
+                }
+              />
+            </div>
           )}
 
           {error && (

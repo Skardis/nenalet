@@ -410,10 +410,10 @@
   to { opacity: 1; }
 }
 
-@keyframes slideInDrawerLeft {
+@keyframes slideInDrawerRight {
   from {
     opacity: 0;
-    transform: translateX(-28px);
+    transform: translateX(36px);
   }
   to {
     opacity: 1;
@@ -455,17 +455,17 @@
 .about-drawer {
   position: fixed;
   top: 0;
-  left: 0;
+  right: 0;
   width: 400px;
   max-width: 92vw;
   height: 100vh;
   background: linear-gradient(180deg, var(--drawer-bg-top) 0%, var(--drawer-bg-bottom) 100%);
-  border-right: 1.5px solid rgba(var(--accent-rgb), 0.45);
-  box-shadow: 12px 0 40px rgba(0, 0, 0, 0.75);
+  border-left: 1.5px solid rgba(var(--accent-rgb), 0.45);
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.75);
   z-index: 100;
   padding: 24px;
   overflow-y: auto;
-  animation: slideInDrawerLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: slideInDrawerRight 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .accordion-body {

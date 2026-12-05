@@ -164,6 +164,7 @@ struct RunRow {
     turns: i64,
     tactics_json: String,
     context_json: String,
+    analysis_json: String,
     summary: String,
     created_at: String,
     finished_at: Option<String>,
@@ -1158,6 +1159,127 @@ async fn remove_student_from_class(
     Ok(Json(serde_json::json!({ "ok": true })))
 }
 
+async fn get_teacher_student_runs(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(student_id): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
+    let teacher = require_teacher(&state.db, &headers).await?;
+
+    let student: UserRow = sqlx::query_as("SELECT * FROM users WHERE id = $1")
+        .bind(&student_id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Žák nenalezen."))?;
+
+    let mut authorized = false;
+    if let Some(ref rid) = student.room_id {
+        let own: Option<(String,)> =
+            sqlx::query_as("SELECT id FROM rooms WHERE id = $1 AND teacher_id = $2")
+                .bind(rid)
+                .bind(&teacher.id)
+                .fetch_optional(&state.db)
+                .await
+                .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        if own.is_some() {
+            authorized = true;
+        }
+    }
+    if !authorized {
+        if let Some(ref cid) = student.class_id {
+            let own: Option<(String,)> =
+                sqlx::query_as("SELECT id FROM classes WHERE id = $1 AND teacher_id = $2")
+                    .bind(cid)
+                    .bind(&teacher.id)
+                    .fetch_optional(&state.db)
+                    .await
+                    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            if own.is_some() {
+                authorized = true;
+            }
+        }
+    }
+    if !authorized {
+        return Err(err_resp(
+            StatusCode::FORBIDDEN,
+            "Nemáte oprávnění zobrazit rozbory tohoto žáka.",
+        ));
+    }
+
+    let runs: Vec<RunRow> = sqlx::query_as(
+        "SELECT * FROM runs WHERE user_id = $1 AND status != 'active' ORDER BY finished_at DESC, created_at DESC",
+    )
+    .bind(&student.id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let mut run_dtos = Vec::with_capacity(runs.len());
+    for r in runs {
+        let ctx = serde_json::from_str::<RunContext>(&r.context_json).ok();
+        let analysis = serde_json::from_str::<serde_json::Value>(&r.analysis_json).ok();
+        let msg_rows: Vec<MessageRowDb> =
+            sqlx::query_as("SELECT * FROM messages WHERE run_id = $1 ORDER BY seq ASC")
+                .bind(&r.id)
+                .fetch_all(&state.db)
+                .await
+                .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let messages: Vec<MessageDto> = msg_rows.into_iter().map(MessageDto::from).collect();
+
+        let extract_list = |key: &str| -> Vec<String> {
+            analysis
+                .as_ref()
+                .and_then(|a| a.get(key))
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+
+        run_dtos.push(serde_json::json!({
+            "run_id": r.id,
+            "scenario_id": r.scenario_id,
+            "title": ctx.as_ref().map(|c| c.title.as_str()).unwrap_or(r.scenario_id.as_str()),
+            "platform": ctx.as_ref().map(|c| c.platform.as_str()).unwrap_or("facebazar"),
+            "platform_display": ctx.as_ref().map(|c| c.platform_display.as_str()).unwrap_or("Platforma"),
+            "contact_name": ctx.as_ref().map(|c| c.contact_name.as_str()).unwrap_or("Kontakt"),
+            "status": r.status,
+            "is_scam": r.is_scam != 0,
+            "player_verdict": r.player_verdict,
+            "player_reasoning": r.player_reasoning.unwrap_or_default(),
+            "reasoning_score": r.reasoning_score,
+            "ai_feedback": r.ai_feedback,
+            "hints_used": r.hints_used,
+            "xp_earned": r.xp_earned,
+            "turns": r.turns,
+            "summary": r.summary,
+            "spotted_points": extract_list("spotted_points"),
+            "wrong_points": extract_list("wrong_points"),
+            "missed_points": extract_list("missed_points"),
+            "created_at": r.created_at,
+            "finished_at": r.finished_at,
+            "messages": messages,
+        }));
+    }
+
+    let student_rows = build_teacher_student_rows(&state.db, vec![student])
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let student_dto = student_rows
+        .into_iter()
+        .next()
+        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Žák nenalezen."))?;
+
+    Ok(Json(serde_json::json!({
+        "student": student_dto,
+        "runs": run_dtos,
+    })))
+}
+
 // ---- Path, Lessons, Runs ----
 
 async fn get_path(
@@ -1322,9 +1444,22 @@ async fn complete_lesson(
     .await
     .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    let xp_earned = if already.is_some() { 15 } else { lesson.xp_reward };
+    let score = req.score.unwrap_or(100).clamp(0, 100);
+    let xp_earned = match already {
+        None => ((lesson.xp_reward as f64) * (score as f64 / 100.0)).round() as i64,
+        Some((prev_score,)) => {
+            if score > prev_score.clamp(0, 100) {
+                let prev_xp = ((lesson.xp_reward as f64) * (prev_score.clamp(0, 100) as f64 / 100.0)).round() as i64;
+                let next_xp = ((lesson.xp_reward as f64) * (score as f64 / 100.0)).round() as i64;
+                (next_xp - prev_xp).max(0)
+            } else if score >= 100 {
+                10
+            } else {
+                0
+            }
+        }
+    };
     let now = Utc::now().to_rfc3339();
-    let score = req.score.unwrap_or(100);
 
     if already.is_some() {
         sqlx::query("UPDATE lesson_completions SET score = $1 WHERE user_id = $2 AND lesson_id = $3 AND score < $1")
@@ -1835,13 +1970,19 @@ async fn finalize_run_internal(
 
     let now = Utc::now().to_rfc3339();
     let tactics_json = serde_json::to_string(&tactics).unwrap_or_else(|_| "[]".to_string());
+    let analysis_json = serde_json::json!({
+        "spotted_points": &spotted_points,
+        "wrong_points": &wrong_points,
+        "missed_points": &missed_points,
+    })
+    .to_string();
 
     sqlx::query(
         r#"
         UPDATE runs
         SET status = $1, player_verdict = $2, player_reasoning = $3, reasoning_score = $4, ai_feedback = $5,
-            score = $6, xp_earned = $7, turns = $8, tactics_json = $9, summary = $10, finished_at = $11
-        WHERE id = $12
+            score = $6, xp_earned = $7, turns = $8, tactics_json = $9, analysis_json = $10, summary = $11, finished_at = $12
+        WHERE id = $13
         "#,
     )
     .bind(status)
@@ -1853,6 +1994,7 @@ async fn finalize_run_internal(
     .bind(xp_earned)
     .bind(user_turns)
     .bind(&tactics_json)
+    .bind(&analysis_json)
     .bind(&summary)
     .bind(&now)
     .bind(run_id)
@@ -1988,6 +2130,7 @@ async fn main() {
         .route("/api/teacher/classes", post(create_class))
         .route("/api/teacher/classes/:id", get(get_class_detail).patch(update_class))
         .route("/api/teacher/classes/:id/students/:student_id", delete(remove_student_from_class))
+        .route("/api/teacher/students/:student_id/runs", get(get_teacher_student_runs))
         .route("/api/path", get(get_path))
         .route("/api/lessons/:id/complete", post(complete_lesson))
         .route("/api/runs/start", post(start_run))
