@@ -27,14 +27,31 @@ import {
 const TOKEN_KEY = "nenalet_auth_token"
 const GUEST_FLAG_KEY = "nenalet_is_guest"
 
+function isUnlockUrlActive(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, "").toLowerCase()
+  const hash = window.location.hash.replace(/\/+$/, "").toLowerCase()
+  const query = new URLSearchParams(window.location.search)
+  return path.endsWith("/unlock") || hash.endsWith("/unlock") || query.has("unlock")
+}
+
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [token, setToken] = useState<string | null>(null)
   const [isGuest, setIsGuest] = useState(false)
   const [units, setUnits] = useState<PathUnit[]>([])
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
-  const [demoUnlockAll, setDemoUnlockAll] = useState(false)
+  const [demoUnlockAll, setDemoUnlockAll] = useState<boolean>(() => isUnlockUrlActive())
   const [startingNodeId, setStartingNodeId] = useState<string | null>(null)
+
+  useEffect(() => {
+    const syncUnlock = () => setDemoUnlockAll(isUnlockUrlActive())
+    window.addEventListener("popstate", syncUnlock)
+    window.addEventListener("hashchange", syncUnlock)
+    return () => {
+      window.removeEventListener("popstate", syncUnlock)
+      window.removeEventListener("hashchange", syncUnlock)
+    }
+  }, [])
 
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null)
   const [activeRun, setActiveRun] = useState<ActiveRunSession | null>(null)
@@ -336,7 +353,6 @@ export default function App() {
                     units={units}
                     userLevel={user.level}
                     demoUnlockAll={demoUnlockAll}
-                    onToggleDemoUnlock={() => setDemoUnlockAll((v) => !v)}
                     onStartLesson={handleStartLesson}
                     onStartScenario={handleStartScenario}
                     startingNodeId={startingNodeId}
@@ -437,7 +453,6 @@ export default function App() {
                   units={units}
                   userLevel={user.level}
                   demoUnlockAll={demoUnlockAll}
-                  onToggleDemoUnlock={() => setDemoUnlockAll((v) => !v)}
                   onStartLesson={handleStartLesson}
                   onStartScenario={handleStartScenario}
                   startingNodeId={startingNodeId}

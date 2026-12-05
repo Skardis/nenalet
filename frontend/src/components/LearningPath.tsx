@@ -8,7 +8,6 @@ import {
   ScanSearch,
   ShieldAlert,
   Star,
-  Unlock,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -22,7 +21,6 @@ interface Props {
   units: PathUnit[]
   userLevel: number
   demoUnlockAll: boolean
-  onToggleDemoUnlock: () => void
   onStartLesson: (node: PathNode) => void
   onStartScenario: (node: PathNode) => void
   startingNodeId: string | null
@@ -48,7 +46,6 @@ export function LearningPath({
   units,
   userLevel,
   demoUnlockAll,
-  onToggleDemoUnlock,
   onStartLesson,
   onStartScenario,
   startingNodeId,
@@ -75,7 +72,7 @@ export function LearningPath({
         onClose={() => setWardrobeOpen(false)}
       />
 
-      {/* Compact Aiček intro + Wardrobe + Teacher / Demo Unlock Bar */}
+      {/* Compact Aiček intro + Wardrobe Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/80 p-3.5 shadow-lg">
         <GuideAvatar
           mood="idle"
@@ -93,27 +90,6 @@ export function LearningPath({
             className="shrink-0 text-xs border-[#FFD621]/55 bg-[#070042]/60 text-[#FFD621] hover:bg-[#FFD621]/15 font-bold"
           >
             <Palette className="size-3.5" /> Skiny ({unlockedSkinsCount}/{AICEK_SKINS.length})
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={demoUnlockAll ? "default" : "outline"}
-            onClick={onToggleDemoUnlock}
-            className={
-              demoUnlockAll
-                ? "shrink-0 text-xs bg-[#FFD621] text-[#070042] hover:bg-[#ffe14d] font-bold"
-                : "shrink-0 text-xs border-[#7F7FF0]/45 text-[#EDEDFE] hover:bg-[#7F7FF0]/20"
-            }
-          >
-            {demoUnlockAll ? (
-              <>
-                <Unlock className="size-3.5" /> Demo: Vše odemčeno
-              </>
-            ) : (
-              <>
-                <Lock className="size-3.5" /> Odemknout vše
-              </>
-            )}
           </Button>
         </div>
       </div>

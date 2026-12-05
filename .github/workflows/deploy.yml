@@ -38,7 +38,7 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_STATIC_MODE: ${{ vars.VITE_API_URL == '' && 'true' || 'false' }}
           VITE_BASE_PATH: "/${{ github.event.repository.name }}/"
-        run: npm run build
+        run: npm run build && cp dist/index.html dist/404.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
