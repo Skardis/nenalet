@@ -19,7 +19,6 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import {
   api,
   resolveMediaUrl,
@@ -575,15 +574,12 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
       {/* Top bar */}
       <header className="sticky top-0 z-30 border-b border-[#7F7FF0]/30 bg-[#0c0559]/95 backdrop-blur px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="size-8 rounded-lg bg-[#FFD621] text-[#070042] flex items-center justify-center font-black shrink-0">
-            W
+          <div className="size-8 rounded-lg bg-[#FFD621] text-[#070042] flex items-center justify-center font-black shrink-0 text-xs">
+            N!
           </div>
           <span className="font-extrabold text-sm sm:text-base truncate">
             NeNaleť! Admin CMS
           </span>
-          <Badge variant="outline" className="hidden sm:inline-flex text-[10px]">
-            WordPress styl
-          </Badge>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -617,7 +613,7 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
           </div>
         )}
 
-        {/* WordPress-style Sidebar + Main Editor Layout */}
+        {/* Sidebar + Main Editor Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-4 items-start">
           <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956] p-2">
             {[
@@ -1427,7 +1423,7 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
               </div>
             )}
 
-            {/* ---- TAB: THEMES (WordPress Style) ---- */}
+            {/* ---- TAB: THEMES ---- */}
             {tab === "themes" && state && (
               <div className="grid grid-cols-1 xl:grid-cols-[260px_1fr] gap-4 items-start">
                 <div className="rounded-2xl border border-[#7F7FF0]/35 bg-[#100956] p-3 space-y-2">
