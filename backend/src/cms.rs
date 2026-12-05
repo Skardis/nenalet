@@ -264,7 +264,38 @@ pub async fn seed_cms_defaults(pool: &AnyPool) -> Result<(), sqlx::Error> {
                 .bind(meta.id)
                 .fetch_optional(pool)
                 .await?;
-        if exists.is_none() {
+        if exists.is_some() {
+            // Refresh stale seeded defaults (never touches admin-edited rows that don't match legacy seed patterns)
+            let cur: Option<(String, String, String)> = sqlx::query_as(
+                "SELECT scam_prompt, legit_prompt, side_contacts_json FROM cms_scenarios WHERE id = $1 AND is_custom = 0",
+            )
+            .bind(meta.id)
+            .fetch_optional(pool)
+            .await?;
+            if let Some((cur_scam, cur_legit, cur_sc)) = cur {
+                let stale = cur_scam.contains("udělat screenshot")
+                    || cur_scam.contains("přes fotku karty")
+                    || cur_legit.contains("Pokud chce hráč ověřovací fotku s cedulkou") && meta.id == "vintex"
+                    || cur_sc.contains("ten Vojta je podvod")
+                    || cur_sc.contains("dárkový kódy ani nové číslo nemá")
+                    || cur_sc.contains("Pokud se zeptá na")
+                    || cur_sc.contains("Chtějí po mně převod na bezpečný účet");
+                if stale {
+                    let scam_ctx = build_run_context(meta, true, 0, 0, 0);
+                    let legit_ctx = build_run_context(meta, false, 0, 0, 0);
+                    let sc_json = serde_json::to_string(&scam_ctx.side_contacts).unwrap_or_else(|_| "[]".to_string());
+                    sqlx::query(
+                        "UPDATE cms_scenarios SET scam_prompt = $1, legit_prompt = $2, side_contacts_json = $3 WHERE id = $4",
+                    )
+                    .bind(&scam_ctx.system_prompt)
+                    .bind(&legit_ctx.system_prompt)
+                    .bind(&sc_json)
+                    .bind(meta.id)
+                    .execute(pool)
+                    .await?;
+                }
+            }
+        } else {
             let unit_id = match meta.id {
                 "facebazar" => "unit-1",
                 "banka_policie" => "unit-3",
@@ -500,7 +531,8 @@ pub async fn build_cms_run_context(
                 }
             }
             if let Ok(sc) = serde_json::from_str::<Vec<SideContactSpec>>(&row.side_contacts_json) {
-                if !sc.is_empty() && row.id != "whatzapp" {
+                // Keep variant-aware side_contacts from scenarios.rs unless admin customized them
+                if !sc.is_empty() && !matches!(row.id.as_str(), "whatzapp" | "instakram" | "banka_policie" | "diecord") {
                     ctx.side_contacts = sc;
                 }
             }

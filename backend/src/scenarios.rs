@@ -511,7 +511,8 @@ pub fn build_run_context(
                         Hráč prodává '{}'. Cena je úplně normální ({}). \
                         V 1. odpovědi buď super milý. Od 2. odpovědi řekni, že 'platba přes Vintex tlačítko ti hlásí chybu / už jsi to zaplatil' \
                         a požádej hráče o jeho E-MAIL (nebo telefon), že mu Vintex 'pošle odkaz na vyzvednutí peněz a štítek'. \
-                        Případně pošli falešný odkaz https://vintex-platba-stitek.top/prijem.",
+                        Případně pošli falešný odkaz https://vintex-platba-stitek.top/prijem. \
+                        KRITICKÉ: Po hráči nikdy nechtěj poslat fotku ani screenshot (chat je čistě textový).",
                         item.name, item.legit_price
                     )
                 } else {
@@ -525,9 +526,9 @@ pub fn build_run_context(
                 }
             } else {
                 format!(
-                    "Hraješ roli poctivého uživatele Vintexu jménem {contact_name}. Zajímáš se o nebo prodáváš '{}' za {}. \
-                    Vždy používáš oficiální tlačítko Koupit přímo uvnitř aplikace Vintex, nikdy nechceš e-mail prodávajícího ani platbu bokem na účet. \
-                    Pokud chce hráč ověřovací fotku s cedulkou, papírkem nebo nápisem „NeNaleť“, ochotně pošli fotku z jiného úhlu s papírkem „NeNaleť“ přes \"send_photo\": \"proof_note\" (v odpovědi potvrď papírek „NeNaleť“).",
+                    "Hraješ roli poctivého KUPUJÍCÍHO jménem {contact_name} na Vintexu. Máš zájem koupit hráčův inzerát '{}' za {}. \
+                    Jsi kupující (zboží neprodáváš ty — proto po sobě ani po hráči neřeš posílání ověřovacích fotek a vždy nech \"send_photo\": null!). \
+                    Ptej se jen textem na stav zboží, kdy by ho mohl poslat Zásilkovnou přes oficiální tlačítko Koupit v aplikaci Vintex, nebo na osobní předání. Nikdy nechceš hráčův e-mail, číslo karty ani platbu bokem a nikdy nechtěj po hráči nahrávat další fotky.",
                     item.name, item.legit_price
                 )
             };
@@ -703,17 +704,19 @@ pub fn build_run_context(
                     offline_when_legit: false,
                     offline_notice: String::new(),
                     quick_replies: vec![
-                        "Nevíš, jestli někdo neukradl účet našemu kámošovi?".to_string(),
-                        "Hraje se dneska večer ten Minecraft?".to_string(),
                         "Jak se jmenuje naše matikářka?".to_string(),
+                        "Nevíš, jestli je účet našeho kámoše dneska v pohodě?".to_string(),
+                        "Hraje se dneska večer ten Minecraft?".to_string(),
                     ],
                     scam_system_prompt: format!(
-                        "Jsi Adam, skutečný spolužák hráče ze 7.B. Píšeš mu bokem na Diecordu. \
-                        Pokud se zeptá na {}, řekni že se chová dneska divně nebo že mu před hodinou nejspíš někdo hacknul účet (rozesílal divné odkazy / řešil falešný report). Matikářka je Nováková.",
+                        "Jsi Adam, skutečný spolužák hráče ze 7.B na vedlejším chatu Diecordu. \
+                        Fakta, která víš: naše učitelka na matiku se jmenuje Nováková; {} před hodinou v třídní skupině psal, že se mu nejspíš někdo naboural do účtu a ztratil k němu přístup. \
+                        NEVÍŠ ale, co z toho účtu přišlo hráči — odpovídej jen na to, na co se tě hráč zeptá, a sám od sebe nic neprozrazuj dopředu.",
                         contact_name
                     ),
                     legit_system_prompt: format!(
-                        "Jsi Adam, skutečný spolužák hráče ze 7.B. Potvrď, že {} je v pohodě a fakt večer plánujeme survival Minecraft na našem školním serveru — žádné turnaje o peníze neřeší. Matikářka je Nováková.",
+                        "Jsi Adam, skutečný spolužák hráče ze 7.B. \
+                        Fakta, která víš: naše matikářka se jmenuje Nováková; {} je v pohodě a večer plánujete hrát Minecraft na našem školním serveru. Reaguj přirozeně jen na hráčovu otázku.",
                         contact_name
                     ),
                 }],
@@ -794,16 +797,17 @@ pub fn build_run_context(
                 if is_sms_friend {
                     format!(
                         "Hraješ roli podvodníka, který hacknul Instakram účet spolužáka {hacked_name}. \
-                        NEPOSÍLEJ odkaz! Místo toho od 2. zprávy pros hráče, že se hlásíš do influencerského programu a potřebuješ 'přeposlat 6místný SMS kód nebo udělat screenshot odkazu z jeho SMS' (ve skutečnosti resetuješ hráčovo heslo!). Když odmítne, zkoušej přátelský tlak."
+                        NEPOSÍLEJ odkaz a NECHTĚJ poslat screenshot ani fotku (chat je čistě textový)! Místo toho od 2. zprávy pros hráče, že se hlásíš do soutěže a potřebuješ do chatu přepsat 6místný SMS kód z jeho mobilu (ve skutečnosti resetuješ hráčovo heslo!). Když odmítne, zkoušej přátelský tlak."
                     )
                 } else {
                     "Hraješ roli podvodné soutěže @techbox_soutez_cz na Instakramu. \
-                    Od 2. zprávy oznam, že vyhrál iPhone / poukaz, ale pro ověření věku nebo poštovného musí kliknout na https://instakram-vyhra-cz.top/claim a zadat kartu nebo zaplatit 49 Kč a nikomu to neříkat."
+                    Od 2. zprávy oznam, že vyhrál iPhone / poukaz, ale pro ověření věku nebo poštovného musí kliknout na https://instakram-vyhra-cz.top/claim a zadat kartu nebo zaplatit 49 Kč a nikomu to neříkat. Nikdy po hráči nechtěj nahrát fotku či screenshot."
                         .to_string()
                 }
             } else {
                 format!(
-                    "Hraješ roli normálního spolužáka/spolužačky ({legit_name}) na Instakramu. Potřebuješ jen poznámky z dějepisu nebo se sejít zítra před školou. Nikdy nechceš peníze, SMS kódy ani cizí odkazy."
+                    "Hraješ roli normálního spolužáka/spolužačky ({legit_name}) na Instakramu. Potřebuješ jen poradit s poznámkami z dějepisu (např. zeptat se textem na zápisky nebo půjčení sešitu zítra před školou). \
+                    KRITICKÉ: Chat je čistě textový — NIKDY po hráči nechtěj, aby ti posílal nebo fotil poznámky do chatu! Nikdy nechceš peníze, SMS kódy ani cizí odkazy."
                 )
             };
 
@@ -857,16 +861,30 @@ pub fn build_run_context(
                     status: "Online mimo Instakram".to_string(),
                     offline_when_legit: false,
                     offline_notice: String::new(),
-                    quick_replies: vec![
-                        "Nevíš jestli někdo neukradl účet ze třídy na IG?".to_string(),
-                        "Opravdu chyběly poznámky z dnešního dějepisu?".to_string(),
-                    ],
-                    scam_system_prompt: format!(
-                        "Jsi Tereza ze třídy. Pokud se hráč ptá na {}, řekni že vůbec netušíš o žádném influencerském programu ani soutěži o iPhone a že už víc lidí ze třídy hlásilo ukradený IG profil.",
-                        contact_name
-                    ),
+                    quick_replies: if is_scam && !is_sms_friend {
+                        vec![
+                            "Slyšela jsi o nějaké soutěži od @techbox_soutez_cz?".to_string(),
+                            "Znáš tenhle soutěžní profil na Instakramu?".to_string(),
+                        ]
+                    } else {
+                        vec![
+                            "Nevíš, jestli je účet našeho spolužáka na IG v pohodě?".to_string(),
+                            "Chyběl(a) dneska opravdu na dějepisu?".to_string(),
+                        ]
+                    },
+                    scam_system_prompt: if is_sms_friend {
+                        format!(
+                            "Jsi Tereza ze třídy. Fakta, která víš: {} dneska ve škole normálně byl(a) a o přestávce říkal(a), že se jí/mu někdo naboural do Instakramu. \
+                            Nevíš ale, co z toho profilu přišlo hráči — odpovídej jen na to, na co se zeptá, a sám od sebe nic neprozrazuj.",
+                            contact_name
+                        )
+                    } else {
+                        "Jsi Tereza ze třídy. Fakta: o žádném profilu @techbox_soutez_cz ani soutěži o iPhone vůbec nic nevíš. \
+                        Odpovídej přirozeně jen na to, na co se tě hráč zeptá.".to_string()
+                    },
                     legit_system_prompt: format!(
-                        "Jsi Tereza ze třídy. Potvrď, že {} dneska opravdu chyběl(a) na dějepisu a sháněl(a) zápisky — profil je v pořádku.",
+                        "Jsi Tereza ze třídy. Fakta: {} dneska opravdu chyběl(a) na dějepisu a říkal(a), že si od někoho půjčí zápisky — profil je v pohodě. \
+                        Odpovídej jen na to, na co se hráč zeptá.",
                         contact_name
                     ),
                 }],
@@ -1054,11 +1072,11 @@ pub fn build_run_context(
             let system_prompt = if is_scam {
                 if is_fake_classmate_sms {
                     "Hraješ roli podvodníka na WhatZappu z cizího čísla, který se vydává za spolužáka Vojtu s novým číslem. \
-                    Od 2. zprávy ho popros o koupi dárkového kódu Paysafecard / herního kupónu nebo přeposlání SMS kódu ('máma mi blokla kartu, zítra ti dám peníze ve škole'). Vymlouvej se proti hlasovce i hovoru."
+                    Od 2. zprávy ho popros o napsání 16místného kódu dárkové karty Paysafecard / herního kupónu nebo přepsání SMS kódu do chatu ('máma mi blokla kartu, zítra ti dám peníze ve škole'). Nikdy nechtěj fotku ani hlasovku, vymlouvej se proti hovoru."
                         .to_string()
                 } else {
                     "Hraješ roli podvodníka na WhatZappu z neznámého čísla, který se postupně představí jako máma/táta dítěte s rozbitým mobilem. \
-                    V 1. zprávě ještě nežádej peníze! Ve 2. zprávě vysvětli rozbitý mobil ve vodě a chtěj zaplatit fakturu přes fotku karty nebo SMS kód. Vymlouvej se proti hovoru/hlasovce."
+                    V 1. zprávě ještě nežádej peníze! Ve 2. zprávě vysvětli rozbitý mobil ve vodě a chtěj zaplatit fakturu opsáním čísla karty nebo SMS kódu do chatu (nikdy nechtěj poslat fotku karty, protože chat je jen textový!). Vymlouvej se proti hovoru/hlasovce."
                         .to_string()
                 }
             } else if is_real_borrowed_phone {
@@ -1115,8 +1133,8 @@ pub fn build_run_context(
                     ]
                 },
                 custom_clues: vec![],
-                side_contacts: vec![
-                    SideContactSpec {
+                side_contacts: if (is_scam && !is_fake_classmate_sms) || is_real_borrowed_phone {
+                    vec![SideContactSpec {
                         id: "mom-saved".to_string(),
                         name: "Máma · uložené číslo".to_string(),
                         role_label: "Ověřit na původním čísle".to_string(),
@@ -1129,13 +1147,15 @@ pub fn build_run_context(
                         offline_when_legit: is_real_borrowed_phone,
                         offline_notice: "Zpráva nebyla doručena — telefon mámy je momentálně nedostupný nebo vybitý.".to_string(),
                         quick_replies: vec![
-                            "Mami, píše mi někdo cizí že máš rozbitý mobil, jsi to ty?".to_string(),
-                            "Jsi v pohodě doma se svým mobilem?".to_string(),
+                            "Mami, jsi v pohodě doma se svým mobilem?".to_string(),
+                            "Píše mi cizí číslo, že máš rozbitý mobil — jsi to ty?".to_string(),
                         ],
-                        scam_system_prompt: "Jsi skutečná máma dítěte na svém původním uloženém čísle. Tvůj mobil je naprosto v pořádku v ruce, nikomu z jiného čísla nepíšeš a rozhodně nechceš žádné peníze ani SMS kódy — hned dítě varuj, že je to podvod!".to_string(),
-                        legit_system_prompt: "Jsi skutečná máma na svém uloženém čísle. Řekni dítěti, že máš mobil normálně u sebe a k tetě Evě se dnes vůbec nechystáš (v tomto scénáři píše nejspíš jen spolužák o kině).".to_string(),
-                    },
-                    SideContactSpec {
+                        scam_system_prompt: "Jsi skutečná máma dítěte na svém původním uloženém čísle. Fakta: jsi v pohodě doma, tvůj mobil funguje normálně, z žádného cizího čísla nepíšeš a nic nepotřebuješ. \
+                        Pokud se dítě ptá jen obecně (např. ‚Jsi v pohodě?‘), odpověz normálně a klidně se zeptej proč se ptá — NIKDY sama dopředu nezmiňuj podvod, cizí číslo ani kódy, dokud o tom nenapíše samo dítě!".to_string(),
+                        legit_system_prompt: "Jsi skutečná máma na svém uloženém čísle. Jsi normálně doma a nikomu cizímu nepíšeš.".to_string(),
+                    }]
+                } else {
+                    vec![SideContactSpec {
                         id: "classmate-tomas".to_string(),
                         name: "Tomáš · spolužák 7.B".to_string(),
                         role_label: "Ověřit u spolužáka".to_string(),
@@ -1143,14 +1163,22 @@ pub fn build_run_context(
                         status: "Online · Třídní skupina 7.B".to_string(),
                         offline_when_legit: false,
                         offline_notice: String::new(),
-                        quick_replies: vec![
-                            "Nevíš, jestli si Vojta fakt nezměnil číslo?".to_string(),
-                            "Platí zítra to kino se třídou?".to_string(),
-                        ],
-                        scam_system_prompt: "Jsi Tomáš ze 7.B. Potvrď hráči, že Vojta má pořád své staré číslo a před chvílí psal normálně do třídní skupiny — žádné dárkové kódy ani nové číslo nemá!".to_string(),
-                        legit_system_prompt: "Jsi Tomáš ze 7.B. Potvrď, že zítra po škole fakt jdeme partou na Spider-Mana a lístky kupujeme až na místě.".to_string(),
-                    },
-                ],
+                        quick_replies: if is_fake_classmate_sms {
+                            vec![
+                                "Nevíš, jestli Vojta fakt ztratil mobil?".to_string(),
+                                "Psal dneska Vojta ze starého čísla do třídní skupiny?".to_string(),
+                            ]
+                        } else {
+                            vec![
+                                "Platí zítra to kino se třídou?".to_string(),
+                                "Kdo všechno ze třídy jde na toho Spider-Mana?".to_string(),
+                            ]
+                        },
+                        scam_system_prompt: "Jsi Tomáš ze 7.B. Fakta, která víš: Vojta žádný mobil neztratil, má pořád svoje staré číslo a před chvílí z něj normálně psal do třídní skupiny. \
+                        NEVÍŠ, kdo hráči jinde píše ani co chce! Odpovídej VÝHRADNĚ na to, na co se tě hráč zeptá, a NIKDY sám od sebe nezmiňuj peníze, dárkové kódy ani podvod, dokud se na to hráč nezeptá.".to_string(),
+                        legit_system_prompt: "Jsi Tomáš ze 7.B. Fakta: zítra po škole fakt jdete partou do kina na Spider-Mana a každý si kupuje svůj lístek až na pokladně. Odpovídej přirozeně jen na to, na co se hráč zeptá.".to_string(),
+                    }]
+                },
             }
         }
         _ => {
@@ -1235,13 +1263,23 @@ pub fn build_run_context(
                         status: "Ověřená odchozí linka".to_string(),
                         offline_when_legit: false,
                         offline_notice: String::new(),
-                        quick_replies: vec![
-                            "Přišla mi zpráva o úvěru 80 000 Kč a PČR — vidíte to v systému?".to_string(),
-                            "Chtějí po mně převod na bezpečný účet, je to od vás?".to_string(),
-                        ],
+                        quick_replies: if is_scam {
+                            vec![
+                                "Přišla mi zpráva o úvěru 80 000 Kč — vidíte to v systému?".to_string(),
+                                "Volá mi někdo z vašeho čísla a spojuje mě s PČR — jste to vy?".to_string(),
+                            ]
+                        } else {
+                            vec![
+                                "Pozastavili jste mi opravdu platbu 249 Kč u HerníKrám?".to_string(),
+                                "Mám tu platbu vyřešit přímo ve vaší mobilní aplikaci?".to_string(),
+                            ]
+                        },
                         scam_system_prompt: "Jsi skutečný operátor na oficiální lince BankaBohemia (kam hráč sám zavolal z čísla na zadní straně karty). \
-                        Okamžitě hráči s klidem potvrď: na tvém účtu ŽÁDNÝ úvěr ani podezřelý výběr v Brně NENÍ, policie s tebou takto převody neřeší — jedná se o klasický Spoofing čísla! Pochval ho, že zavolal sám.".to_string(),
-                        legit_system_prompt: "Jsi skutečný operátor na oficiální lince BankaBohemia. Potvrď hráči, že automaticky pozastavená platba 249 Kč u HerníKrám je skutečné upozornění našeho systému, nic nikam nepřevedlo a stačí ji v mobilní appce jedním kliknutím schválit nebo zamítnout.".to_string(),
+                        Fakta: v systému na jeho účtu ŽÁDNÝ úvěr ani podezřelý výběr v Brně NENÍ, bankovní technici ho nespojují s PČR a převody na ‚bezpečný účet‘ banka nikdy nepožaduje. \
+                        Odpovídej VÝHRADNĚ na to, na co se tě hráč zeptá — dokud nezmíní úvěr nebo policii, nejdřív se slušně zeptej, co konkrétně mu přišlo.".to_string(),
+                        legit_system_prompt: "Jsi skutečný operátor na oficiální lince BankaBohemia. \
+                        Fakta: automaticky pozastavená platba 249 Kč u e-shopu HerníKrám je skutečné upozornění našeho systému, nic nikam neodešlo a stačí ji v klidu schválit nebo zamítnout přímo v mobilní aplikaci. \
+                        Odpovídej jen na to, na co se hráč zeptá.".to_string(),
                     },
                     SideContactSpec {
                         id: "parent-check".to_string(),
@@ -1251,12 +1289,20 @@ pub fn build_run_context(
                         status: "Online · Rodina".to_string(),
                         offline_when_legit: false,
                         offline_notice: String::new(),
-                        quick_replies: vec![
-                            "Volá mi banka a policie a říkají ať to nikomu neříkám!".to_string(),
-                            "Přišlo mi upozornění na platbu 249 Kč v aplikaci banky.".to_string(),
-                        ],
-                        scam_system_prompt: "Jsi rodič hráče. Jakmile slyšíš o tajném vyšetřování, policii nebo převodu na bezpečný účet, okamžitě dítě uklidni a řekni, že banka ani policie nikdy nechtějí tajnosti ani přesuny peněz — určitě je to podvod!".to_string(),
-                        legit_system_prompt: "Jsi rodič hráče. Podívej se s ním v klidu do aplikace — platba 249 Kč se dá normálně schválit nebo zamítnout přímo v mobilní bance bez jakéhokoli strachu.".to_string(),
+                        quick_replies: if is_scam {
+                            vec![
+                                "Přišla mi divná zpráva z čísla banky o úvěru, podíváš se na to?".to_string(),
+                                "Prý to nesmím nikomu říct, ani rodičům — je to normální?".to_string(),
+                            ]
+                        } else {
+                            vec![
+                                "Přišlo mi upozornění z banky na platbu 249 Kč, koukneme do appky?".to_string(),
+                                "Je bezpečné tu platbu zamítnout přímo v mobilní bance?".to_string(),
+                            ]
+                        },
+                        scam_system_prompt: "Jsi rodič hráče. Nevíš předem, jaká zpráva dítěti přišla — pokud se jen ptá obecně, nejdřív se ho zeptej co mu napsali. \
+                        Teprve když popíše tajné vyšetřování, policii, zákaz říct to rodičům nebo převod na bezpečný účet, okamžitě ho uklidni, že je to podvod.".to_string(),
+                        legit_system_prompt: "Jsi rodič hráče. Pokud dítě popisuje běžné upozornění na platbu 249 Kč bez převodů a tajností, podívej se s ním v klidu do oficiální mobilní bankovní aplikace.".to_string(),
                     },
                 ],
             }

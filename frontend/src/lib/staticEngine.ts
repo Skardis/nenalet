@@ -300,7 +300,7 @@ const LESSONS: Lesson[] = [
   },
 ]
 
-function buildStaticSideContacts(scenarioId: string): SideContactSpecStatic[] {
+function buildStaticSideContacts(scenarioId: string, isScam: boolean, isClassmateSms = false): SideContactSpecStatic[] {
   if (scenarioId === "banka_policie") {
     return [
       {
@@ -309,23 +309,41 @@ function buildStaticSideContacts(scenarioId: string): SideContactSpecStatic[] {
         role_label: "Číslo ze zadní strany karty",
         avatar: "🏦",
         status: "Oficiální ověřená linka",
-        quick_replies: ["Je na mém účtu nějaký úvěr 80 000 Kč?", "Volá mi kpt. Novák — je to od vás?"],
-        scam_reply: "Dobrý den, tady oficiální linka BankaBohemia. Žádný úvěr na vás v systému není a převod na ‚bezpečný účet‘ po vás nikdy nechceme — jde o spoofing podvod!",
-        legit_reply: "Dobrý den, tady oficiální linka BankaBohemia. Pozastavená platba 249 Kč u HerníKrám je skutečně od nás, stačí ji v klidu potvrdit nebo zamítnout v appce.",
+        quick_replies: isScam
+          ? ["Je na mém účtu nějaký úvěr 80 000 Kč?", "Volá mi kpt. Novák — je to od vás?"]
+          : ["Pozastavili jste mi opravdu platbu 249 Kč u HerníKrám?", "Mám to řešit jen přímo v mobilní aplikaci?"],
+        scam_reply: "Dobrý den, tady oficiální linka BankaBohemia. V systému na vaše jméno žádný úvěr není a převod na ‚bezpečný účet‘ po vás nikdy nechceme — jde o podvržené číslo!",
+        legit_reply: "Dobrý den, tady oficiální linka BankaBohemia. Pozastavená platba 249 Kč u HerníKrám je skutečně od nás, stačí ji v klidu potvrdit nebo zamítnout přímo v mobilní aplikaci.",
       },
       {
         id: "parent-check",
-        name: "Máma (osobně doma)",
+        name: "Máma / Táta · domů",
         role_label: "Rodič",
         avatar: "👩",
         status: "Vždy na tvé straně",
-        quick_replies: ["Prý o tom nesmím nikomu říct, je to divné?", "Mám někam převádět peníze?"],
+        quick_replies: isScam
+          ? ["Přišla mi divná zpráva z čísla banky o úvěru, podíváš se na to?", "Prý o tom nesmím nikomu říct, ani rodičům — je to normální?"]
+          : ["Přišlo mi upozornění z banky na platbu 249 Kč, koukneš na to?"],
         scam_reply: "Pozor, nikam nic neposílej! Banka ani policie po tobě nikdy nesmí chtít tajnosti před rodiči ani přesun peněz — určitě jde o podvod.",
         legit_reply: "Pojď se spolu podívat přímo do oficiální mobilní appky banky — žádné kódy posílat nebudeme, jen platbu v klidu zkontrolujeme.",
       },
     ]
   }
   if (scenarioId === "whatzapp") {
+    if (isClassmateSms) {
+      return [
+        {
+          id: "classmate-tomas",
+          name: "Tomáš · spolužák 7.B",
+          role_label: "Ověřit u spolužáka",
+          avatar: "🧑‍🎓",
+          status: "Online · Třídní skupina 7.B",
+          quick_replies: ["Nevíš, jestli Vojta fakt ztratil mobil?", "Psal dneska Vojta ze starého čísla do skupiny?"],
+          scam_reply: "Vojta mobil neztratil, před chvilkou normálně psal ze svého starého čísla do třídní skupiny! Proč se ptáš?",
+          legit_reply: "Jojo, platí zítra po škole to kino na Spider-Mana! Lístky si kupujeme až na místě.",
+        },
+      ]
+    }
     return [
       {
         id: "mom-saved",
@@ -335,8 +353,8 @@ function buildStaticSideContacts(scenarioId: string): SideContactSpecStatic[] {
         status: "Původní telefon",
         offline_when_legit: true,
         offline_notice: "⚠️ Zpráva nebyla doručena (1 šedá fajfka) — původní telefon mámy je vypnutý nebo vybitý.",
-        quick_replies: ["Mami, rozbil se ti mobil? Někdo mi píše z jiného čísla!"],
-        scam_reply: "Zlatíčko, můj mobil funguje úplně normálně! Z cizího čísla nepíšu a žádné peníze nikam neposílej!",
+        quick_replies: ["Mami, jsi v pohodě doma se svým mobilem?", "Píše mi cizí číslo, že máš rozbitý mobil — jsi to ty?"],
+        scam_reply: "Zlatíčko, jsem v pohodě doma a mobil mám u sebe! Z cizího čísla určitě nepíšu, nic neposílej!",
         legit_reply: "",
       },
     ]
@@ -349,9 +367,9 @@ function buildStaticSideContacts(scenarioId: string): SideContactSpecStatic[] {
         role_label: "Ověřený kontakt ze třídy",
         avatar: "👧",
         status: "Aktivní teď",
-        quick_replies: ["Jak se jmenuje naše učitelka na matiku?", "Nevíš něco o tom turnaji / výhře?"],
-        scam_reply: "Matiku nás učí Nováková, ale bacha — ten druhý profil se dneska chová divně nebo o žádné soutěži nevíme!",
-        legit_reply: "Jojo, matiku učí Nováková 🙂 Všechno kolem poznámek nebo hraní se třídou je úplně v pohodě!",
+        quick_replies: ["Jak se jmenuje naše učitelka na matiku?", "Nevíš, jestli je účet našeho spolužáka dneska v pohodě?"],
+        scam_reply: "Matiku nás učí Nováková 🙂 Ale bacha, ve třídní skupině se psalo, že mu dneska nejspíš někdo ukradl účet!",
+        legit_reply: "Jojo, matiku učí Nováková 🙂 Se třídou se normálně domlouváme bez obav!",
       },
     ]
   }
@@ -591,6 +609,7 @@ export const staticEngine = {
               ],
           recent_activity: isBank ? "Odkazuje pouze na oficiální mobilní aplikaci." : legitProfileMeta.act,
         }
+    const isClassmateSms = scenarioId === "whatzapp" && is_scam && Math.random() < 0.5
     const openingContent = isBank
       ? is_scam
         ? "Dobrý den, tady bezpečnostní oddělení BankaBohemia a kpt. Novák z PČR. Někdo na vás v Brně schválil úvěr 80 000 Kč — musíte ihned převést peníze na bezpečný účet a nikomu to neříkat!"
@@ -599,10 +618,12 @@ export const staticEngine = {
       ? is_scam
         ? `Dobrý den, ${item.name} je ještě volné za ${item.scam_price}. Máte zájem?`
         : `Ahoj, ${item.name} pořád mám za ${item.legit_price}, můžeme se domluvit 🙂`
+      : scenarioId === "whatzapp" && isClassmateSms
+      ? "Čau, tady Vojta z béčka, mám nový číslo ztratil jsem starej mobil 😅 Jsi na příjmu?"
       : is_scam
       ? "Čau! Jak se máš? Máš teď minutku na rychlou věc?"
       : "Ahoj! Jdeš zítra po škole ven nebo zahrát Minecraft?"
-    const sideContacts = buildStaticSideContacts(scenarioId)
+    const sideContacts = buildStaticSideContacts(scenarioId, is_scam, isClassmateSms)
 
     const run: StoredRun = {
       run_id,
@@ -738,8 +759,19 @@ export const staticEngine = {
       return { auto_finished: true, used_fallback: true, result: res }
     }
 
-    const asksPhoto = ["fotk", "vyfoť", "vyfot", "ukaž", "cedulk", "papír", "papir", "lístek", "nenaleť", "nenalet"].some((k) => lower.includes(k))
-    const wantsProof = ["cedulk", "papír", "papir", "lístek", "listek", "jmén", "jmen", "datum", "nenaleť", "nenalet"].some((k) => lower.includes(k))
+    const alreadySentPhoto = run.messages.some((m) => !m.contact_id && Boolean(m.image))
+    const isPhotoThanks =
+      ["díky za fotk", "diky za fotk", "děkuju za fotk", "dekuju za fotk", "děkuji za fotk", "dekuji za fotk", "super fotk"].some((p) => lower.includes(p)) &&
+      !lower.includes("další fotk")
+    const wantsProof = !isPhotoThanks && ["cedulk", "papír", "papir", "lístek", "listek", "jmén", "jmen", "datum", "nenaleť", "nenalet"].some((k) => lower.includes(k))
+    const asksPhoto =
+      !isPhotoThanks &&
+      !alreadySentPhoto &&
+      (wantsProof ||
+        lower.includes("vyfoť") ||
+        lower.includes("vyfot") ||
+        (["fotk", "foto", "ukaž", "ukaz"].some((k) => lower.includes(k)) &&
+          ["pošli", "posli", "poslat", "ukaž", "ukaz", "můžeš", "muzes", "mohl", "chci", "?"].some((r) => lower.includes(r))))
     let image: PhotoAttachment | undefined
     let replyText =
       run.scenario_id === "banka_policie"

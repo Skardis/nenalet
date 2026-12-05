@@ -1831,8 +1831,22 @@ async fn send_message(
         .map(|r| r.0)
         .unwrap_or_else(|| "Hráč".to_string());
 
-    let ai_reply =
-        ai::generate_reply(&state.http, &state.ai, &ctx, is_scam, item, &player_name, &main_history, &content).await;
+    let already_sent_photo = history_rows
+        .iter()
+        .any(|m| m.contact_id.is_none() && m.image_json.is_some());
+
+    let ai_reply = ai::generate_reply(
+        &state.http,
+        &state.ai,
+        &ctx,
+        is_scam,
+        item,
+        &player_name,
+        &main_history,
+        &content,
+        already_sent_photo,
+    )
+    .await;
 
     let image_json = ai_reply
         .photo

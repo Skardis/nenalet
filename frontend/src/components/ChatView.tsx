@@ -183,13 +183,13 @@ function ChatMessagePhoto({
 }) {
   const renderedUrl = resolveMediaUrl(url)
   return (
-    <div className="mt-2 rounded-xl overflow-hidden border border-white/20 bg-black/40 max-w-xs">
+    <div className="mt-2 rounded-xl overflow-hidden border border-white/20 bg-black/50 max-w-sm">
       <img
         src={renderedUrl}
         alt={caption}
         onClick={onOpen}
         onLoad={onImageLoad}
-        className="w-full h-36 object-cover cursor-pointer hover:brightness-110 transition"
+        className="w-full max-h-64 object-contain cursor-pointer hover:brightness-110 transition"
       />
       <div className="px-2.5 py-1.5 bg-black/75 flex items-center justify-between gap-2">
         <span className="text-[10px] text-slate-200 truncate">{caption}</span>
