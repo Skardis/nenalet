@@ -769,10 +769,12 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
       <div className="landing-stage">
         <div className="hero-bg-layer">
           <img className="hero-bg-img" src={`${base}hero_hacker_4k.webp`} alt="Podvody na internetu" />
+          <div className="hero-theme-layer is-player" aria-hidden="true" />
+          <div className="hero-theme-layer is-teacher" aria-hidden="true" />
         </div>
 
         <div className="top-left-bar">
-          <div className="inline-flex items-center rounded-2xl bg-[#070042]/75 border border-[#7F7FF0]/45 backdrop-blur-md px-3.5 py-1.5 shadow-lg">
+          <div className="top-logo-pill inline-flex items-center rounded-2xl bg-[#070042]/75 backdrop-blur-md px-3.5 py-1.5 shadow-lg">
             <NenaletLogo className="h-8 sm:h-10 w-auto text-[#EDEDFE]" />
           </div>
         </div>
@@ -798,7 +800,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         {/* Sleek Bottom Controls */}
         <div className="bottom-controls">
           <button type="button" onClick={openStart} className="start-btn">
-            Začít
+            <span className="relative z-10">Začít</span>
           </button>
 
           <p className="status-hint">
