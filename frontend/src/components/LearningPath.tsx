@@ -81,7 +81,7 @@ export function LearningPath({
   let globalIdx = 0
 
   return (
-    <div className="max-w-3xl mx-auto space-y-7 pb-12 overflow-x-hidden px-1">
+    <div className="max-w-4xl mx-auto space-y-7 pb-12 overflow-x-hidden px-1">
       <AicekWardrobeModal
         open={wardrobeOpen}
         userLevel={userLevel}
@@ -164,7 +164,7 @@ export function LearningPath({
                   className="hidden sm:block absolute z-[1] -translate-y-1/2"
                   style={{
                     top: `${dec.top_pct}%`,
-                    width: `${dec.size_px}px`,
+                    width: `clamp(138px, 21vw, ${Math.max(dec.size_px, 185)}px)`,
                     ...(dec.side === "left" ? { left: "0.25rem" } : { right: "0.25rem" }),
                   }}
                 >
@@ -308,7 +308,7 @@ export function LearningPath({
                   {unitDecorations.slice(0, 2).map((dec) => (
                     <div
                       key={`${dec.id}-mob`}
-                      style={{ width: `${Math.min(dec.size_px, 118)}px` }}
+                      style={{ width: `${Math.min(Math.max(dec.size_px, 145), 165)}px` }}
                     >
                       <AicekMapScene decoration={dec} />
                     </div>

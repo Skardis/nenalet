@@ -75,7 +75,7 @@ function GradCapGraphic({ animated = true }: { animated?: boolean }) {
   )
 }
 
-function AicekSkinOverlay({ skin }: { skin: AicekSkinId }) {
+export function AicekSkinOverlay({ skin }: { skin: AicekSkinId }) {
   switch (skin) {
     case "default":
     case "snake":
