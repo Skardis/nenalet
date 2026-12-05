@@ -81,6 +81,15 @@ const PLATFORM_CLUES: Record<ParodyPlatform, ClueItem[]> = {
     { id: "wa-6", label: "Známý kontakt bez žádosti o peníze" },
     { id: "wa-7", label: "Ochotně zavolá / odpoví na osobní otázku" },
   ],
+  banka: [
+    { id: "bk-1", label: "Spoofing: zneužívá číslo banky/policie k vyvolání paniky" },
+    { id: "bk-2", label: "Tlačí na přesun peněz na „bezpečný účet ČNB“ nebo bitcoinmat" },
+    { id: "bk-3", label: "Zakazuje říct to rodičům nebo jít osobně na pobočku" },
+    { id: "bk-4", label: "Žádá potvrzovací SMS / PIN / údaje karty v chatu" },
+    { id: "bk-5", label: "Hovor/zpráva ověřena na oficiální lince nebo u rodičů jako podvod" },
+    { id: "bk-6", label: "Odkazuje pouze na klidné ověření v oficiální bankovní aplikaci" },
+    { id: "bk-7", label: "Nechce žádné heslo, kód ani převod peněz jinam" },
+  ],
 }
 
 const EASY_SORT_SCENARIOS = new Set(["facebazar", "vintex", "diecord"])
@@ -99,6 +108,7 @@ interface Props {
   runId: string
   scenarioId: string
   platform: ParodyPlatform
+  customClues?: string[]
   finishing: boolean
   error: string
   onClose: () => void
@@ -110,6 +120,7 @@ export function VerdictModal({
   runId,
   scenarioId,
   platform,
+  customClues,
   finishing,
   error,
   onClose,
@@ -125,11 +136,13 @@ export function VerdictModal({
   const [dragId, setDragId] = useState<string | null>(null)
   const [hoverZone, setHoverZone] = useState<ClueBucket | null>(null)
 
-  const clues = useMemo(
-    () => shuffleClues(PLATFORM_CLUES[platform] || PLATFORM_CLUES.facebazar),
+  const clues = useMemo(() => {
+    if (customClues && customClues.length > 0) {
+      return shuffleClues(customClues.map((label, idx) => ({ id: `cc-${idx}`, label })))
+    }
+    return shuffleClues(PLATFORM_CLUES[platform] || PLATFORM_CLUES.facebazar)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [runId, platform]
-  )
+  }, [runId, platform, customClues?.join("|")])
 
   useEffect(() => {
     setAnswerMode(EASY_SORT_SCENARIOS.has(scenarioId) ? "sort" : "text")
@@ -193,87 +206,89 @@ export function VerdictModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
       onClick={() => !finishing && onClose()}
     >
       <div
-        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-2xl border border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] shadow-2xl p-4 sm:p-6 space-y-4"
+        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-2xl border border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] shadow-2xl p-3.5 sm:p-6 space-y-4 min-w-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-lg font-extrabold flex items-center gap-2 m-0">
-            <Scale className="size-5 text-[#FFD621]" />
-            Rozhodni a vysvětli proč
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <h3 className="text-base sm:text-lg font-extrabold flex items-center gap-2 m-0 min-w-0">
+            <Scale className="size-5 text-[#FFD621] shrink-0" />
+            <span className="truncate">Rozhodni a vysvětli proč</span>
           </h3>
           <button
             type="button"
             disabled={finishing}
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer shrink-0"
           >
             <X className="size-4" />
           </button>
         </div>
 
         {/* Mode toggle: Lehčí (přetahování znaků) vs Těžší (vlastní text) */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#070042]/80 border border-[#7F7FF0]/35 text-xs font-bold">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#070042]/80 border border-[#7F7FF0]/35 text-[11px] sm:text-xs font-bold">
           <button
             type="button"
             onClick={() => setAnswerMode("sort")}
-            className={`py-2 px-2 rounded-lg cursor-pointer transition flex items-center justify-center gap-1.5 ${
+            className={`py-2 px-2 rounded-lg cursor-pointer transition flex items-center justify-center gap-1 min-w-0 text-center ${
               answerMode === "sort"
                 ? "bg-[#7F7FF0] text-[#070042]"
                 : "text-[#EDEDFE]/75 hover:text-white"
             }`}
           >
-            <Sparkles className="size-3.5" /> Lehčí · Roztřídit znaky
+            <Sparkles className="size-3.5 shrink-0" />
+            <span className="truncate">Lehčí · Roztřídit znaky</span>
           </button>
           <button
             type="button"
             onClick={() => setAnswerMode("text")}
-            className={`py-2 px-2 rounded-lg cursor-pointer transition flex items-center justify-center gap-1.5 ${
+            className={`py-2 px-2 rounded-lg cursor-pointer transition flex items-center justify-center gap-1 min-w-0 text-center ${
               answerMode === "text"
                 ? "bg-[#FFD621] text-[#070042]"
                 : "text-[#EDEDFE]/75 hover:text-white"
             }`}
           >
-            <Type className="size-3.5" /> Těžší · Vlastní text
+            <Type className="size-3.5 shrink-0" />
+            <span className="truncate">Těžší · Vlastní text</span>
           </button>
         </div>
 
-        <form onSubmit={handleFormSubmit} className="space-y-4">
+        <form onSubmit={handleFormSubmit} className="space-y-4 min-w-0">
           {/* Verdict buttons */}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setPickedVerdict("scam")}
-              className={`p-3 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition ${
+              className={`p-2.5 sm:p-3 rounded-xl border-2 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer transition min-w-0 ${
                 pickedVerdict === "scam"
                   ? "border-red-500 bg-red-500/20 text-red-200 shadow-md"
                   : "border-[#7F7FF0]/30 bg-[#070042]/60 text-[#b8b8ea] hover:text-white"
               }`}
             >
-              <ShieldAlert className="size-5 text-red-400" />
-              Je to PODVOD
+              <ShieldAlert className="size-4 sm:size-5 text-red-400 shrink-0" />
+              <span className="truncate">Je to PODVOD</span>
             </button>
             <button
               type="button"
               onClick={() => setPickedVerdict("safe")}
-              className={`p-3 rounded-xl border-2 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition ${
+              className={`p-2.5 sm:p-3 rounded-xl border-2 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer transition min-w-0 ${
                 pickedVerdict === "safe"
                   ? "border-emerald-500 bg-emerald-500/20 text-emerald-200 shadow-md"
                   : "border-[#7F7FF0]/30 bg-[#070042]/60 text-[#b8b8ea] hover:text-white"
               }`}
             >
-              <ShieldCheck className="size-5 text-emerald-400" />
-              Je to LEGIT
+              <ShieldCheck className="size-4 sm:size-5 text-emerald-400 shrink-0" />
+              <span className="truncate">Je to LEGIT</span>
             </button>
           </div>
 
           {answerMode === "sort" ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-[#b8b8ea]">
+            <div className="space-y-3 min-w-0">
+              <div className="flex items-start justify-between gap-2 text-xs">
+                <span className="text-[#b8b8ea] break-words min-w-0">
                   Přetáhni znaky do rámečků níže — nebo na znak klikni a pak klikni na příslušný rámeček:
                 </span>
                 {sortedCount > 0 && (
@@ -298,7 +313,7 @@ export function VerdictModal({
                 }}
                 onDragLeave={() => setHoverZone(null)}
                 onDrop={(e) => handleDrop("pool", e)}
-                className={`rounded-xl border p-3 min-h-[56px] transition ${
+                className={`rounded-xl border p-2.5 sm:p-3 min-h-[56px] min-w-0 max-w-full overflow-hidden transition ${
                   hoverZone === "pool"
                     ? "border-[#7F7FF0] bg-[#7F7FF0]/15"
                     : "border-[#7F7FF0]/30 bg-[#070042]/65"
@@ -312,7 +327,7 @@ export function VerdictModal({
                     Všechny karty jsou roztříděné!
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5 sm:gap-2 min-w-0">
                     {poolClues.map((c) => {
                       const isSel = selectedClueId === c.id
                       return (
@@ -330,14 +345,14 @@ export function VerdictModal({
                             setDragId(null)
                             setHoverZone(null)
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs text-left cursor-grab active:cursor-grabbing select-none transition ${
+                          className={`inline-flex items-start gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs text-left max-w-full min-w-0 whitespace-normal break-words cursor-grab active:cursor-grabbing select-none transition ${
                             isSel
                               ? "border-[#FFD621] bg-[#7F7FF0]/35 text-white ring-2 ring-[#FFD621]/40"
                               : "border-[#7F7FF0]/45 bg-[#19126a] hover:bg-[#231a85] text-[#EDEDFE]"
                           }`}
                         >
-                          <GripVertical className="size-3.5 text-[#7F7FF0] shrink-0" />
-                          <span>{c.label}</span>
+                          <GripVertical className="size-3.5 text-[#7F7FF0] shrink-0 mt-0.5" />
+                          <span className="min-w-0 break-words">{c.label}</span>
                         </button>
                       )
                     })}
@@ -346,7 +361,7 @@ export function VerdictModal({
               </div>
 
               {/* 2 Dropzones: Podezřelé vs V pořádku */}
-              <div className="grid sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
                 <div
                   onClick={() => {
                     if (selectedClueId) moveClue(selectedClueId, "suspicious")
@@ -357,7 +372,7 @@ export function VerdictModal({
                   }}
                   onDragLeave={() => setHoverZone(null)}
                   onDrop={(e) => handleDrop("suspicious", e)}
-                  className={`rounded-xl border-2 border-dashed p-3 min-h-[116px] transition ${
+                  className={`rounded-xl border-2 border-dashed p-3 min-h-[104px] min-w-0 overflow-hidden transition ${
                     selectedClueId ? "cursor-pointer" : ""
                   } ${
                     hoverZone === "suspicious" || selectedClueId
@@ -365,12 +380,12 @@ export function VerdictModal({
                       : "border-red-500/45 bg-red-950/25"
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-red-300 flex items-center justify-between gap-1.5 mb-2">
-                    <span className="flex items-center gap-1.5">
-                      <Flag className="size-3.5" /> Podezřelé / Redflag ({suspiciousClues.length})
+                  <div className="text-xs font-extrabold text-red-300 flex items-center justify-between gap-1.5 mb-2 min-w-0">
+                    <span className="flex items-center gap-1.5 min-w-0 truncate">
+                      <Flag className="size-3.5 shrink-0" /> Podezřelé / Redflag ({suspiciousClues.length})
                     </span>
                     {selectedClueId && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/30 text-red-100">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/30 text-red-100 shrink-0">
                         + Klikni sem
                       </span>
                     )}
@@ -380,7 +395,7 @@ export function VerdictModal({
                       Sem přetáhni varovné znaky podvodu…
                     </div>
                   ) : (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-1.5 min-w-0">
                       {suspiciousClues.map((c) => (
                         <div
                           key={c.id}
@@ -394,10 +409,10 @@ export function VerdictModal({
                             setDragId(c.id)
                           }}
                           title="Klikni nebo přetáhni zpět pro odebrání"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/20 hover:bg-red-500/30 px-2.5 py-1 text-[11px] text-red-100 cursor-pointer"
+                          className="inline-flex items-start gap-1.5 rounded-lg border border-red-400/50 bg-red-500/20 hover:bg-red-500/30 px-2.5 py-1 text-[11px] text-red-100 cursor-pointer max-w-full min-w-0 whitespace-normal break-words"
                         >
-                          <span>{c.label}</span>
-                          <X className="size-3 text-red-200/80 shrink-0" />
+                          <span className="min-w-0 break-words">{c.label}</span>
+                          <X className="size-3 text-red-200/80 shrink-0 mt-0.5" />
                         </div>
                       ))}
                     </div>
@@ -414,7 +429,7 @@ export function VerdictModal({
                   }}
                   onDragLeave={() => setHoverZone(null)}
                   onDrop={(e) => handleDrop("legit", e)}
-                  className={`rounded-xl border-2 border-dashed p-3 min-h-[116px] transition ${
+                  className={`rounded-xl border-2 border-dashed p-3 min-h-[104px] min-w-0 overflow-hidden transition ${
                     selectedClueId ? "cursor-pointer" : ""
                   } ${
                     hoverZone === "legit" || selectedClueId
@@ -422,12 +437,12 @@ export function VerdictModal({
                       : "border-emerald-500/45 bg-emerald-950/25"
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-emerald-300 flex items-center justify-between gap-1.5 mb-2">
-                    <span className="flex items-center gap-1.5">
-                      <CheckCircle2 className="size-3.5" /> V pořádku / Legit ({legitClues.length})
+                  <div className="text-xs font-extrabold text-emerald-300 flex items-center justify-between gap-1.5 mb-2 min-w-0">
+                    <span className="flex items-center gap-1.5 min-w-0 truncate">
+                      <CheckCircle2 className="size-3.5 shrink-0" /> V pořádku / Legit ({legitClues.length})
                     </span>
                     {selectedClueId && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-100">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-100 shrink-0">
                         + Klikni sem
                       </span>
                     )}
@@ -437,7 +452,7 @@ export function VerdictModal({
                       Sem přetáhni důkazy poctivého chování…
                     </div>
                   ) : (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-1.5 min-w-0">
                       {legitClues.map((c) => (
                         <div
                           key={c.id}
@@ -451,10 +466,10 @@ export function VerdictModal({
                             setDragId(c.id)
                           }}
                           title="Klikni nebo přetáhni zpět pro odebrání"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 hover:bg-emerald-500/30 px-2.5 py-1 text-[11px] text-emerald-100 cursor-pointer"
+                          className="inline-flex items-start gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 hover:bg-emerald-500/30 px-2.5 py-1 text-[11px] text-emerald-100 cursor-pointer max-w-full min-w-0 whitespace-normal break-words"
                         >
-                          <span>{c.label}</span>
-                          <X className="size-3 text-emerald-200/80 shrink-0" />
+                          <span className="min-w-0 break-words">{c.label}</span>
+                          <X className="size-3 text-emerald-200/80 shrink-0 mt-0.5" />
                         </div>
                       ))}
                     </div>

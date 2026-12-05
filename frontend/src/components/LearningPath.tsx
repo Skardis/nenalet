@@ -64,7 +64,7 @@ export function LearningPath({
   let globalIdx = 0
 
   return (
-    <div className="max-w-2xl mx-auto space-y-7 pb-12">
+    <div className="max-w-2xl mx-auto space-y-7 pb-12 overflow-x-hidden px-1">
       <AicekWardrobeModal
         open={wardrobeOpen}
         userLevel={userLevel}
@@ -97,14 +97,17 @@ export function LearningPath({
       {units.map((unit) => {
         const doneCount = unit.nodes.filter((n) => n.completed).length
         const isFirst = unit.theme === "indigo"
+        const isRose = unit.theme === "rose" || unit.theme === "amber"
 
         return (
           <section key={unit.id} className="space-y-8">
             {/* Unit Banner in Coolors Palette */}
             <div
-              className={`rounded-2xl p-5 border-b-4 shadow-xl flex items-center justify-between gap-4 ${
+              className={`rounded-2xl p-4 sm:p-5 border-b-4 shadow-xl flex items-center justify-between gap-3 sm:gap-4 ${
                 isFirst
                   ? "bg-gradient-to-r from-[#5454cc] via-[#7F7FF0] to-[#6363dc] border-[#373799] text-[#070042]"
+                  : isRose
+                  ? "bg-gradient-to-r from-[#1e295e] via-[#1d4ed8] to-[#0f3d7a] border-[#38bdf8] text-[#EDEDFE] border border-sky-400/45"
                   : "bg-gradient-to-r from-[#140d66] via-[#261e8c] to-[#1a1373] border-[#7F7FF0] text-[#EDEDFE] border border-[#7F7FF0]/45"
               }`}
             >

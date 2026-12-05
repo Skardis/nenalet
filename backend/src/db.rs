@@ -102,6 +102,7 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
             id TEXT PRIMARY KEY,
             seq BIGINT NOT NULL,
             run_id TEXT NOT NULL,
+            contact_id TEXT,
             role TEXT NOT NULL,
             content TEXT NOT NULL,
             tactic TEXT,
@@ -117,6 +118,82 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
             score BIGINT NOT NULL DEFAULT 100,
             completed_at TEXT NOT NULL,
             PRIMARY KEY (user_id, lesson_id)
+        )
+        "#,
+        r#"
+        CREATE TABLE IF NOT EXISTS cms_units (
+            id TEXT PRIMARY KEY,
+            number BIGINT NOT NULL,
+            title TEXT NOT NULL,
+            subtitle TEXT NOT NULL,
+            theme TEXT NOT NULL DEFAULT 'indigo'
+        )
+        "#,
+        r#"
+        CREATE TABLE IF NOT EXISTS cms_themes (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            tagline TEXT NOT NULL,
+            layout_style TEXT NOT NULL DEFAULT 'messenger',
+            frame_border TEXT NOT NULL,
+            header_bg TEXT NOT NULL,
+            chat_bg TEXT NOT NULL,
+            bubble_other TEXT NOT NULL,
+            bubble_user TEXT NOT NULL,
+            accent_color TEXT NOT NULL,
+            badge_text TEXT NOT NULL
+        )
+        "#,
+        r#"
+        CREATE TABLE IF NOT EXISTS cms_items (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            legit_price TEXT NOT NULL,
+            scam_price TEXT NOT NULL,
+            condition TEXT NOT NULL,
+            description TEXT NOT NULL,
+            city TEXT NOT NULL,
+            emoji_icon TEXT NOT NULL,
+            legit_photo_url TEXT NOT NULL,
+            scam_photo_url TEXT NOT NULL,
+            proof_photo_url TEXT NOT NULL
+        )
+        "#,
+        r#"
+        CREATE TABLE IF NOT EXISTS cms_scenarios (
+            id TEXT PRIMARY KEY,
+            unit_id TEXT NOT NULL,
+            sort_order BIGINT NOT NULL DEFAULT 0,
+            title TEXT NOT NULL,
+            subtitle TEXT NOT NULL,
+            platform TEXT NOT NULL,
+            platform_display TEXT NOT NULL,
+            difficulty TEXT NOT NULL DEFAULT 'Střední',
+            base_xp BIGINT NOT NULL DEFAULT 160,
+            scam_chance_pct BIGINT NOT NULL DEFAULT 60,
+            uses_items BIGINT NOT NULL DEFAULT 0,
+            contact_name_scam TEXT NOT NULL,
+            contact_name_legit TEXT NOT NULL,
+            opening_scam TEXT NOT NULL,
+            opening_legit TEXT NOT NULL,
+            scam_prompt TEXT NOT NULL,
+            legit_prompt TEXT NOT NULL,
+            learning_tip_scam TEXT NOT NULL,
+            learning_tip_legit TEXT NOT NULL,
+            red_flags_json TEXT NOT NULL DEFAULT '[]',
+            safe_signs_json TEXT NOT NULL DEFAULT '[]',
+            clues_json TEXT NOT NULL DEFAULT '[]',
+            side_contacts_json TEXT NOT NULL DEFAULT '[]',
+            is_custom BIGINT NOT NULL DEFAULT 0,
+            enabled BIGINT NOT NULL DEFAULT 1
+        )
+        "#,
+        r#"
+        CREATE TABLE IF NOT EXISTS cms_media (
+            id TEXT PRIMARY KEY,
+            content_type TEXT NOT NULL,
+            data_base64 TEXT NOT NULL,
+            created_at TEXT NOT NULL
         )
         "#,
     ];
@@ -138,6 +215,7 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
         "ALTER TABLE runs ADD COLUMN hints_used BIGINT NOT NULL DEFAULT 0",
         "ALTER TABLE runs ADD COLUMN analysis_json TEXT NOT NULL DEFAULT '{}'",
         "ALTER TABLE messages ADD COLUMN seq BIGINT NOT NULL DEFAULT 0",
+        "ALTER TABLE messages ADD COLUMN contact_id TEXT",
     ];
     for sql in alters {
         let _ = sqlx::query(sql).execute(&pool).await;

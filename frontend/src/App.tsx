@@ -12,6 +12,8 @@ import { LessonView } from "@/components/LessonView"
 import { ChatView } from "@/components/ChatView"
 import { ResultXRayView } from "@/components/ResultXRayView"
 import { TeacherDashboard } from "@/components/TeacherDashboard"
+import { AdminPanel } from "@/components/AdminPanel"
+import { syncAicekSkinAccess } from "@/lib/aicekSkins"
 import {
   api,
   type ActiveRunSession,
@@ -34,6 +36,13 @@ function isUnlockUrlActive(): boolean {
   return path.endsWith("/unlock") || hash.endsWith("/unlock") || query.has("unlock")
 }
 
+function isAdminUrlActive(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, "").toLowerCase()
+  const hash = window.location.hash.replace(/\/+$/, "").toLowerCase()
+  const query = new URLSearchParams(window.location.search)
+  return path.endsWith("/admin") || hash.endsWith("/admin") || query.has("admin")
+}
+
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [token, setToken] = useState<string | null>(null)
@@ -41,15 +50,23 @@ export default function App() {
   const [units, setUnits] = useState<PathUnit[]>([])
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
   const [demoUnlockAll, setDemoUnlockAll] = useState<boolean>(() => isUnlockUrlActive())
+  const [adminOpen, setAdminOpen] = useState<boolean>(() => isAdminUrlActive())
   const [startingNodeId, setStartingNodeId] = useState<string | null>(null)
 
   useEffect(() => {
-    const syncUnlock = () => setDemoUnlockAll(isUnlockUrlActive())
-    window.addEventListener("popstate", syncUnlock)
-    window.addEventListener("hashchange", syncUnlock)
+    syncAicekSkinAccess(user?.id ?? null, user?.level ?? 1, demoUnlockAll)
+  }, [user?.id, user?.level, demoUnlockAll])
+
+  useEffect(() => {
+    const syncUrls = () => {
+      setDemoUnlockAll(isUnlockUrlActive())
+      setAdminOpen(isAdminUrlActive())
+    }
+    window.addEventListener("popstate", syncUrls)
+    window.addEventListener("hashchange", syncUrls)
     return () => {
-      window.removeEventListener("popstate", syncUnlock)
-      window.removeEventListener("hashchange", syncUnlock)
+      window.removeEventListener("popstate", syncUrls)
+      window.removeEventListener("hashchange", syncUrls)
     }
   }, [])
 
@@ -176,6 +193,28 @@ export default function App() {
     refreshData(result.user.id, token)
   }
 
+  if (adminOpen) {
+    return (
+      <AdminPanel
+        onBack={() => {
+          setAdminOpen(false)
+          if (window.location.pathname.toLowerCase().endsWith("/admin")) {
+            window.history.pushState({}, "", import.meta.env.BASE_URL || "/")
+          } else if (window.location.hash.toLowerCase().endsWith("/admin")) {
+            window.location.hash = ""
+          } else {
+            const url = new URL(window.location.href)
+            url.searchParams.delete("admin")
+            window.history.replaceState({}, "", url.toString())
+          }
+          if (user && user.role !== "teacher") {
+            refreshData(user.id, token)
+          }
+        }}
+      />
+    )
+  }
+
   if (!user) {
     return (
       <LandingPage
@@ -215,7 +254,7 @@ export default function App() {
   )
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.18),_#070042_60%)] text-[#EDEDFE]">
+    <div className="min-h-screen overflow-x-hidden bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.18),_#070042_60%)] text-[#EDEDFE]">
       {/* Top Navbar with integrated compact Level & XP bar */}
       <header className="sticky top-0 z-20 border-b border-[#7F7FF0]/30 bg-[#070042]/90 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-3">

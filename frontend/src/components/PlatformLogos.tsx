@@ -45,6 +45,23 @@ export const PLATFORM_META: Record<
     accentText: "text-emerald-400",
     pillClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
   },
+  banka: {
+    name: "Banka / SMS",
+    tagline: "Bezpečnostní upozornění",
+    accentText: "text-sky-300",
+    pillClass: "bg-sky-600/20 text-sky-200 border-sky-400/50",
+  },
+}
+
+export function getPlatformMeta(platform: string, displayName?: string | null) {
+  const known = PLATFORM_META[platform]
+  if (known) return known
+  return {
+    name: displayName?.trim() || platform || "Chat",
+    tagline: "Vlastní platforma",
+    accentText: "text-[#9d9df8]",
+    pillClass: "bg-[#7F7FF0]/20 text-[#EDEDFE] border-[#7F7FF0]/50",
+  }
 }
 
 export function PlatformLogo({
@@ -143,5 +160,38 @@ export function PlatformLogo({
           <path d="M25 16 L19.5 24.5 H24 L22.5 31 L28.5 22.5 H24 Z" fill="#16a34a" />
         </svg>
       )
+    case "banka":
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-label="Banka / Policie logo">
+          <rect width="48" height="48" rx="14" fill="#0f3d7a" stroke="#38bdf8" strokeWidth="1.5" />
+          <path
+            d="M24 10 L35 15 V23 C35 30.2 30.2 35.8 24 38 C17.8 35.8 13 30.2 13 23 V15 Z"
+            fill="#1e5bb5"
+            stroke="#e0f2fe"
+            strokeWidth="2.2"
+          />
+          <rect x="19" y="21" width="10" height="8" rx="2" fill="#FFD621" />
+          <path d="M21.5 21 V18.5 C21.5 17 26.5 17 26.5 18.5 V21" fill="none" stroke="#e0f2fe" strokeWidth="2.2" />
+        </svg>
+      )
+    default: {
+      const initials = (platform || "CH").slice(0, 2).toUpperCase()
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-label={`${platform} logo`}>
+          <rect width="48" height="48" rx="14" fill="#3730a3" stroke="#818cf8" strokeWidth="1.5" />
+          <text
+            x="24"
+            y="30"
+            textAnchor="middle"
+            fontFamily="system-ui, sans-serif"
+            fontWeight="900"
+            fontSize="16"
+            fill="#EDEDFE"
+          >
+            {initials}
+          </text>
+        </svg>
+      )
+    }
   }
 }

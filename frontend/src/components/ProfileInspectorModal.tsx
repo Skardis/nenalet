@@ -1,5 +1,5 @@
 import { Calendar, MapPin, X, Activity } from "lucide-react"
-import { PlatformLogo, PLATFORM_META } from "@/components/PlatformLogos"
+import { getPlatformMeta, PlatformLogo } from "@/components/PlatformLogos"
 import type { ParodyPlatform, ProfileCard } from "@/lib/api"
 
 interface Props {
@@ -9,18 +9,20 @@ interface Props {
   onClose: () => void
 }
 
-const BANNER_STYLE: Record<ParodyPlatform, string> = {
+const BANNER_STYLE: Record<string, string> = {
   facebazar: "from-[#1877F2] to-sky-700",
   vintex: "from-[#007782] to-teal-700",
   diecord: "from-[#5865F2] to-indigo-800",
   instakram: "from-amber-500 via-pink-600 to-purple-700",
   stream: "from-[#171a21] to-[#2a475e]",
   whatzapp: "from-emerald-600 to-teal-800",
+  banka: "from-sky-800 to-indigo-950",
 }
 
 export function ProfileInspectorModal({ platform, profile, open, onClose }: Props) {
   if (!open) return null
-  const meta = PLATFORM_META[platform]
+  const meta = getPlatformMeta(platform)
+  const bannerGrad = BANNER_STYLE[platform] || "from-indigo-700 to-purple-900"
 
   return (
     <div
@@ -32,7 +34,7 @@ export function ProfileInspectorModal({ platform, profile, open, onClose }: Prop
         onClick={(e) => e.stopPropagation()}
       >
         {/* Platform Banner */}
-        <div className={`h-24 bg-gradient-to-r ${BANNER_STYLE[platform]} relative p-4 flex justify-between items-start`}>
+        <div className={`h-24 bg-gradient-to-r ${bannerGrad} relative p-4 flex justify-between items-start`}>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-bold text-white">
             <PlatformLogo platform={platform} className="size-4 rounded" />
             Profil na {meta.name}

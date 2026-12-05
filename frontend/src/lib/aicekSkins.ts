@@ -52,8 +52,16 @@ export const AICEK_SKINS: AicekSkinMeta[] = [
   { id: "crown", name: "Zlatá koruna", unlockLevel: 20, description: "Nejvyšší trofej pro Anti-Scam Legendy" },
 ]
 
-const SKIN_STORAGE_KEY = "nenalet_aicek_skin_v1"
+const SKIN_STORAGE_PREFIX = "nenalet_aicek_skin_v2_"
 const SKIN_EVENT_NAME = "nenalet-aicek-skin-changed"
+
+let activeUserId: string | null = null
+let activeUserLevel = 1
+let activeDemoUnlock = false
+
+function storageKeyForUser(uid: string | null): string {
+  return `${SKIN_STORAGE_PREFIX}${uid || "anon"}`
+}
 
 export function getSkinById(id: string | null | undefined): AicekSkinMeta {
   return AICEK_SKINS.find((s) => s.id === id) || AICEK_SKINS[0]
@@ -63,11 +71,18 @@ export function getSkinUnlockedAtLevel(level: number): AicekSkinMeta | undefined
   return AICEK_SKINS.find((s) => s.unlockLevel === level && s.id !== "default")
 }
 
+export function isSkinUnlocked(id: AicekSkinId): boolean {
+  if (activeDemoUnlock) return true
+  return activeUserLevel >= getSkinById(id).unlockLevel
+}
+
 export function getEquippedAicekSkin(): AicekSkinId {
+  if (!activeUserId) return "default"
   try {
-    const raw = localStorage.getItem(SKIN_STORAGE_KEY)
+    const raw = localStorage.getItem(storageKeyForUser(activeUserId))
     if (raw && AICEK_SKINS.some((s) => s.id === raw)) {
-      return raw as AicekSkinId
+      const candidate = raw as AicekSkinId
+      return isSkinUnlocked(candidate) ? candidate : "default"
     }
   } catch {
     // ignore storage errors
@@ -76,12 +91,23 @@ export function getEquippedAicekSkin(): AicekSkinId {
 }
 
 export function setEquippedAicekSkin(id: AicekSkinId) {
-  try {
-    localStorage.setItem(SKIN_STORAGE_KEY, id)
-  } catch {
-    // ignore storage errors
+  const safeId: AicekSkinId = isSkinUnlocked(id) ? id : "default"
+  if (activeUserId) {
+    try {
+      localStorage.setItem(storageKeyForUser(activeUserId), safeId)
+    } catch {
+      // ignore storage errors
+    }
   }
-  window.dispatchEvent(new CustomEvent<AicekSkinId>(SKIN_EVENT_NAME, { detail: id }))
+  window.dispatchEvent(new CustomEvent<AicekSkinId>(SKIN_EVENT_NAME, { detail: safeId }))
+}
+
+export function syncAicekSkinAccess(userId: string | null, userLevel: number, demoUnlockAll: boolean) {
+  activeUserId = userId
+  activeUserLevel = Math.max(1, userLevel || 1)
+  activeDemoUnlock = demoUnlockAll
+  const effective = getEquippedAicekSkin()
+  window.dispatchEvent(new CustomEvent<AicekSkinId>(SKIN_EVENT_NAME, { detail: effective }))
 }
 
 export function useEquippedAicekSkin(): AicekSkinId {
@@ -90,12 +116,14 @@ export function useEquippedAicekSkin(): AicekSkinId {
   useEffect(() => {
     const onCustom = (e: Event) => {
       const detail = (e as CustomEvent<AicekSkinId>).detail
-      setSkin(detail || getEquippedAicekSkin())
-    }
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === SKIN_STORAGE_KEY) {
+      if (detail && isSkinUnlocked(detail)) {
+        setSkin(detail)
+      } else {
         setSkin(getEquippedAicekSkin())
       }
+    }
+    const onStorage = () => {
+      setSkin(getEquippedAicekSkin())
     }
     window.addEventListener(SKIN_EVENT_NAME, onCustom)
     window.addEventListener("storage", onStorage)

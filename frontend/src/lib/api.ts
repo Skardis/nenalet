@@ -27,6 +27,9 @@ export function resolveMediaUrl(url: string): string {
   if (url.startsWith("data:") || url.startsWith("http://") || url.startsWith("https://")) {
     return url
   }
+  if (url.startsWith("/api/media/")) {
+    return `${API_ORIGIN}${url}`
+  }
   const clean = url.replace(/^\/+/, "")
   return `${import.meta.env.BASE_URL}${clean}`
 }
@@ -153,6 +156,7 @@ export interface ChatMessage {
   tactic?: string | null
   danger_note?: string | null
   image?: PhotoAttachment | null
+  contact_id?: string | null
   created_at: string
 }
 
@@ -177,7 +181,95 @@ export interface Lesson {
   slides: LessonSlide[]
 }
 
-export type ParodyPlatform = "facebazar" | "vintex" | "diecord" | "instakram" | "stream" | "whatzapp"
+export type ParodyPlatform =
+  | "facebazar"
+  | "vintex"
+  | "diecord"
+  | "instakram"
+  | "stream"
+  | "whatzapp"
+  | "banka"
+  | (string & {})
+
+export interface SideContactPublic {
+  id: string
+  name: string
+  role_label: string
+  avatar: string
+  status: string
+  quick_replies: string[]
+}
+
+export interface CmsTheme {
+  id: string
+  name: string
+  tagline: string
+  layout_style: string
+  frame_border: string
+  header_bg: string
+  chat_bg: string
+  bubble_other: string
+  bubble_user: string
+  accent_color: string
+  badge_text: string
+}
+
+export interface CmsUnit {
+  id: string
+  number: number
+  title: string
+  subtitle: string
+  theme: string
+}
+
+export interface CmsItem {
+  id: string
+  name: string
+  legit_price: string
+  scam_price: string
+  condition: string
+  description: string
+  city: string
+  emoji_icon: string
+  legit_photo_url: string
+  scam_photo_url: string
+  proof_photo_url: string
+}
+
+export interface CmsScenario {
+  id: string
+  unit_id: string
+  sort_order: number
+  title: string
+  subtitle: string
+  platform: string
+  platform_display: string
+  difficulty: string
+  base_xp: number
+  scam_chance_pct: number
+  uses_items: number
+  contact_name_scam: string
+  contact_name_legit: string
+  opening_scam: string
+  opening_legit: string
+  scam_prompt: string
+  legit_prompt: string
+  learning_tip_scam: string
+  learning_tip_legit: string
+  red_flags_json: string
+  safe_signs_json: string
+  clues_json: string
+  side_contacts_json: string
+  is_custom: number
+  enabled: number
+}
+
+export interface AdminState {
+  units: CmsUnit[]
+  themes: CmsTheme[]
+  items: CmsItem[]
+  scenarios: CmsScenario[]
+}
 
 export interface PathNode {
   id: string
@@ -200,7 +292,7 @@ export interface PathUnit {
   number: number
   title: string
   subtitle: string
-  theme: "indigo" | "emerald"
+  theme: string
   nodes: PathNode[]
 }
 
@@ -217,6 +309,9 @@ export interface ActiveRunSession {
   profile: ProfileCard
   briefing: string
   listing?: ListingCard | null
+  custom_clues?: string[]
+  side_contacts?: SideContactPublic[]
+  quick_replies?: string[]
   messages: ChatMessage[]
 }
 
@@ -274,6 +369,22 @@ async function request<T>(path: string, init?: RequestInit, token?: string | nul
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     throw new Error(data.error || `Chyba serveru (${res.status})`)
+  }
+  return data as T
+}
+
+async function adminRequest<T>(path: string, secret: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Admin-Secret": secret,
+      ...(init?.headers as Record<string, string> | undefined),
+    },
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(data.error || `Admin chyba (${res.status})`)
   }
   return data as T
 }
@@ -364,17 +475,18 @@ export const api = {
           body: JSON.stringify({ user_id: userId, scenario_id: scenarioId }),
         }),
 
-  sendMessage: (runId: string, content: string) =>
+  sendMessage: (runId: string, content: string, contactId?: string | null) =>
     USE_STATIC
-      ? staticEngine.sendMessage(runId, content)
+      ? staticEngine.sendMessage(runId, content, contactId)
       : request<{
           auto_finished: boolean
           used_fallback: boolean
           messages?: ChatMessage[]
+          quick_replies?: string[]
           result?: RunResult
         }>(`/runs/${runId}/message`, {
           method: "POST",
-          body: JSON.stringify({ content }),
+          body: JSON.stringify({ content, contact_id: contactId || undefined }),
         }),
 
   requestHint: (runId: string) =>
@@ -441,4 +553,38 @@ export const api = {
       undefined,
       token
     ),
+
+  getThemes: () =>
+    USE_STATIC
+      ? Promise.resolve([] as CmsTheme[])
+      : request<CmsTheme[]>("/themes"),
+
+  admin: {
+    verify: (secret: string) => adminRequest<{ ok: boolean }>("/admin/verify", secret),
+    getState: (secret: string) => adminRequest<AdminState>("/admin/state", secret),
+    upsertUnit: (secret: string, unit: CmsUnit) =>
+      adminRequest<CmsUnit>("/admin/units", secret, { method: "POST", body: JSON.stringify(unit) }),
+    deleteUnit: (secret: string, id: string) =>
+      adminRequest<{ ok: boolean }>(`/admin/units/${id}`, secret, { method: "DELETE" }),
+    upsertTheme: (secret: string, theme: CmsTheme) =>
+      adminRequest<CmsTheme>("/admin/themes", secret, { method: "POST", body: JSON.stringify(theme) }),
+    deleteTheme: (secret: string, id: string) =>
+      adminRequest<{ ok: boolean }>(`/admin/themes/${id}`, secret, { method: "DELETE" }),
+    upsertItem: (secret: string, item: CmsItem) =>
+      adminRequest<CmsItem>("/admin/items", secret, { method: "POST", body: JSON.stringify(item) }),
+    deleteItem: (secret: string, id: string) =>
+      adminRequest<{ ok: boolean }>(`/admin/items/${id}`, secret, { method: "DELETE" }),
+    upsertScenario: (secret: string, sc: CmsScenario) =>
+      adminRequest<CmsScenario>("/admin/scenarios", secret, {
+        method: "POST",
+        body: JSON.stringify(sc),
+      }),
+    deleteScenario: (secret: string, id: string) =>
+      adminRequest<{ ok: boolean }>(`/admin/scenarios/${id}`, secret, { method: "DELETE" }),
+    uploadMedia: (secret: string, content_type: string, data_base64: string) =>
+      adminRequest<{ id: string; url: string }>("/admin/media", secret, {
+        method: "POST",
+        body: JSON.stringify({ content_type, data_base64 }),
+      }),
+  },
 }

@@ -160,6 +160,45 @@ const INTERACTIVE_EXAMPLES: Record<string, InteractiveExample> = {
     ],
     suffix: "",
   },
+  "l4-s1": {
+    sender: "Příchozí SMS · BankaBohemia (+420 800 123 456)",
+    prefix: "",
+    hotspots: [
+      {
+        label: "Spoofing čísla",
+        snippet: "BankaBohemia (+420 800 123 456)",
+        tip: "Útočník umí pomocí tzv. spoofingu napodobit skutečné číslo banky i policie — SMS dokonce spadne do stejného vlákna! Nikdy proto nevěř jen zobrazenému číslu.",
+      },
+      {
+        label: "Falešný úvěr",
+        snippet: "Na váš účet byl schválen úvěr 80 000 Kč z Brna.",
+        tip: "Vyvolá okamžitou paniku! Cílem je vyděsit tě tak, abys bez přemýšlení poslouchal(a) další pokyny podvodníka.",
+      },
+      {
+        label: "Návnada na falešného policistu",
+        snippet: "Vyčkejte na hovor kpt. Nováka z PČR.",
+        tip: "Klasická kombinace „Banka × Policie“: nejdřív zavolá ‚bankéř‘, pak ‚kriminalista‘, aby vypadali maximálně důvěryhodně. Vždy hovor polož a sám zavolej na číslo ze zadní strany karty!",
+      },
+    ],
+    suffix: "",
+  },
+  "l4-s2": {
+    sender: "Hlasový hovor · „kpt. Novák (PČR)“",
+    prefix: "Případ je přísně tajný! ",
+    hotspots: [
+      {
+        label: "Izolace od rodičů",
+        snippet: "Nikomu to neříkejte, ani rodičům!",
+        tip: "Skutečná banka ani Policie ČR ti NIKDY nezakážou poradit se s rodiči nebo přijít osobně na pobočku. Zákaz tajemství = 100% podvod!",
+      },
+      {
+        label: "Falešný „bezpečný účet“",
+        snippet: "převeďte úspory na chráněný účet ČNB nebo vložte hotovost do bitcoinmatu!",
+        tip: "Žádný ‚bezpečný účet ČNB‘ pro přesun tvých peněz neexistuje! Jakmile peníze odešleš nebo vložíš do bitcoinmatu, jdou rovnou útočníkovi.",
+      },
+    ],
+    suffix: "",
+  },
 }
 
 interface ShuffledOption {
@@ -403,30 +442,30 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
   }
 
   return (
-    <div className="max-w-2xl mx-auto py-4 space-y-5">
-      <div className="flex items-center gap-4">
+    <div className="max-w-2xl mx-auto py-4 space-y-5 min-w-0 max-w-full overflow-x-hidden px-1">
+      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
         <button
           type="button"
           onClick={onClose}
-          className="p-2 rounded-xl hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
+          className="p-2 rounded-xl hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
           title="Zavřít kurz"
         >
           <X className="size-5" />
         </button>
-        <Progress value={progress} className="h-3.5 flex-1" />
+        <Progress value={progress} className="h-3.5 flex-1 min-w-0" />
         <Badge variant="warning" className="shrink-0">
           +{lesson.xp_reward} XP
         </Badge>
       </div>
 
-      <Card className="border-[#7F7FF0]/45 bg-[#100956] shadow-2xl">
-        <CardContent className="p-5 sm:p-7 space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="size-12 rounded-2xl bg-[#19126a] border border-[#7F7FF0]/45 flex items-center justify-center shrink-0">
+      <Card className="border-[#7F7FF0]/45 bg-[#100956] shadow-2xl overflow-hidden">
+        <CardContent className="p-4 sm:p-7 space-y-5 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="size-11 sm:size-12 rounded-2xl bg-[#19126a] border border-[#7F7FF0]/45 flex items-center justify-center shrink-0">
               <LessonHeaderIcon icon={lesson.icon} />
             </div>
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#FFD621]">
+            <div className="min-w-0">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#FFD621] break-words">
                 {slide.kind === "info"
                   ? "Interaktivní rozbor"
                   : slide.kind === "practice"
@@ -434,22 +473,22 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                   : "Rychlý kvíz"}{" "}
                 · {index + 1}/{slides.length}
               </div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#EDEDFE]">{slide.title}</h2>
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#EDEDFE] break-words">{slide.title}</h2>
             </div>
           </div>
 
           {/* Interactive Flying Aiček Walkthrough (no skip button!) */}
           {slide.kind === "info" && interactiveExample ? (
-            <div className="space-y-3" ref={railRef}>
-              <div className="rounded-2xl border border-[#7F7FF0]/40 bg-[#070042]/80 p-4 space-y-3 shadow-inner">
-                <div className="flex items-center justify-between text-[11px] text-[#b8b8ea]">
-                  <span className="font-bold text-[#EDEDFE]">{interactiveExample.sender}</span>
+            <div className="space-y-3 min-w-0" ref={railRef}>
+              <div className="rounded-2xl border border-[#7F7FF0]/40 bg-[#070042]/80 p-3.5 sm:p-4 space-y-3 shadow-inner min-w-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-[#b8b8ea]">
+                  <span className="font-bold text-[#EDEDFE] break-words">{interactiveExample.sender}</span>
                   <span className="flex items-center gap-1 text-[#FFD621]">
-                    <MousePointerClick className="size-3.5" /> Klikni na stopu nebo použij Další stopa
+                    <MousePointerClick className="size-3.5 shrink-0" /> Klikni na stopu nebo použij Další stopa
                   </span>
                 </div>
 
-                <div className="rounded-xl bg-[#140d66]/90 border border-[#7F7FF0]/35 p-3.5 text-sm leading-loose text-[#EDEDFE]">
+                <div className="rounded-xl bg-[#140d66]/90 border border-[#7F7FF0]/35 p-3 sm:p-3.5 text-sm leading-loose text-[#EDEDFE] break-words">
                   <span>{interactiveExample.prefix}</span>
                   {interactiveExample.hotspots.map((spot, idx) => {
                     const isActive = idx === hotspotIdx
@@ -461,9 +500,9 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                         }}
                         type="button"
                         onClick={() => setHotspotIdx(idx)}
-                        className={`inline mx-1 px-2.5 py-0.5 rounded-lg font-bold transition-all cursor-pointer border ${
+                        className={`inline max-w-full whitespace-normal break-words text-left mx-1 px-2.5 py-0.5 rounded-lg font-bold transition-all cursor-pointer border ${
                           isActive
-                            ? "bg-[#FFD621] border-[#fff2a8] text-[#070042] ring-2 ring-[#FFD621]/50 scale-105 shadow-lg"
+                            ? "bg-[#FFD621] border-[#fff2a8] text-[#070042] ring-2 ring-[#FFD621]/50 shadow-lg"
                             : idx < hotspotIdx
                             ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]"
                             : "bg-rose-500/20 border-rose-400/50 text-rose-200 hover:bg-rose-500/30"

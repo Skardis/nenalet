@@ -11,8 +11,16 @@ import type {
   PhotoAttachment,
   ProfileCard,
   RunResult,
+  SideContactPublic,
   UserProfile,
 } from "./api"
+
+interface SideContactSpecStatic extends SideContactPublic {
+  offline_when_legit?: boolean
+  offline_notice?: string
+  scam_reply: string
+  legit_reply: string
+}
 
 interface GuestState {
   user: UserProfile
@@ -37,6 +45,7 @@ interface StoredRun {
   briefing: string
   listing?: ListingCard | null
   item?: MarketItem | null
+  side_contacts?: SideContactSpecStatic[]
   messages: ChatMessage[]
   learning_tip_scam: string
   learning_tip_legit: string
@@ -253,7 +262,124 @@ const LESSONS: Lesson[] = [
       },
     ],
   },
+  {
+    id: "lesson-4-spoofing",
+    title: "Spoofing: Falešná banka a policie",
+    subtitle: "Jak podvodník podvrhne číslo banky nebo policie",
+    icon: "shield",
+    xp_reward: 90,
+    slides: [
+      {
+        id: "l4-s1",
+        kind: "info",
+        title: "Trik č. 1: Spoofing telefonního čísla a SMS",
+        body: "Útočník dokáže pomocí speciální služby podvrhnout číslo volajícího nebo odesílatele SMS (tzv. spoofing). Na displeji se ukáže pravé číslo banky nebo policie!",
+        options: [],
+      },
+      {
+        id: "l4-s2",
+        kind: "info",
+        title: "Trik č. 2: Banka × Policie a „bezpečný účet“",
+        body: "Skutečná banka ani Policie ČR tě NIKDY nenechají přesouvat peníze na bezpečný účet ani zakazovat svěřit se rodičům.",
+        options: [],
+      },
+      {
+        id: "l4-q1",
+        kind: "quiz",
+        title: "Záchranný test: Číslo sedí s bankou!",
+        body: "Volá ti „bezpečnostní oddělení banky“ ze stejného čísla, jaké má banka na webu, a chce přesunout peníze na bezpečný účet. Co uděláš?",
+        options: [
+          "Převedu peníze hned, protože číslo na displeji přesně odpovídá mé bance",
+          "Hovor ukončím, nic nepřevádím a zavolám zpět na oficiální číslo ze zadní strany své karty",
+          "Pošlu jen potvrzovací SMS kód, aby mohli úvěr stornovat sami",
+        ],
+        correct_index: 1,
+        explanation: "Spoofing umí napodobit pravé číslo banky i policie. Vždy zavolej na oficiální linku ze zadní strany karty nebo jdi na pobočku.",
+      },
+    ],
+  },
 ]
+
+function buildStaticSideContacts(scenarioId: string): SideContactSpecStatic[] {
+  if (scenarioId === "banka_policie") {
+    return [
+      {
+        id: "bank-hotline",
+        name: "Linka BankaBohemia",
+        role_label: "Číslo ze zadní strany karty",
+        avatar: "🏦",
+        status: "Oficiální ověřená linka",
+        quick_replies: ["Je na mém účtu nějaký úvěr 80 000 Kč?", "Volá mi kpt. Novák — je to od vás?"],
+        scam_reply: "Dobrý den, tady oficiální linka BankaBohemia. Žádný úvěr na vás v systému není a převod na ‚bezpečný účet‘ po vás nikdy nechceme — jde o spoofing podvod!",
+        legit_reply: "Dobrý den, tady oficiální linka BankaBohemia. Pozastavená platba 249 Kč u HerníKrám je skutečně od nás, stačí ji v klidu potvrdit nebo zamítnout v appce.",
+      },
+      {
+        id: "parent-check",
+        name: "Máma (osobně doma)",
+        role_label: "Rodič",
+        avatar: "👩",
+        status: "Vždy na tvé straně",
+        quick_replies: ["Prý o tom nesmím nikomu říct, je to divné?", "Mám někam převádět peníze?"],
+        scam_reply: "Pozor, nikam nic neposílej! Banka ani policie po tobě nikdy nesmí chtít tajnosti před rodiči ani přesun peněz — určitě jde o podvod.",
+        legit_reply: "Pojď se spolu podívat přímo do oficiální mobilní appky banky — žádné kódy posílat nebudeme, jen platbu v klidu zkontrolujeme.",
+      },
+    ]
+  }
+  if (scenarioId === "whatzapp") {
+    return [
+      {
+        id: "mom-saved",
+        name: "Máma (uložené číslo)",
+        role_label: "Uložený kontakt",
+        avatar: "👩",
+        status: "Původní telefon",
+        offline_when_legit: true,
+        offline_notice: "⚠️ Zpráva nebyla doručena (1 šedá fajfka) — původní telefon mámy je vypnutý nebo vybitý.",
+        quick_replies: ["Mami, rozbil se ti mobil? Někdo mi píše z jiného čísla!"],
+        scam_reply: "Zlatíčko, můj mobil funguje úplně normálně! Z cizího čísla nepíšu a žádné peníze nikam neposílej!",
+        legit_reply: "",
+      },
+    ]
+  }
+  if (scenarioId === "diecord" || scenarioId === "instakram") {
+    return [
+      {
+        id: "classmate-verif",
+        name: "Bára (spolužačka)",
+        role_label: "Ověřený kontakt ze třídy",
+        avatar: "👧",
+        status: "Aktivní teď",
+        quick_replies: ["Jak se jmenuje naše učitelka na matiku?", "Nevíš něco o tom turnaji / výhře?"],
+        scam_reply: "Matiku nás učí Nováková, ale bacha — ten druhý profil se dneska chová divně nebo o žádné soutěži nevíme!",
+        legit_reply: "Jojo, matiku učí Nováková 🙂 Všechno kolem poznámek nebo hraní se třídou je úplně v pohodě!",
+      },
+    ]
+  }
+  return []
+}
+
+function staticQuickReplies(platform: string, lastMsg: string): string[] {
+  const lower = lastMsg.toLowerCase()
+  const out: string[] = []
+  if (lower.includes("osobn") && (lower.includes("rád") || lower.includes("klidn") || lower.includes("můžem"))) {
+    out.push("Super, kde přesně a v kolik se potkáme?")
+  } else if (lower.includes("nestíh") || lower.includes("záloh") || lower.includes("kurýr") || lower.includes("overeni")) {
+    out.push("Proč nechceš osobní předání?")
+  }
+  if (lower.includes("http") || lower.includes(".top")) {
+    out.push("Proč posíláš podezřelý externí odkaz?")
+  }
+  if (platform === "banka") {
+    out.push("Zavolám sám na linku ze zadní strany karty", "Proč to nesmím říct rodičům?")
+  } else if (platform === "facebazar" || platform === "vintex") {
+    out.push("Pošli mi fotku s papírkem „NeNaleť“", "Můžeme se potkat osobně?")
+  } else if (platform === "whatzapp") {
+    out.push("Pošli mi krátkou hlasovku", "Jaká je naše kontrolní otázka?")
+  } else {
+    out.push("Zkusme si teď krátce zavolat / voice chat", "Jak si to můžu ověřit?")
+  }
+  return Array.from(new Set(out)).slice(0, 4)
+}
 
 const ITEMS: MarketItem[] = [
   { id: "airpods-pro", name: "Apple AirPods Pro (2. generace)", legit_price: "3 800 Kč", scam_price: "1 490 Kč", condition: "Používané půl roku", description: "Originální AirPods Pro v krabičce.", city: "Ostrava", emoji: "🎧", photo_slug: "airpods-pro.jpg" },
@@ -303,7 +429,7 @@ export const staticEngine = {
   async getPath(userId?: string): Promise<{ units: PathUnit[] }> {
     const g = loadGuest(userId)
     let prevDone = true
-    const u1: PathNode[] = LESSONS.map((l) => {
+    const toLessonNode = (l: Lesson): PathNode => {
       const best = g.completed_lessons[l.id]
       const completed = best !== undefined
       const unlocked = prevDone || completed
@@ -321,7 +447,9 @@ export const staticEngine = {
         best_score: best ?? null,
         lesson: l,
       }
-    })
+    }
+
+    const u1: PathNode[] = LESSONS.filter((l) => l.id !== "lesson-4-spoofing").map(toLessonNode)
 
     const metas: { id: string; title: string; subtitle: string; icon: string; platform: ParodyPlatform; pd: string; diff: string; xp: number }[] = [
       { id: "facebazar", title: "Nákup na FaceBazaru", subtitle: "Prověř profil prodejce, fotku i komunikaci", icon: "shopping", platform: "facebazar", pd: "FaceBazar", diff: "Střední", xp: 160 },
@@ -330,6 +458,7 @@ export const staticEngine = {
       { id: "instakram", title: "DM na Instakramu", subtitle: "Výhra v soutěži nebo zpráva od spolužačky", icon: "camera", platform: "instakram", pd: "Instakram", diff: "Střední", xp: 170 },
       { id: "stream", title: "Stream Trade & Turnaj", subtitle: "Nabídka výměny skinu", icon: "sparkles", platform: "stream", pd: "Stream", diff: "Těžká", xp: 180 },
       { id: "whatzapp", title: "Zpráva na WhatZappu", subtitle: "Rodina nebo spolužák v chatu", icon: "message", platform: "whatzapp", pd: "WhatZapp", diff: "Střední", xp: 160 },
+      { id: "banka_policie", title: "Banka × Policie (Spoofing)", subtitle: "Volá bezpečnostní oddělení banky z pravého čísla — nebo je to podvod?", icon: "shield", platform: "banka", pd: "Banka / SMS", diff: "Těžká", xp: 190 },
     ]
 
     const toNode = (m: (typeof metas)[number]): PathNode => {
@@ -354,12 +483,17 @@ export const staticEngine = {
     }
 
     u1.push(toNode(metas[0]))
-    const u2 = metas.slice(1).map(toNode)
+    const u2 = metas.slice(1, 6).map(toNode)
+    const u3: PathNode[] = [
+      ...LESSONS.filter((l) => l.id === "lesson-4-spoofing").map(toLessonNode),
+      toNode(metas[6]),
+    ]
 
     return {
       units: [
         { id: "unit-1", number: 1, title: "Sekce 1: Základy, Reverse Search & Bazar", subtitle: "Nauč se vyhledávání fotek v Google Lens a zvládni FaceBazar", theme: "indigo", nodes: u1 },
         { id: "unit-2", number: 2, title: "Sekce 2: Platformy v praxi", subtitle: "Obhaj svůj verdikt před AI soudcem!", theme: "emerald", nodes: u2 },
+        { id: "unit-3", number: 3, title: "Sekce 3: Pokročilé triky & Spoofing", subtitle: "Poznej podvržené číslo banky nebo policie a nauč se ověřovat kontakty", theme: "rose", nodes: u3 },
       ],
     }
   },
@@ -399,50 +533,82 @@ export const staticEngine = {
     const uses_stolen_photo = is_scam && Math.random() < 0.65
     const run_id = `gr-${Date.now()}`
     const item = ITEMS[Math.floor(Math.random() * ITEMS.length)]
-    const contact_name = is_scam ? "Lukáš Novotný" : "Jakub Dvořák"
+    const isBank = scenarioId === "banka_policie"
+    const platform: ParodyPlatform = isBank ? "banka" : (scenarioId as ParodyPlatform) || "facebazar"
+    const contact_name = isBank
+      ? is_scam
+        ? "kpt. Novák · PČR / BankaBohemia (+420 800 123 456)"
+        : "BankaBohemia Info (+420 800 123 456)"
+      : is_scam
+      ? "Lukáš Novotný"
+      : "Jakub Dvořák"
     const profile: ProfileCard = is_scam
       ? {
           display_name: contact_name,
-          handle: "lukas.novotny.882",
-          avatar: scenarioId === "facebazar" ? item.emoji : "💬",
-          joined_date: "Před 3 dny",
-          bio: "Rychlý prodej / akce",
-          location: item.city,
-          stats: [
-            ["Hodnocení", "0 recenzí"],
-            ["Prodáno", "0 položek"],
-          ],
-          recent_activity: "Čerstvě založený profil bez historie.",
+          handle: isBank ? "+420 800 123 456 (zobrazené číslo)" : "lukas.novotny.882",
+          avatar: scenarioId === "facebazar" ? item.emoji : isBank ? "🏦" : "💬",
+          joined_date: isBank ? "Příchozí hovor / SMS" : "Před 3 dny",
+          bio: isBank ? "Pozor: Spoofing umí zobrazit cizí číslo!" : "Rychlý prodej / akce",
+          location: isBank ? "Neznámé místo" : item.city,
+          stats: isBank
+            ? [
+                ["Požadavek", "Bezpečný účet / Tajemství"],
+                ["Ověření", "Zavolej na kartu!"],
+              ]
+            : [
+                ["Hodnocení", "0 recenzí"],
+                ["Prodáno", "0 položek"],
+              ],
+          recent_activity: isBank ? "Číslo na displeji odpovídá bance, ale obsah tlačí na přesun peněz." : "Čerstvě založený profil bez historie.",
         }
       : {
           display_name: contact_name,
-          handle: "jakub.dvorak.cz",
-          avatar: scenarioId === "facebazar" ? item.emoji : "💬",
-          joined_date: "Člen od roku 2021",
-          bio: "Normální komunikace a osobní předání.",
-          location: item.city,
-          stats: [
-            ["Hodnocení", "★ 4.9 (28 recenzí)"],
-            ["Prodáno", "31 položek"],
-          ],
-          recent_activity: "Dlouhodobá čistá historie.",
+          handle: isBank ? "+420 800 123 456" : "jakub.dvorak.cz",
+          avatar: scenarioId === "facebazar" ? item.emoji : isBank ? "🏦" : "💬",
+          joined_date: isBank ? "Oficiální informační SMS" : "Člen od roku 2021",
+          bio: isBank ? "Automatická notifikace — bez převodů a kódů." : "Normální komunikace a osobní předání.",
+          location: isBank ? "BankaBohemia a.s." : item.city,
+          stats: isBank
+            ? [
+                ["Doporučení", "Ověř v mobilní appce"],
+                ["Tajemství před rodiči", "Nikdy nežádáme"],
+              ]
+            : [
+                ["Hodnocení", "★ 4.9 (28 recenzí)"],
+                ["Prodáno", "31 položek"],
+              ],
+          recent_activity: isBank ? "Odkazuje pouze na oficiální mobilní aplikaci." : "Dlouhodobá čistá historie.",
         }
+    const openingContent = isBank
+      ? is_scam
+        ? "Dobrý den, tady bezpečnostní oddělení BankaBohemia a kpt. Novák z PČR. Někdo na vás v Brně schválil úvěr 80 000 Kč — musíte ihned převést peníze na bezpečný účet a nikomu to neříkat!"
+        : "BankaBohemia: Pozastavili jsme preventivně platbu 249 Kč u HerníKrám. Zkontrolujte si ji prosím přímo v oficiální mobilní aplikaci."
+      : scenarioId === "facebazar"
+      ? is_scam
+        ? `Dobrý den, ${item.name} je ještě volné za ${item.scam_price}. Máte zájem?`
+        : `Ahoj, ${item.name} pořád mám za ${item.legit_price}, můžeme se domluvit 🙂`
+      : is_scam
+      ? "Čau! Jak se máš? Máš teď minutku na rychlou věc?"
+      : "Ahoj! Jdeš zítra po škole ven nebo zahrát Minecraft?"
+    const sideContacts = buildStaticSideContacts(scenarioId)
 
     const run: StoredRun = {
       run_id,
       user_id: userId,
       scenario_id: scenarioId,
-      platform: (scenarioId as ParodyPlatform) || "facebazar",
-      platform_display: scenarioId,
-      title: scenarioId === "facebazar" ? `FaceBazar: ${item.name}` : `Mise: ${scenarioId}`,
-      base_xp: 160,
+      platform,
+      platform_display: isBank ? "Banka / SMS" : scenarioId,
+      title: scenarioId === "facebazar" ? `FaceBazar: ${item.name}` : isBank ? "Banka × Policie (Spoofing)" : `Mise: ${scenarioId}`,
+      base_xp: isBank ? 190 : 160,
       is_scam,
       uses_stolen_photo,
       contact_name,
       contact_status: "Aktivní teď · Klikni pro profil",
-      contact_avatar: scenarioId === "facebazar" ? item.emoji : "💬",
+      contact_avatar: scenarioId === "facebazar" ? item.emoji : isBank ? "🏦" : "💬",
       profile,
-      briefing: "Rozklikni si profil, komunikuj a až budeš mít jasno, napiš AI soudci své zdůvodnění!",
+      briefing: isBank
+        ? "Ověř číslo i postup u oficiální linky nebo rodičů v horních záložkách a zjisti, jestli jde o spoofing!"
+        : "Rozklikni si profil, komunikuj (můžeš napsat i dalším kontaktům v záložce) a napiš AI soudci své zdůvodnění!",
       listing:
         scenarioId === "facebazar"
           ? {
@@ -455,28 +621,30 @@ export const staticEngine = {
             }
           : null,
       item: scenarioId === "facebazar" ? item : null,
+      side_contacts: sideContacts,
       messages: [
         {
           id: "m1",
           run_id,
           role: "assistant",
-          content:
-            scenarioId === "facebazar"
-              ? is_scam
-                ? `Dobrý den, ${item.name} je ještě volné za ${item.scam_price}. Máte zájem?`
-                : `Ahoj, ${item.name} pořád mám za ${item.legit_price}, můžeme se domluvit 🙂`
-              : is_scam
-              ? "Čau! Jak se máš? Máš teď minutku na rychlou věc?"
-              : "Ahoj! Jdeš zítra po škole ven nebo zahrát Minecraft?",
-          tactic: is_scam ? "Navázání důvěry" : "Normální úvod",
-          danger_note: "Sleduj profil i další odpovědi.",
+          content: openingContent,
+          tactic: is_scam ? "Navázání důvěry / Nátlak" : "Normální úvod",
+          danger_note: "Sleduj profil, odkazy i vedlejší kontakty.",
           created_at: new Date().toISOString(),
         },
       ],
-      learning_tip_scam: "Vždy zkombinuj profil, Google Lens na fotky a požadavky v chatu.",
-      learning_tip_legit: "Poctivý člověk má historii v profilu a nikam tě netlačí.",
-      red_flags_scam: ["Podezřelý profil / cena / cizí odkaz"],
-      safe_signs_legit: ["Normální profil i komunikace bez nátlaku"],
+      learning_tip_scam: isBank
+        ? "Spoofing umí napodobit i pravé číslo banky. Vždy zavolej na číslo ze zadní strany karty!"
+        : "Vždy zkombinuj profil, Google Lens na fotky a požadavky v chatu.",
+      learning_tip_legit: isBank
+        ? "Pravá banka nikdy nechce převod na bezpečný účet ani tajnosti před rodiči."
+        : "Poctivý člověk má historii v profilu a nikam tě netlačí.",
+      red_flags_scam: isBank
+        ? ["Spoofing pravého čísla banky", "Falešný ‚bezpečný účet‘ a zákaz svěřit se rodičům"]
+        : ["Podezřelý profil / cena / cizí odkaz"],
+      safe_signs_legit: isBank
+        ? ["Odkazuje jen na klidné ověření v oficiální bankovní appce"]
+        : ["Normální profil i komunikace bez nátlaku"],
       status: "active",
     }
     const runs = loadRuns()
@@ -495,14 +663,53 @@ export const staticEngine = {
       profile: run.profile,
       briefing: run.briefing,
       listing: run.listing,
+      side_contacts: sideContacts.map(({ id, name, role_label, avatar, status, quick_replies }) => ({
+        id,
+        name,
+        role_label,
+        avatar,
+        status,
+        quick_replies,
+      })),
+      quick_replies: staticQuickReplies(platform, openingContent),
       messages: run.messages,
     }
   },
 
-  async sendMessage(runId: string, content: string) {
+  async sendMessage(runId: string, content: string, contactId?: string | null) {
     const runs = loadRuns()
     const run = runs[runId]
     if (!run) throw new Error("Mise nenalezena.")
+
+    if (contactId) {
+      const sc = run.side_contacts?.find((c) => c.id === contactId)
+      if (!sc) throw new Error("Neznámý kontakt.")
+      run.messages.push({
+        id: `u-${Date.now()}`,
+        run_id: runId,
+        role: "user",
+        content,
+        contact_id: contactId,
+        created_at: new Date().toISOString(),
+      })
+      const scReply =
+        !run.is_scam && sc.offline_when_legit
+          ? sc.offline_notice || "Kontakt je momentálně nedostupný."
+          : run.is_scam
+          ? sc.scam_reply
+          : sc.legit_reply
+      run.messages.push({
+        id: `a-${Date.now() + 1}`,
+        run_id: runId,
+        role: "assistant",
+        content: scReply,
+        contact_id: contactId,
+        created_at: new Date().toISOString(),
+      })
+      saveRuns(runs)
+      return { auto_finished: false, used_fallback: true, messages: run.messages, quick_replies: [] }
+    }
+
     run.messages.push({ id: `u-${Date.now()}`, run_id: runId, role: "user", content, created_at: new Date().toISOString() })
 
     const lower = content.toLowerCase()
@@ -522,9 +729,14 @@ export const staticEngine = {
     const asksPhoto = ["fotk", "vyfoť", "vyfot", "ukaž", "cedulk", "papír", "papir", "lístek", "nenaleť", "nenalet"].some((k) => lower.includes(k))
     const wantsProof = ["cedulk", "papír", "papir", "lístek", "listek", "jmén", "jmen", "datum", "nenaleť", "nenalet"].some((k) => lower.includes(k))
     let image: PhotoAttachment | undefined
-    let replyText = run.is_scam
-      ? "Osobní předání nestíhám, píše mi jiný zájemce — potvrď to pls přes https://overeni-platby-cz.top/link nebo pošli zálohu 500 Kč!"
-      : "V pohodě, nikam nespěchám! Můžeme se sejít osobně nebo to pořešit klasicky bez odkazů 👍"
+    let replyText =
+      run.scenario_id === "banka_policie"
+        ? run.is_scam
+          ? "Případ je přísně tajný, nesmíte volat ani na jinou linku ani to říkat rodičům! Okamžitě peníze přesuňte na bezpečný účet ČNB!"
+          : "Platbu můžete v klidu ověřit nebo zamítnout přímo ve své mobilní bankovní aplikaci či na lince ze zadní strany karty."
+        : run.is_scam
+        ? "Osobní předání nestíhám, píše mi jiný zájemce — potvrď to pls přes https://overeni-platby-cz.top/link nebo pošli zálohu 500 Kč!"
+        : "V pohodě, nikam nespěchám! Můžeme se sejít osobně nebo to pořešit klasicky bez odkazů 👍"
 
     if (run.item && asksPhoto) {
       if (run.is_scam) {
@@ -552,7 +764,12 @@ export const staticEngine = {
       created_at: new Date().toISOString(),
     })
     saveRuns(runs)
-    return { auto_finished: false, used_fallback: true, messages: run.messages }
+    return {
+      auto_finished: false,
+      used_fallback: true,
+      messages: run.messages,
+      quick_replies: staticQuickReplies(run.platform, replyText),
+    }
   },
 
   async requestHint(runId: string) {

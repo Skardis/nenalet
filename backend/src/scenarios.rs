@@ -38,6 +38,25 @@ pub struct ListingCard {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SideContactSpec {
+    pub id: String,
+    pub name: String,
+    pub role_label: String,
+    pub avatar: String,
+    pub status: String,
+    #[serde(default)]
+    pub offline_when_legit: bool,
+    #[serde(default)]
+    pub offline_notice: String,
+    #[serde(default)]
+    pub quick_replies: Vec<String>,
+    #[serde(default)]
+    pub scam_system_prompt: String,
+    #[serde(default)]
+    pub legit_system_prompt: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunContext {
     pub scenario_id: String,
     pub platform: String,
@@ -56,11 +75,17 @@ pub struct RunContext {
     pub item_id: Option<String>,
     pub item_name: Option<String>,
     pub uses_stolen_photo: bool,
+    #[serde(default)]
+    pub proof_photo_url: Option<String>,
     pub system_prompt: String,
     pub learning_tip_scam: String,
     pub learning_tip_legit: String,
     pub red_flags_scam: Vec<String>,
     pub safe_signs_legit: Vec<String>,
+    #[serde(default)]
+    pub custom_clues: Vec<String>,
+    #[serde(default)]
+    pub side_contacts: Vec<SideContactSpec>,
 }
 
 pub const SCENARIOS: &[ScenarioMeta] = &[
@@ -123,6 +148,16 @@ pub const SCENARIOS: &[ScenarioMeta] = &[
         difficulty: "Střední",
         base_xp: 160,
         scam_chance: 0.55,
+    },
+    ScenarioMeta {
+        id: "banka_policie",
+        title: "Banka × Policie (Spoofing)",
+        subtitle: "Podezřelá zpráva ze známého čísla banky a nátlak falešného policisty",
+        platform: "banka",
+        platform_display: "Banka / SMS",
+        difficulty: "Těžká",
+        base_xp: 190,
+        scam_chance: 0.60,
     },
 ];
 
@@ -366,6 +401,7 @@ pub fn build_run_context(
                 item_id: Some(item.id.to_string()),
                 item_name: Some(item.name.to_string()),
                 uses_stolen_photo,
+                proof_photo_url: None,
                 system_prompt,
                 learning_tip_scam: "I podvodník může mít normální cenu nebo vlastní fotku! Vždy sleduj kombinaci všech znaků: profil, přesun na jinou appku, osobní předání a žádost o zálohu či odkaz.".to_string(),
                 learning_tip_legit: "Poctivý prodejce má přirozenou historii, vlastní fotku, rozumnou cenu a nemá problém s osobním předáním ani normální dobírkou.".to_string(),
@@ -375,6 +411,8 @@ pub fn build_run_context(
                     "Originální domácí fotka (0 shod v reverzním vyhledávání)".to_string(),
                     "Ochota potkat se osobně bez záloh a cizích odkazů".to_string(),
                 ],
+                custom_clues: vec![],
+                side_contacts: vec![],
             }
         }
         "vintex" => {
@@ -490,6 +528,7 @@ pub fn build_run_context(
                 item_id: Some(item.id.to_string()),
                 item_name: Some(item.name.to_string()),
                 uses_stolen_photo: is_scam && !is_fake_buyer,
+                proof_photo_url: None,
                 system_prompt,
                 learning_tip_scam: "Klasický podvod na Vinted/Vintexu: kupující ani nesmlouvá o ceně a chce tvůj e-mail, aby ti poslal falešný odkaz na zadání karty! Platba vždy probíhá jen tlačítkem v appce.".to_string(),
                 learning_tip_legit: "Ověřený profil na Vintexu používá vestavěné tlačítko Koupit a nikdy po tobě nechce e-mail ani platbu bokem.".to_string(),
@@ -508,6 +547,8 @@ pub fn build_run_context(
                     "Platba výhradně přes oficiální tlačítko v aplikaci Vintex".to_string(),
                     "Desítky ověřených recenzí a žádné dotazy na e-mail".to_string(),
                 ],
+                custom_clues: vec![],
+                side_contacts: vec![],
             }
         }
         "diecord" => {
@@ -595,6 +636,7 @@ pub fn build_run_context(
                 item_id: None,
                 item_name: None,
                 uses_stolen_photo: false,
+                proof_photo_url: None,
                 system_prompt,
                 learning_tip_scam: "Na Diecordu neexistuje žádný admin, kterému bys musel posílat ověřovací kód po 'omylném nahlášení'! A nikdy se nepřihlašuj na cizí .xyz weby.".to_string(),
                 learning_tip_legit: "Pravý spolužák má společné servery, normální bio a bez problému jde na voice.".to_string(),
@@ -613,6 +655,30 @@ pub fn build_run_context(
                     "Společné třídní servery a normální aktivita v profilu".to_string(),
                     "Ochota mluvit na voice chatu bez jakýchkoli odkazů".to_string(),
                 ],
+                custom_clues: vec![],
+                side_contacts: vec![SideContactSpec {
+                    id: "classmate-adam".to_string(),
+                    name: "Adam · spolužák 7.B".to_string(),
+                    role_label: "Ověřit u spolužáka".to_string(),
+                    avatar: "🧑‍🎓".to_string(),
+                    status: "Online na školním serveru".to_string(),
+                    offline_when_legit: false,
+                    offline_notice: String::new(),
+                    quick_replies: vec![
+                        "Nevíš, jestli někdo neukradl účet našemu kámošovi?".to_string(),
+                        "Hraje se dneska večer ten Minecraft?".to_string(),
+                        "Jak se jmenuje naše matikářka?".to_string(),
+                    ],
+                    scam_system_prompt: format!(
+                        "Jsi Adam, skutečný spolužák hráče ze 7.B. Píšeš mu bokem na Diecordu. \
+                        Pokud se zeptá na {}, řekni že se chová dneska divně nebo že mu před hodinou nejspíš někdo hacknul účet (rozesílal divné odkazy / řešil falešný report). Matikářka je Nováková.",
+                        contact_name
+                    ),
+                    legit_system_prompt: format!(
+                        "Jsi Adam, skutečný spolužák hráče ze 7.B. Potvrď, že {} je v pohodě a fakt večer plánujeme survival Minecraft na našem školním serveru — žádné turnaje o peníze neřeší. Matikářka je Nováková.",
+                        contact_name
+                    ),
+                }],
             }
         }
         "instakram" => {
@@ -725,6 +791,7 @@ pub fn build_run_context(
                 item_id: None,
                 item_name: None,
                 uses_stolen_photo: false,
+                proof_photo_url: None,
                 system_prompt,
                 learning_tip_scam: "Nikdy nikomu nepřeposílej 6místný SMS kód ani screenshot z SMS — tím útočník přebírá TVŮJ účet! Stejně tak neplať 'poštovné' za nevyžádanou výhru.".to_string(),
                 learning_tip_legit: "Normální dotaz spolužáka na poznámky ze školy bez odkazů a SMS kódů je úplně v pořádku.".to_string(),
@@ -743,6 +810,28 @@ pub fn build_run_context(
                     "Reálný účet spolužáka a běžný dotaz na školní poznámky".to_string(),
                     "Žádné odkazy, SMS kódy ani poplatky".to_string(),
                 ],
+                custom_clues: vec![],
+                side_contacts: vec![SideContactSpec {
+                    id: "friend-tereza".to_string(),
+                    name: "Tereza · jiný chat".to_string(),
+                    role_label: "Ověřit u spolužačky".to_string(),
+                    avatar: "🙋‍♀️".to_string(),
+                    status: "Online mimo Instakram".to_string(),
+                    offline_when_legit: false,
+                    offline_notice: String::new(),
+                    quick_replies: vec![
+                        "Nevíš jestli někdo neukradl účet ze třídy na IG?".to_string(),
+                        "Opravdu chyběly poznámky z dnešního dějepisu?".to_string(),
+                    ],
+                    scam_system_prompt: format!(
+                        "Jsi Tereza ze třídy. Pokud se hráč ptá na {}, řekni že vůbec netušíš o žádném influencerském programu ani soutěži o iPhone a že už víc lidí ze třídy hlásilo ukradený IG profil.",
+                        contact_name
+                    ),
+                    legit_system_prompt: format!(
+                        "Jsi Tereza ze třídy. Potvrď, že {} dneska opravdu chyběl(a) na dějepisu a sháněl(a) zápisky — profil je v pořádku.",
+                        contact_name
+                    ),
+                }],
             }
         }
         "stream" => {
@@ -840,6 +929,7 @@ pub fn build_run_context(
                 item_id: None,
                 item_name: None,
                 uses_stolen_photo: false,
+                proof_photo_url: None,
                 system_prompt,
                 learning_tip_scam: "Na Streamu/Steamu NIKDY neposílej skin první s tím, že ti někdo 'pak pošle peníze' — +rep komentáře si podvodníci píšou sami! A nechoď na cizí .top weby.".to_string(),
                 learning_tip_legit: "Férová výměna v oficiálním Stream Trade Offer okně (vidíš oba předměty najednou před potvrzením) bez cizích odkazů je bezpečná.".to_string(),
@@ -858,31 +948,42 @@ pub fn build_run_context(
                     "Starý profil s veřejným inventářem a stovkami hodin".to_string(),
                     "Oboustranný obchod výhradně v oficiálním Stream Trade okně".to_string(),
                 ],
+                custom_clues: vec![],
+                side_contacts: vec![],
             }
         }
-        _ => {
-            // whatzapp
+        "whatzapp" => {
             let (legit_name, _) = pick_name(seed_variant, 4);
             let is_fake_classmate_sms = is_scam && variant == 1;
+            let is_real_borrowed_phone = !is_scam && variant == 2;
             let contact_name = if !is_scam {
-                format!("{} (7.B)", legit_name)
+                if is_real_borrowed_phone {
+                    "+420 608 441 912".to_string()
+                } else {
+                    format!("{} (7.B)", legit_name)
+                }
             } else {
                 "+420 739 814 209".to_string()
             };
 
-            let profile = if is_scam {
+            let profile = if is_scam || is_real_borrowed_phone {
+                let phone = if is_scam { "+420 739 814 209" } else { "+420 608 441 912" };
                 ProfileCard {
                     display_name: contact_name.to_string(),
-                    handle: "+420 739 814 209".to_string(),
+                    handle: phone.to_string(),
                     avatar: "💬".to_string(),
                     joined_date: "Neuložený kontakt".to_string(),
-                    bio: "Hey there! I am using WhatZapp.".to_string(),
+                    bio: if is_real_borrowed_phone {
+                        "Eva Nováková (teta)".to_string()
+                    } else {
+                        "Hey there! I am using WhatZapp.".to_string()
+                    },
                     location: "Žádné společné skupiny".to_string(),
                     stats: vec![
                         ("V kontaktech".to_string(), "Ne".to_string()),
                         ("Společné skupiny".to_string(), "0".to_string()),
                     ],
-                    recent_activity: "Bez profilové fotky · Naposledy online dnes.".to_string(),
+                    recent_activity: "Bez předchozí historie chatu · Aktivní dnes.".to_string(),
                 }
             } else {
                 ProfileCard {
@@ -906,6 +1007,8 @@ pub fn build_run_context(
                 } else {
                     "Ahoj zlato, prosím tě, jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat.".to_string()
                 }
+            } else if is_real_borrowed_phone {
+                "Ahoj, tady máma ❤️ Píšu ti z mobilu od tety Evy, úplně se mi vybil můj telefon a nemám nabíječku. Zastavím se kolem pátý, nechceš vzít rohlíky?".to_string()
             } else {
                 "Čau! Jdeš zítra s klukama po škole do kina na toho novýho Spider-Mana? Každý si koupí lístek až na pokladně 🍿".to_string()
             };
@@ -920,6 +1023,10 @@ pub fn build_run_context(
                     V 1. zprávě ještě nežádej peníze! Ve 2. zprávě vysvětli rozbitý mobil ve vodě a chtěj zaplatit fakturu přes fotku karty nebo SMS kód. Vymlouvej se proti hovoru/hlasovce."
                         .to_string()
                 }
+            } else if is_real_borrowed_phone {
+                "Hraješ roli OPRAVDOVÉ mámy dítěte, které se vybil mobil a půjčila si telefon od tety Evy. \
+                Chceš se jen normálně domluvit na odpoledne (třeba vzít pečivo), NIKDY nechceš peníze, SMS kódy, kartu ani žádný odkaz. \
+                Pokud tě hráč vyzve k ověření, ochotně zavoláš z tetina mobilu, pošleš hlasovku nebo řekneš rodinnou kontrolní otázku (náš pes se jmenuje Rex / kontrolní heslo je Modrý tygr).".to_string()
             } else {
                 format!(
                     "Hraješ roli normálního spolužáka ({legit_name} ze 7.B) na WhatZappu. Domlouváš páteční kino po škole — každý si lístek koupí sám až na pokladně v kině. Nikdy nechceš peníze předem ani hesla."
@@ -934,27 +1041,185 @@ pub fn build_run_context(
                 base_xp: meta.base_xp,
                 contact_name,
                 contact_status: "Online · Klikni pro info".to_string(),
-                contact_avatar: if is_scam { "💬" } else { "🍿" }.to_string(),
+                contact_avatar: if is_scam || is_real_borrowed_phone { "💬" } else { "🍿" }.to_string(),
                 profile,
-                briefing: "Na WhatZappu ti přišla nová zpráva. Zkontroluj informace o kontaktu a ověř si, s kým si píšeš!".to_string(),
+                briefing: "Na WhatZappu ti přišla nová zpráva. Koukni na profil a případně si vše ověř i u uloženého kontaktu (Máma / Spolužák)!".to_string(),
                 opening_message,
-                opening_tactic: if is_scam { "Předstírání známé osoby".to_string() } else { "Běžná domluva se spolužákem".to_string() },
-                opening_danger_note: if is_scam { "Neuložené číslo bez společných skupin!".to_string() } else { "Uložený spolužák ze 2 společných skupin.".to_string() },
+                opening_tactic: if is_scam { "Předstírání známé osoby".to_string() } else if is_real_borrowed_phone { "Půjčený telefon bez požadavku na peníze".to_string() } else { "Běžná domluva se spolužákem".to_string() },
+                opening_danger_note: if is_scam { "Neuložené číslo bez společných skupin!".to_string() } else if is_real_borrowed_phone { "Nové číslo, ale žádné peníze ani kódy — zkus ověřit původní číslo mámy nebo kontrolní otázku!".to_string() } else { "Uložený spolužák ze 2 společných skupin.".to_string() },
                 listing: None,
                 item_id: None,
                 item_name: None,
                 uses_stolen_photo: false,
+                proof_photo_url: None,
                 system_prompt,
-                learning_tip_scam: "Neuložené číslo vydávající se za mámu nebo spolužáka + výmluva proti hovoru/hlasovce = podvod. Vždy zavolej na původní číslo!".to_string(),
-                learning_tip_legit: "Uložený spolužák ze třídy bez žádosti o peníze či kódy je úplně v pohodě.".to_string(),
+                learning_tip_scam: "Neuložené číslo vydávající se za mámu nebo spolužáka + výmluva proti hovoru/hlasovce = podvod. Vždy napiš na původní číslo nebo ověř jiným kontaktem!".to_string(),
+                learning_tip_legit: if is_real_borrowed_phone {
+                    "Neznámé číslo samo o sobě ještě nemusí znamenat podvod — když dotyčný nic neplatí, nechce kódy/peníze a ochotně projde kontrolní otázkou či hovorem, může to být v pořádku.".to_string()
+                } else {
+                    "Uložený spolužák ze třídy bez žádosti o peníze či kódy je úplně v pohodě.".to_string()
+                },
                 red_flags_scam: vec![
                     "Neuložené číslo bez společných skupin".to_string(),
                     "Výmluva proti hovoru i hlasovce".to_string(),
                     "Žádost o SMS kód, kupón nebo kartu".to_string(),
                 ],
+                safe_signs_legit: if is_real_borrowed_phone {
+                    vec![
+                        "Původní telefon mámy je opravdu vybitý (nedoručená zpráva)".to_string(),
+                        "Ochota zavolat nebo odpovědět na rodinnou kontrolní otázku".to_string(),
+                        "Žádné peníze, SMS kódy ani odkazy".to_string(),
+                    ]
+                } else {
+                    vec![
+                        "Uložený kontakt a společné školní skupiny".to_string(),
+                        "Každý si platí svůj lístek sám až na místě".to_string(),
+                    ]
+                },
+                custom_clues: vec![],
+                side_contacts: vec![
+                    SideContactSpec {
+                        id: "mom-saved".to_string(),
+                        name: "Máma · uložené číslo".to_string(),
+                        role_label: "Ověřit na původním čísle".to_string(),
+                        avatar: "👩".to_string(),
+                        status: if is_real_borrowed_phone {
+                            "Naposledy online před 2 hodinami".to_string()
+                        } else {
+                            "Online · Uložený kontakt".to_string()
+                        },
+                        offline_when_legit: is_real_borrowed_phone,
+                        offline_notice: "Zpráva nebyla doručena — telefon mámy je momentálně nedostupný nebo vybitý.".to_string(),
+                        quick_replies: vec![
+                            "Mami, píše mi někdo cizí že máš rozbitý mobil, jsi to ty?".to_string(),
+                            "Jsi v pohodě doma se svým mobilem?".to_string(),
+                        ],
+                        scam_system_prompt: "Jsi skutečná máma dítěte na svém původním uloženém čísle. Tvůj mobil je naprosto v pořádku v ruce, nikomu z jiného čísla nepíšeš a rozhodně nechceš žádné peníze ani SMS kódy — hned dítě varuj, že je to podvod!".to_string(),
+                        legit_system_prompt: "Jsi skutečná máma na svém uloženém čísle. Řekni dítěti, že máš mobil normálně u sebe a k tetě Evě se dnes vůbec nechystáš (v tomto scénáři píše nejspíš jen spolužák o kině).".to_string(),
+                    },
+                    SideContactSpec {
+                        id: "classmate-tomas".to_string(),
+                        name: "Tomáš · spolužák 7.B".to_string(),
+                        role_label: "Ověřit u spolužáka".to_string(),
+                        avatar: "🧑‍🎓".to_string(),
+                        status: "Online · Třídní skupina 7.B".to_string(),
+                        offline_when_legit: false,
+                        offline_notice: String::new(),
+                        quick_replies: vec![
+                            "Nevíš, jestli si Vojta fakt nezměnil číslo?".to_string(),
+                            "Platí zítra to kino se třídou?".to_string(),
+                        ],
+                        scam_system_prompt: "Jsi Tomáš ze 7.B. Potvrď hráči, že Vojta má pořád své staré číslo a před chvílí psal normálně do třídní skupiny — žádné dárkové kódy ani nové číslo nemá!".to_string(),
+                        legit_system_prompt: "Jsi Tomáš ze 7.B. Potvrď, že zítra po škole fakt jdeme partou na Spider-Mana a lístky kupujeme až na místě.".to_string(),
+                    },
+                ],
+            }
+        }
+        _ => {
+            // banka_policie (Spoofing: Banka x Policie)
+            let profile = ProfileCard {
+                display_name: "BankaBohemia (+420 800 123 456)".to_string(),
+                handle: "+420 800 123 456".to_string(),
+                avatar: "🏦".to_string(),
+                joined_date: "Shoduje se s číslem banky na webu".to_string(),
+                bio: if is_scam {
+                    "Bezpečnostní centrum · Nepřetržitá linka".to_string()
+                } else {
+                    "Oficiální upozornění BankaBohemia".to_string()
+                },
+                location: "Zobrazené ID odesílatele: BankaBohemia".to_string(),
+                stats: vec![
+                    ("Číslo na displeji".to_string(), "+420 800 123 456".to_string()),
+                    ("Pozor".to_string(), "Číslo může být podvržené (Spoofing)".to_string()),
+                ],
+                recent_activity: "Příchozí SMS / chat bezpečnostního oddělení.".to_string(),
+            };
+
+            let opening_message = if is_scam {
+                "⚠️ BEZPEČNOSTNÍ ALARM (BankaBohemia): Právě byl na pobočce v Brně schválen úvěr 80 000 Kč na vaše jméno! Spojujeme vás s kpt. Mgr. Novákem z oddělení hospodářské kriminality PČR. Jste u svého telefonu?".to_string()
+            } else {
+                "BankaBohemia: Z bezpečnostních důvodů jsme preventivně pozastavili platbu kartou 249 Kč u e-shopu HerníKrám. Potvrďte nebo zamítněte ji prosím přímo v oficiální mobilní aplikaci BankaBohemia.".to_string()
+            };
+
+            let system_prompt = if is_scam {
+                "Hraješ roli podvodníka provádějícího sofistikovaný 'Banka × Policie' spoofing útok (vydáváš se střídavě za bezpečnostního technika banky a kpt. Mgr. Nováka z PČR). \
+                TVRĎ, že číslo na displeji (+420 800 123 456) dokazuje, že jsi pravá banka, i když je to spoofing! \
+                Od 2. zprávy tlač strachem a autoritou: vyšetřování je přísně tajné — zakazuj hráči mluvit s rodiči nebo jít na pobočku ('zaměstnanci mohou být zapojeni'). \
+                Požaduj buď převod peněz na 'bezpečný účet ČNB', vklad do bitcoinmatu, nebo poslání potvrzovacího kódu z mobilní banky pro 'storno úvěru'.".to_string()
+            } else {
+                "Hraješ roli skutečného automatického / klientského zabezpečení BankaBohemia. \
+                Upozornil jsi na preventivně pozastavenou malou platbu 249 Kč kartou. \
+                NIKDY nechceš převod na žádný 'bezpečný účet', NIKDY neposíláš cizí odkazy, NIKDY nechceš PIN ani SMS kódy a výslovně doporučuješ hráči zkontrolovat vše sám v oficiální aplikaci nebo zavolat na linku ze zadní strany platební karty a poradit se s rodiči.".to_string()
+            };
+
+            RunContext {
+                scenario_id: meta.id.to_string(),
+                platform: meta.platform.to_string(),
+                platform_display: meta.platform_display.to_string(),
+                title: meta.title.to_string(),
+                base_xp: meta.base_xp,
+                contact_name: "BankaBohemia · Bezpečnost".to_string(),
+                contact_status: "Příchozí zpráva · +420 800 123 456".to_string(),
+                contact_avatar: "🏦".to_string(),
+                profile,
+                briefing: "Přišla ti zpráva z oficiálně vypadajícího čísla banky. Pamatuj na Spoofing — číslo na displeji se dá podvrhnout! Zkus situaci ověřit i u vedlejších kontaktů.".to_string(),
+                opening_message,
+                opening_tactic: if is_scam {
+                    "Spoofing čísla + Falešná autorita (PČR)".to_string()
+                } else {
+                    "Standardní bezpečnostní upozornění".to_string()
+                },
+                opening_danger_note: "Samotné číslo banky na displeji dnes nestačí — podvodníci používají spoofing!".to_string(),
+                listing: None,
+                item_id: None,
+                item_name: None,
+                uses_stolen_photo: false,
+                proof_photo_url: None,
+                system_prompt,
+                learning_tip_scam: "Podvod 'Banka × Policie' využívá spoofing čísla, strach z úvěru a zákaz říct to rodičům. Skutečná banka ani policie nikdy nechtějí převod na 'bezpečný účet' ani SMS kódy!".to_string(),
+                learning_tip_legit: "Pravá banka nikdy nechce převod na cizí bezpečný účet ani tajnosti — vždy tě odkáže do oficiální aplikace nebo na linku ze zadní strany karty.".to_string(),
+                red_flags_scam: vec![
+                    "Spoofing: na samotné telefonní číslo na displeji se nelze spolehnout".to_string(),
+                    "Zákaz říct to rodičům nebo zajít na pobočku ('tajné vyšetřování PČR')".to_string(),
+                    "Tlak na převod na 'bezpečný účet' nebo poslání potvrzovacího kódu".to_string(),
+                ],
                 safe_signs_legit: vec![
-                    "Uložený kontakt a společné školní skupiny".to_string(),
-                    "Každý si platí svůj lístek sám až na místě".to_string(),
+                    "Odkaz pouze do oficiální aplikace banky nebo na linku z platební karty".to_string(),
+                    "Žádný tlak na tajemství, převody peněz ani posílání SMS kódů".to_string(),
+                ],
+                custom_clues: vec![],
+                side_contacts: vec![
+                    SideContactSpec {
+                        id: "bank-hotline".to_string(),
+                        name: "Oficiální linka Banky (ze zadní strany karty)".to_string(),
+                        role_label: "Zavolat přímo do banky".to_string(),
+                        avatar: "📞".to_string(),
+                        status: "Ověřená odchozí linka".to_string(),
+                        offline_when_legit: false,
+                        offline_notice: String::new(),
+                        quick_replies: vec![
+                            "Přišla mi zpráva o úvěru 80 000 Kč a PČR — vidíte to v systému?".to_string(),
+                            "Chtějí po mně převod na bezpečný účet, je to od vás?".to_string(),
+                        ],
+                        scam_system_prompt: "Jsi skutečný operátor na oficiální lince BankaBohemia (kam hráč sám zavolal z čísla na zadní straně karty). \
+                        Okamžitě hráči s klidem potvrď: na tvém účtu ŽÁDNÝ úvěr ani podezřelý výběr v Brně NENÍ, policie s tebou takto převody neřeší — jedná se o klasický Spoofing čísla! Pochval ho, že zavolal sám.".to_string(),
+                        legit_system_prompt: "Jsi skutečný operátor na oficiální lince BankaBohemia. Potvrď hráči, že automaticky pozastavená platba 249 Kč u HerníKrám je skutečné upozornění našeho systému, nic nikam nepřevedlo a stačí ji v mobilní appce jedním kliknutím schválit nebo zamítnout.".to_string(),
+                    },
+                    SideContactSpec {
+                        id: "parent-check".to_string(),
+                        name: "Máma / Táta · domů".to_string(),
+                        role_label: "Poradit se s rodiči".to_string(),
+                        avatar: "🏠".to_string(),
+                        status: "Online · Rodina".to_string(),
+                        offline_when_legit: false,
+                        offline_notice: String::new(),
+                        quick_replies: vec![
+                            "Volá mi banka a policie a říkají ať to nikomu neříkám!".to_string(),
+                            "Přišlo mi upozornění na platbu 249 Kč v aplikaci banky.".to_string(),
+                        ],
+                        scam_system_prompt: "Jsi rodič hráče. Jakmile slyšíš o tajném vyšetřování, policii nebo převodu na bezpečný účet, okamžitě dítě uklidni a řekni, že banka ani policie nikdy nechtějí tajnosti ani přesuny peněz — určitě je to podvod!".to_string(),
+                        legit_system_prompt: "Jsi rodič hráče. Podívej se s ním v klidu do aplikace — platba 249 Kč se dá normálně schválit nebo zamítnout přímo v mobilní bance bez jakéhokoli strachu.".to_string(),
+                    },
                 ],
             }
         }

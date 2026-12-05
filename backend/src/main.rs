@@ -1,5 +1,6 @@
 mod ai;
 mod auth;
+mod cms;
 mod db;
 mod gamification;
 mod items;
@@ -29,7 +30,7 @@ use crate::auth::{
 use crate::gamification::{calculate_level, rank_title, xp_bounds_for_level};
 use crate::items::{find_item, PhotoAttachment};
 use crate::lessons::{find_lesson, Lesson, LESSONS};
-use crate::scenarios::{build_run_context, find_scenario, RunContext};
+use crate::scenarios::RunContext;
 
 #[derive(Clone)]
 struct AppState {
@@ -111,6 +112,7 @@ struct MessageRowDb {
     tactic: Option<String>,
     danger_note: Option<String>,
     image_json: Option<String>,
+    contact_id: Option<String>,
     created_at: String,
 }
 
@@ -124,6 +126,7 @@ struct MessageDto {
     tactic: Option<String>,
     danger_note: Option<String>,
     image: Option<PhotoAttachment>,
+    contact_id: Option<String>,
     created_at: String,
 }
 
@@ -142,9 +145,20 @@ impl From<MessageRowDb> for MessageDto {
             tactic: r.tactic,
             danger_note: r.danger_note,
             image,
+            contact_id: r.contact_id,
             created_at: r.created_at,
         }
     }
+}
+
+#[derive(Debug, Serialize)]
+struct SideContactPublic {
+    id: String,
+    name: String,
+    role_label: String,
+    avatar: String,
+    status: String,
+    quick_replies: Vec<String>,
 }
 
 #[derive(Debug, Serialize, FromRow)]
@@ -297,6 +311,7 @@ struct StartRunReq {
 #[derive(Debug, Deserialize)]
 struct SendMessageReq {
     content: String,
+    contact_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1319,75 +1334,76 @@ async fn get_path(
         }
     }
 
+    let cms_units: Vec<cms::CmsUnitRow> =
+        sqlx::query_as("SELECT * FROM cms_units ORDER BY number ASC")
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let cms_scenarios: Vec<cms::CmsScenarioRow> =
+        sqlx::query_as("SELECT * FROM cms_scenarios WHERE enabled = 1 ORDER BY sort_order ASC, title ASC")
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
     let mut prev_done = true;
+    let mut units = Vec::with_capacity(cms_units.len());
 
-    let mut unit1_nodes = Vec::new();
-    for lesson in LESSONS {
-        let best = completed_lessons.get(lesson.id).copied();
-        let completed = best.is_some();
-        let unlocked = prev_done || completed;
-        unit1_nodes.push(PathNodeDto {
-            id: lesson.id.to_string(),
-            kind: "lesson".to_string(),
-            title: lesson.title.to_string(),
-            subtitle: lesson.subtitle.to_string(),
-            icon: lesson.icon.to_string(),
-            platform: None,
-            platform_display: None,
-            difficulty: Some("Kurz".to_string()),
-            xp_reward: lesson.xp_reward,
-            completed,
-            unlocked,
-            best_score: best,
-            lesson: Some(lesson),
-        });
-        prev_done = completed;
-    }
+    for unit in cms_units {
+        let mut nodes = Vec::new();
 
-    if let Some(fb) = find_scenario("facebazar") {
-        let prog = completed_scenarios.get(fb.id);
-        let completed = prog.map(|p| p.0).unwrap_or(false);
-        let unlocked = prev_done || completed;
-        unit1_nodes.push(PathNodeDto {
-            id: fb.id.to_string(),
-            kind: "scenario".to_string(),
-            title: fb.title.to_string(),
-            subtitle: fb.subtitle.to_string(),
-            icon: "shopping".to_string(),
-            platform: Some(fb.platform.to_string()),
-            platform_display: Some(fb.platform_display.to_string()),
-            difficulty: Some(fb.difficulty.to_string()),
-            xp_reward: fb.base_xp,
-            completed,
-            unlocked,
-            best_score: prog.map(|p| p.1),
-            lesson: None,
-        });
-        prev_done = completed;
-    }
+        // Attach built-in courses to matching units
+        for lesson in LESSONS {
+            let belongs = match lesson.id {
+                "lesson-4-spoofing" => unit.id == "unit-3",
+                _ => unit.id == "unit-1",
+            };
+            if !belongs {
+                continue;
+            }
+            let best = completed_lessons.get(lesson.id).copied();
+            let completed = best.is_some();
+            let unlocked = prev_done || completed;
+            nodes.push(PathNodeDto {
+                id: lesson.id.to_string(),
+                kind: "lesson".to_string(),
+                title: lesson.title.to_string(),
+                subtitle: lesson.subtitle.to_string(),
+                icon: lesson.icon.to_string(),
+                platform: None,
+                platform_display: None,
+                difficulty: Some("Kurz".to_string()),
+                xp_reward: lesson.xp_reward,
+                completed,
+                unlocked,
+                best_score: best,
+                lesson: Some(lesson),
+            });
+            prev_done = completed;
+        }
 
-    let mut unit2_nodes = Vec::new();
-    for sid in ["vintex", "diecord", "instakram", "stream", "whatzapp"] {
-        if let Some(sc) = find_scenario(sid) {
-            let prog = completed_scenarios.get(sc.id);
+        for sc in cms_scenarios.iter().filter(|s| s.unit_id == unit.id) {
+            let prog = completed_scenarios.get(&sc.id);
             let completed = prog.map(|p| p.0).unwrap_or(false);
             let unlocked = prev_done || completed;
-            let icon = match sc.platform {
+            let icon = match sc.platform.as_str() {
+                "facebazar" => "shopping",
                 "vintex" => "shirt",
                 "diecord" => "gamepad",
                 "instakram" => "camera",
                 "stream" => "sparkles",
+                "banka" => "shield",
                 _ => "message",
             };
-            unit2_nodes.push(PathNodeDto {
-                id: sc.id.to_string(),
+            nodes.push(PathNodeDto {
+                id: sc.id.clone(),
                 kind: "scenario".to_string(),
-                title: sc.title.to_string(),
-                subtitle: sc.subtitle.to_string(),
+                title: sc.title.clone(),
+                subtitle: sc.subtitle.clone(),
                 icon: icon.to_string(),
-                platform: Some(sc.platform.to_string()),
-                platform_display: Some(sc.platform_display.to_string()),
-                difficulty: Some(sc.difficulty.to_string()),
+                platform: Some(sc.platform.clone()),
+                platform_display: Some(sc.platform_display.clone()),
+                difficulty: Some(sc.difficulty.clone()),
                 xp_reward: sc.base_xp,
                 completed,
                 unlocked,
@@ -1396,26 +1412,16 @@ async fn get_path(
             });
             prev_done = completed;
         }
-    }
 
-    let units = vec![
-        PathUnitDto {
-            id: "unit-1".to_string(),
-            number: 1,
-            title: "Sekce 1: Základy, Reverse Search & Bazar".to_string(),
-            subtitle: "Nauč se techniky manipulace, vyhledávání fotek v Google Lens a zvládni FaceBazar".to_string(),
-            theme: "indigo".to_string(),
-            nodes: unit1_nodes,
-        },
-        PathUnitDto {
-            id: "unit-2".to_string(),
-            number: 2,
-            title: "Sekce 2: Platformy v praxi".to_string(),
-            subtitle: "Každý chat může být legit i podvod — svůj verdikt musíš obhájit před AI soudcem!".to_string(),
-            theme: "emerald".to_string(),
-            nodes: unit2_nodes,
-        },
-    ];
+        units.push(PathUnitDto {
+            id: unit.id,
+            number: unit.number as u32,
+            title: unit.title,
+            subtitle: unit.subtitle,
+            theme: unit.theme,
+            nodes,
+        });
+    }
 
     Ok(Json(serde_json::json!({ "units": units })))
 }
@@ -1516,9 +1522,6 @@ async fn start_run(
     State(state): State<AppState>,
     Json(req): Json<StartRunReq>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
-    let scenario = find_scenario(&req.scenario_id)
-        .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Scénář neexistuje."))?;
-
     let user_exists: Option<(String,)> = sqlx::query_as("SELECT id FROM users WHERE id = $1")
         .bind(&req.user_id)
         .fetch_optional(&state.db)
@@ -1530,14 +1533,11 @@ async fn start_run(
 
     let rand_uuid = Uuid::new_v4();
     let bytes = rand_uuid.as_bytes();
-    let roll = (bytes[0] as f32) / 255.0;
-    let is_scam = match req.force_mode.as_deref() {
-        Some("scam") => true,
-        Some("legit") => false,
-        _ => roll < scenario.scam_chance,
-    };
+    let (ctx, is_scam) =
+        cms::build_cms_run_context(&state.db, &req.scenario_id, req.force_mode.as_deref(), bytes)
+            .await
+            .map_err(|msg| err_resp(StatusCode::NOT_FOUND, msg))?;
 
-    let ctx = build_run_context(scenario, is_scam, bytes[1], bytes[2], bytes[3]);
     let context_json = serde_json::to_string(&ctx)
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
@@ -1550,7 +1550,7 @@ async fn start_run(
     )
     .bind(&run_id)
     .bind(&req.user_id)
-    .bind(scenario.id)
+    .bind(&ctx.scenario_id)
     .bind(if is_scam { 1_i64 } else { 0_i64 })
     .bind(&context_json)
     .bind(&now)
@@ -1579,6 +1579,21 @@ async fn start_run(
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let messages: Vec<MessageDto> = rows.into_iter().map(MessageDto::from).collect();
 
+    let side_contacts_public: Vec<SideContactPublic> = ctx
+        .side_contacts
+        .iter()
+        .map(|sc| SideContactPublic {
+            id: sc.id.clone(),
+            name: sc.name.clone(),
+            role_label: sc.role_label.clone(),
+            avatar: sc.avatar.clone(),
+            status: sc.status.clone(),
+            quick_replies: sc.quick_replies.clone(),
+        })
+        .collect();
+    let initial_quick_replies =
+        ai::contextual_quick_replies(&ctx.platform, &ctx.opening_message, &[]);
+
     Ok(Json(serde_json::json!({
         "run_id": run_id,
         "scenario_id": ctx.scenario_id,
@@ -1592,8 +1607,36 @@ async fn start_run(
         "profile": ctx.profile,
         "briefing": ctx.briefing,
         "listing": ctx.listing,
+        "custom_clues": ctx.custom_clues,
+        "side_contacts": side_contacts_public,
+        "quick_replies": initial_quick_replies,
         "messages": messages,
     })))
+}
+
+fn build_ai_transcript(messages: &[MessageDto], ctx: &RunContext) -> Vec<(String, String)> {
+    messages
+        .iter()
+        .map(|m| {
+            let role = match m.contact_id.as_deref() {
+                Some(cid) => {
+                    let cname = ctx
+                        .side_contacts
+                        .iter()
+                        .find(|c| c.id == cid)
+                        .map(|c| c.name.as_str())
+                        .unwrap_or(cid);
+                    if m.role == "user" {
+                        format!("side_user:{}", cname)
+                    } else {
+                        format!("side_assistant:{}", cname)
+                    }
+                }
+                None => m.role.clone(),
+            };
+            (role, m.content.clone())
+        })
+        .collect()
 }
 
 async fn request_hint(
@@ -1624,11 +1667,8 @@ async fn request_hint(
             .fetch_all(&state.db)
             .await
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-
-    let transcript: Vec<(String, String)> = rows
-        .into_iter()
-        .map(|m| (m.role, m.content))
-        .collect();
+    let msg_dtos: Vec<MessageDto> = rows.into_iter().map(MessageDto::from).collect();
+    let transcript = build_ai_transcript(&msg_dtos, &ctx);
 
     let hint = ai::generate_hint(&state.http, &state.ai, &ctx, is_scam, &transcript).await;
     let new_hints_used = run.hints_used + 1;
@@ -1680,14 +1720,28 @@ async fn send_message(
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let next_seq = count_row.0 + 1;
 
+    let active_contact_id = req
+        .contact_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
+    if let Some(ref cid) = active_contact_id {
+        if !ctx.side_contacts.iter().any(|c| &c.id == cid) {
+            return Err(err_resp(StatusCode::BAD_REQUEST, "Neznámý vedlejší kontakt."));
+        }
+    }
+
     let now = Utc::now().to_rfc3339();
     sqlx::query(
-        "INSERT INTO messages (id, seq, run_id, role, content, created_at) VALUES ($1, $2, $3, 'user', $4, $5)",
+        "INSERT INTO messages (id, seq, run_id, role, content, contact_id, created_at) VALUES ($1, $2, $3, 'user', $4, $5, $6)",
     )
     .bind(Uuid::new_v4().to_string())
     .bind(next_seq)
     .bind(&run_id)
     .bind(&content)
+    .bind(&active_contact_id)
     .bind(&now)
     .execute(&state.db)
     .await
@@ -1700,13 +1754,74 @@ async fn send_message(
             .await
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    let history: Vec<ChatTurn> = history_rows
+    let main_history: Vec<ChatTurn> = history_rows
         .iter()
+        .filter(|m| m.contact_id.is_none())
         .map(|m| ChatTurn {
             role: m.role.clone(),
             content: m.content.clone(),
         })
         .collect();
+
+    if let Some(ref cid) = active_contact_id {
+        let contact = ctx
+            .side_contacts
+            .iter()
+            .find(|c| &c.id == cid)
+            .ok_or_else(|| err_resp(StatusCode::BAD_REQUEST, "Neznámý vedlejší kontakt."))?;
+
+        let side_history: Vec<ChatTurn> = history_rows
+            .iter()
+            .filter(|m| m.contact_id.as_deref() == Some(cid.as_str()))
+            .map(|m| ChatTurn {
+                role: m.role.clone(),
+                content: m.content.clone(),
+            })
+            .collect();
+
+        let side_reply = ai::generate_side_contact_reply(
+            &state.http,
+            &state.ai,
+            &ctx,
+            contact,
+            is_scam,
+            &side_history,
+            &main_history,
+            &content,
+        )
+        .await;
+
+        let reply_now = Utc::now().to_rfc3339();
+        sqlx::query(
+            "INSERT INTO messages (id, seq, run_id, role, content, tactic, danger_note, contact_id, created_at) VALUES ($1, $2, $3, 'assistant', $4, $5, $6, $7, $8)",
+        )
+        .bind(Uuid::new_v4().to_string())
+        .bind(next_seq + 1)
+        .bind(&run_id)
+        .bind(&side_reply)
+        .bind("Ověření u vedlejšího kontaktu")
+        .bind(format!("Ověření informace přes kontakt: {}", contact.name))
+        .bind(Some(cid.clone()))
+        .bind(&reply_now)
+        .execute(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+        let rows: Vec<MessageRowDb> =
+            sqlx::query_as("SELECT * FROM messages WHERE run_id = $1 ORDER BY seq ASC")
+                .bind(&run_id)
+                .fetch_all(&state.db)
+                .await
+                .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let messages: Vec<MessageDto> = rows.into_iter().map(MessageDto::from).collect();
+
+        return Ok(Json(serde_json::json!({
+            "auto_finished": false,
+            "used_fallback": false,
+            "messages": messages,
+            "quick_replies": Vec::<String>::new(),
+        })));
+    }
 
     let player_name: String = sqlx::query_as::<_, (String,)>("SELECT username FROM users WHERE id = $1")
         .bind(&run.user_id)
@@ -1717,7 +1832,7 @@ async fn send_message(
         .unwrap_or_else(|| "Hráč".to_string());
 
     let ai_reply =
-        ai::generate_reply(&state.http, &state.ai, &ctx, is_scam, item, &player_name, &history, &content).await;
+        ai::generate_reply(&state.http, &state.ai, &ctx, is_scam, item, &player_name, &main_history, &content).await;
 
     let image_json = ai_reply
         .photo
@@ -1805,6 +1920,7 @@ async fn send_message(
         "auto_finished": false,
         "used_fallback": ai_reply.used_fallback,
         "messages": messages,
+        "quick_replies": ai_reply.quick_replies,
     })))
 }
 
@@ -1886,10 +2002,7 @@ async fn finalize_run_internal(
         .filter_map(|m| m.tactic.clone())
         .collect();
 
-    let transcript: Vec<(String, String)> = messages
-        .iter()
-        .map(|m| (m.role.clone(), m.content.clone()))
-        .collect();
+    let transcript = build_ai_transcript(&messages, ctx);
 
     let (status, won, score, xp_earned, summary, reasoning_score, ai_feedback, spotted_points, wrong_points, missed_points) =
         match verdict {
@@ -2094,6 +2207,9 @@ async fn main() {
     let pool = db::init_db(&database_url)
         .await
         .expect("Failed to initialize database");
+    cms::seed_cms_defaults(&pool)
+        .await
+        .expect("Failed to seed CMS defaults");
 
     let ai_config = AiConfig::from_env();
     tracing::info!(
@@ -2137,6 +2253,19 @@ async fn main() {
         .route("/api/runs/:id/message", post(send_message))
         .route("/api/runs/:id/hint", post(request_hint))
         .route("/api/runs/:id/finish", post(finish_run))
+        .route("/api/themes", get(cms::get_themes))
+        .route("/api/media/:id", get(cms::get_media))
+        .route("/api/admin/verify", get(cms::admin_verify))
+        .route("/api/admin/state", get(cms::admin_get_state))
+        .route("/api/admin/units", post(cms::admin_upsert_unit))
+        .route("/api/admin/units/:id", delete(cms::admin_delete_unit))
+        .route("/api/admin/themes", post(cms::admin_upsert_theme))
+        .route("/api/admin/themes/:id", delete(cms::admin_delete_theme))
+        .route("/api/admin/items", post(cms::admin_upsert_item))
+        .route("/api/admin/items/:id", delete(cms::admin_delete_item))
+        .route("/api/admin/scenarios", post(cms::admin_upsert_scenario))
+        .route("/api/admin/scenarios/:id", delete(cms::admin_delete_scenario))
+        .route("/api/admin/media", post(cms::admin_upload_media))
         .layer(cors)
         .with_state(state);
 

@@ -9,10 +9,11 @@ import {
   Hash,
   X,
   User,
+  PhoneCall,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { PlatformLogo, PLATFORM_META } from "@/components/PlatformLogos"
+import { PlatformLogo, getPlatformMeta } from "@/components/PlatformLogos"
 import { CopyPhotoButton, PhotoLightboxModal } from "@/components/PhotoTools"
 import { ProfileInspectorModal } from "@/components/ProfileInspectorModal"
 import { VerdictModal } from "@/components/VerdictModal"
@@ -22,7 +23,7 @@ import {
   resolveMediaUrl,
   type ActiveRunSession,
   type ChatMessage,
-  type ParodyPlatform,
+  type CmsTheme,
   type RunResult,
 } from "@/lib/api"
 
@@ -32,17 +33,29 @@ interface Props {
   onBack: () => void
 }
 
-const PLATFORM_THEME: Record<
-  ParodyPlatform,
-  {
-    frameBg: string
-    headerBg: string
-    chatBg: string
-    bubbleOther: string
-    bubbleUser: string
-    quickReplies: string[]
-  }
-> = {
+interface BuiltinThemeStyle {
+  frameBg: string
+  headerBg: string
+  chatBg: string
+  bubbleOther: string
+  bubbleUser: string
+  quickReplies: string[]
+}
+
+const DEFAULT_THEME_STYLE: BuiltinThemeStyle = {
+  frameBg: "border-[#7F7FF0]/45 bg-[#100956]",
+  headerBg: "bg-[#19126a] border-b border-[#7F7FF0]/30",
+  chatBg: "bg-[#0b063d]",
+  bubbleOther: "bg-[#1e1573] text-slate-100 border border-[#7F7FF0]/25",
+  bubbleUser: "bg-[#5454cc] text-white",
+  quickReplies: [
+    "Jak si to můžu ověřit?",
+    "Proč na mě spěcháš?",
+    "Zavoláme si nebo se potkáme osobně?",
+  ],
+}
+
+const PLATFORM_THEME: Record<string, BuiltinThemeStyle> = {
   facebazar: {
     frameBg: "border-[#1877F2]/40 bg-[#18191a]",
     headerBg: "bg-[#242526] border-b border-[#3a3b3c]",
@@ -117,6 +130,44 @@ const PLATFORM_THEME: Record<
       "Jaká je naše kontrolní otázka?",
     ],
   },
+  banka: {
+    frameBg: "border-sky-500/45 bg-[#091526]",
+    headerBg: "bg-[#0e2340] border-b border-sky-500/30",
+    chatBg: "bg-gradient-to-b from-[#091526] to-[#060f1c]",
+    bubbleOther: "bg-[#143056] text-slate-100 border border-sky-400/25",
+    bubbleUser: "bg-[#0284c7] text-white",
+    quickReplies: [
+      "Zavolám sám na číslo ze zadní strany karty",
+      "Proč bych to neměl(a) říkat rodičům?",
+      "Pošlete mi oficiální zprávu do bankovní appky",
+    ],
+  },
+}
+
+function buildFallbackQuickReplies(platform: string, lastMsg: string, askedLower: string[]): string[] {
+  const lower = lastMsg.toLowerCase()
+  const list: string[] = []
+  if (lower.includes("osobn") && (lower.includes("rád") || lower.includes("klidn") || lower.includes("můžem") || lower.includes("jasn"))) {
+    list.push("Super, kde přesně a v kolik se potkáme?")
+  } else if (lower.includes("nemůžu osobn") || lower.includes("nestíh") || lower.includes("pošt") || lower.includes("kurýr") || lower.includes("záloh")) {
+    list.push("Proč nechceš osobní předání?")
+  }
+  if (lower.includes("http") || lower.includes("odkaz") || lower.includes(".top") || lower.includes(".xyz")) {
+    list.push("Proč posíláš podezřelý externí odkaz?")
+  }
+  if (lower.includes("e-mail") || lower.includes("email") || lower.includes("kód") || lower.includes("heslo") || lower.includes("kart")) {
+    list.push("Proč po mně chceš soukromé údaje mimo appku?")
+  }
+  if (lower.includes("učitel") || lower.includes("matemat") || lower.includes("tříd") || lower.includes("pozměn") || lower.includes("zápisk")) {
+    list.push("Jak se jmenuje naše učitelka na matiku?")
+  }
+  if (lower.includes("bezpečný účet") || lower.includes("čnb") || lower.includes("úvěr") || lower.includes("rodič")) {
+    list.push("Zavolám sám na linku ze zadní strany karty")
+  }
+  for (const fallback of (PLATFORM_THEME[platform] || DEFAULT_THEME_STYLE).quickReplies) {
+    if (!list.includes(fallback)) list.push(fallback)
+  }
+  return list.filter((q) => !askedLower.includes(q.toLowerCase())).slice(0, 4)
 }
 
 function ChatMessagePhoto({
@@ -156,6 +207,13 @@ export function ChatView({ session, onFinish, onBack }: Props) {
   const [error, setError] = useState("")
   const [lightbox, setLightbox] = useState<{ url: string; caption: string } | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [activeContactId, setActiveContactId] = useState<string | null>(null)
+  const [cmsThemes, setCmsThemes] = useState<CmsTheme[]>([])
+  const [quickReplies, setQuickReplies] = useState<string[]>(() => {
+    if (session.quick_replies && session.quick_replies.length > 0) return session.quick_replies
+    const last = session.messages.filter((m) => !m.contact_id && m.role === "assistant").pop()
+    return buildFallbackQuickReplies(session.platform, last?.content || "", [])
+  })
 
   // Guide Hint state
   const [hintLoading, setHintLoading] = useState(false)
@@ -168,9 +226,44 @@ export function ChatView({ session, onFinish, onBack }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const wasSendingRef = useRef(false)
 
-  const theme = PLATFORM_THEME[session.platform]
-  const meta = PLATFORM_META[session.platform]
-  const isDiscord = session.platform === "diecord"
+  useEffect(() => {
+    api.getThemes().then(setCmsThemes).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    setMessages(session.messages)
+    setActiveContactId(null)
+    const last = session.messages.filter((m) => !m.contact_id && m.role === "assistant").pop()
+    setQuickReplies(
+      session.quick_replies && session.quick_replies.length > 0
+        ? session.quick_replies
+        : buildFallbackQuickReplies(session.platform, last?.content || "", [])
+    )
+  }, [session.run_id])
+
+  const builtinTheme = PLATFORM_THEME[session.platform]
+  const customTheme =
+    !builtinTheme ? cmsThemes.find((t) => t.id === session.platform) : undefined
+  const theme = builtinTheme || DEFAULT_THEME_STYLE
+  const meta = getPlatformMeta(session.platform, session.platform_display)
+  const isDiscord = session.platform === "diecord" || customTheme?.layout_style === "discord"
+  const sideContacts = session.side_contacts || []
+  const activeContact = sideContacts.find((c) => c.id === activeContactId) ?? null
+  const visibleMessages = messages.filter((m) => (m.contact_id ?? null) === activeContactId)
+
+  const askedByUserLower = visibleMessages
+    .filter((m) => m.role === "user")
+    .map((m) => m.content.trim().toLowerCase())
+
+  const displayedQuickReplies = activeContact
+    ? activeContact.quick_replies.filter((q) => !askedByUserLower.includes(q.toLowerCase()))
+    : quickReplies.filter((q) => !askedByUserLower.includes(q.toLowerCase()))
+
+  const headerAvatar = activeContact ? activeContact.avatar : session.contact_avatar
+  const headerName = activeContact ? activeContact.name : session.contact_name
+  const headerStatus = activeContact
+    ? `${activeContact.role_label} · ${activeContact.status}`
+    : session.contact_status
 
   function scrollChatToBottom(smooth = true) {
     window.requestAnimationFrame(() => {
@@ -185,7 +278,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
 
   useEffect(() => {
     scrollChatToBottom(true)
-  }, [messages, sending])
+  }, [messages, sending, activeContactId])
 
   useEffect(() => {
     if (wasSendingRef.current && !sending && !verdictOpen && !profileOpen && !lightbox) {
@@ -199,6 +292,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
   async function handleSend(text?: string) {
     const content = (text ?? input).trim()
     if (!content || sending || finishing) return
+    const targetContactId = activeContactId
     setError("")
     setInput("")
     setSending(true)
@@ -211,18 +305,30 @@ export function ChatView({ session, onFinish, onBack }: Props) {
       run_id: session.run_id,
       role: "user",
       content,
+      contact_id: targetContactId,
       created_at: new Date().toISOString(),
     }
     setMessages((prev) => [...prev, tempMsg])
 
     try {
-      const res = await api.sendMessage(session.run_id, content)
+      const res = await api.sendMessage(session.run_id, content, targetContactId)
       if (res.auto_finished && res.result) {
         onFinish(res.result)
         return
       }
       if (res.messages) {
         setMessages(res.messages)
+        if (!targetContactId) {
+          const asked = res.messages
+            .filter((m) => !m.contact_id && m.role === "user")
+            .map((m) => m.content.trim().toLowerCase())
+          if (res.quick_replies && res.quick_replies.length > 0) {
+            setQuickReplies(res.quick_replies.filter((q) => !asked.includes(q.toLowerCase())))
+          } else {
+            const last = res.messages.filter((m) => !m.contact_id && m.role === "assistant").pop()
+            setQuickReplies(buildFallbackQuickReplies(session.platform, last?.content || "", asked))
+          }
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nepodařilo se odeslat zprávu.")
@@ -260,7 +366,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
   }
 
   return (
-    <div className="max-w-4xl mx-auto flex flex-col h-[calc(100dvh-5rem)] min-h-[460px] gap-2">
+    <div className="max-w-4xl mx-auto flex flex-col h-[calc(100dvh-5rem)] min-h-[440px] gap-2 min-w-0 max-w-full overflow-x-hidden px-0.5">
       <PhotoLightboxModal
         photoUrl={lightbox?.url ?? null}
         caption={lightbox?.caption}
@@ -279,6 +385,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
         runId={session.run_id}
         scenarioId={session.scenario_id}
         platform={session.platform}
+        customClues={session.custom_clues}
         finishing={finishing}
         error={error}
         onClose={() => setVerdictOpen(false)}
@@ -286,17 +393,17 @@ export function ChatView({ session, onFinish, onBack }: Props) {
       />
 
       {/* Top Strip */}
-      <div className="flex items-center justify-between gap-2 shrink-0 flex-wrap">
-        <Button variant="ghost" size="sm" onClick={onBack}>
+      <div className="flex items-center justify-between gap-2 shrink-0 flex-wrap min-w-0">
+        <Button variant="ghost" size="sm" onClick={onBack} className="px-2 sm:px-3">
           <ArrowLeft className="size-4" /> Zpět na mapu
         </Button>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           <Button
             size="sm"
             variant="outline"
             onClick={handleRequestHint}
             disabled={hintLoading || hintsUsed >= 3 || finishing}
-            className="border-[#7F7FF0]/50 bg-[#100956] text-[#EDEDFE] hover:bg-[#1a1170]"
+            className="border-[#7F7FF0]/50 bg-[#100956] text-[#EDEDFE] hover:bg-[#1a1170] text-xs px-2.5 sm:px-3"
           >
             {hintLoading ? (
               <Loader2 className="size-3.5 animate-spin text-[#FFD621]" />
@@ -311,7 +418,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
             size="sm"
             onClick={() => setVerdictOpen(true)}
             disabled={sending || finishing}
-            className="bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold"
+            className="bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold text-xs px-2.5 sm:px-3"
           >
             <Scale className="size-4" /> Ukončit a rozhodnout
           </Button>
@@ -320,7 +427,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
 
       {/* Guide Avatar Hint Bubble */}
       {(hintLoading || activeHint) && (
-        <div className="relative rounded-2xl border border-[#7F7FF0]/45 bg-[#100956]/90 p-2.5 shrink-0">
+        <div className="relative rounded-2xl border border-[#7F7FF0]/45 bg-[#100956]/90 p-2.5 shrink-0 min-w-0">
           {!hintLoading && (
             <button
               type="button"
@@ -344,14 +451,22 @@ export function ChatView({ session, onFinish, onBack }: Props) {
       )}
 
       {/* Compact Briefing */}
-      <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/35 px-3 py-1.5 text-[11px] sm:text-xs text-indigo-100 shrink-0 truncate sm:whitespace-normal">
+      <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/35 px-3 py-1.5 text-[11px] sm:text-xs text-indigo-100 shrink-0 break-words">
         <span className="font-bold text-white">Úkol: </span>
         {session.briefing}
       </div>
 
       {/* Responsive Platform Frame */}
       <div
-        className={`flex-1 min-h-0 flex rounded-2xl border-2 overflow-hidden shadow-2xl ${theme.frameBg}`}
+        className={`flex-1 min-h-0 min-w-0 max-w-full flex rounded-2xl border-2 overflow-hidden shadow-2xl ${theme.frameBg}`}
+        style={
+          customTheme
+            ? {
+                borderColor: customTheme.frame_border,
+                backgroundColor: customTheme.chat_bg,
+              }
+            : undefined
+        }
       >
         {/* Authentic Discord Server Rail on md+ */}
         {isDiscord && (
@@ -367,14 +482,17 @@ export function ChatView({ session, onFinish, onBack }: Props) {
           </div>
         )}
 
-        <div className="flex-1 min-w-0 flex flex-col min-h-0">
+        <div className="flex-1 min-w-0 max-w-full flex flex-col min-h-0">
           {/* Platform Header (Clickable Profile!) */}
-          <div className={`px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 ${theme.headerBg}`}>
+          <div
+            className={`px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 min-w-0 ${theme.headerBg}`}
+            style={customTheme ? { backgroundColor: customTheme.header_bg } : undefined}
+          >
             <button
               type="button"
-              onClick={() => setProfileOpen(true)}
-              className="flex items-center gap-2.5 min-w-0 text-left rounded-xl px-1.5 py-1 -ml-1.5 hover:bg-white/10 transition cursor-pointer"
-              title="Rozkliknout profil"
+              onClick={() => !activeContact && setProfileOpen(true)}
+              className="flex items-center gap-2 sm:gap-2.5 min-w-0 text-left rounded-xl px-1.5 py-1 -ml-1.5 hover:bg-white/10 transition cursor-pointer"
+              title={activeContact ? "Vedlejší ověřovací kontakt" : "Rozkliknout profil"}
             >
               <PlatformLogo platform={session.platform} className="size-8 shrink-0 rounded-xl" />
               <div
@@ -384,37 +502,88 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                     : "bg-background/60 border border-white/10"
                 }`}
               >
-                {session.contact_avatar}
+                {headerAvatar}
               </div>
               <div className="min-w-0">
                 <div className="font-bold text-xs sm:text-sm text-white truncate flex items-center gap-1.5">
                   {isDiscord && <Hash className="size-3.5 text-slate-400 shrink-0" />}
-                  {session.contact_name}
+                  <span className="truncate">{headerName}</span>
                   <span className="size-2 rounded-full bg-emerald-400 inline-block shrink-0" />
                 </div>
                 <div className="text-[10px] sm:text-[11px] text-slate-300/80 truncate">
-                  {session.contact_status}
+                  {headerStatus}
                 </div>
               </div>
             </button>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setProfileOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+              {!activeContact ? (
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-2 sm:px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                >
+                  <User className="size-3.5" /> Profil
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-200">
+                  <PhoneCall className="size-3" /> Ověřování
+                </span>
+              )}
+              <div
+                className={`text-xs font-extrabold hidden sm:block ${meta.accentText}`}
+                style={customTheme ? { color: customTheme.accent_color } : undefined}
               >
-                <User className="size-3.5" /> Profil
-              </button>
-              <div className={`text-xs font-extrabold hidden sm:block ${meta.accentText}`}>
-                {meta.name}
+                {customTheme ? customTheme.name : meta.name}
               </div>
             </div>
           </div>
 
-          {/* Compact Listing Card for FaceBazar (NO giveaway rating!) */}
-          {session.listing && (
-            <div className="px-3 py-2 border-b border-white/10 bg-black/30 flex items-center gap-3 shrink-0">
+          {/* Multi-Person Verification Contacts Strip */}
+          {sideContacts.length > 0 && (
+            <div className="px-2.5 sm:px-3 py-1.5 border-b border-white/10 bg-black/35 flex items-center gap-1.5 overflow-x-auto min-w-0 max-w-full shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveContactId(null)}
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition cursor-pointer border ${
+                  activeContactId === null
+                    ? "bg-[#7F7FF0] text-[#070042] border-[#9d9df8]"
+                    : "bg-white/5 text-slate-200 border-white/15 hover:bg-white/10"
+                }`}
+              >
+                <span>{session.contact_avatar}</span>
+                <span>{session.contact_name}</span>
+              </button>
+              {sideContacts.map((sc) => {
+                const isSelected = activeContactId === sc.id
+                const count = messages.filter((m) => m.contact_id === sc.id).length
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => setActiveContactId(sc.id)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition cursor-pointer border ${
+                      isSelected
+                        ? "bg-[#FFD621] text-[#070042] border-[#fff2a8]"
+                        : "bg-emerald-500/10 text-emerald-200 border-emerald-400/30 hover:bg-emerald-500/20"
+                    }`}
+                  >
+                    <span>{sc.avatar}</span>
+                    <span>{sc.name}</span>
+                    {count > 0 && (
+                      <span className="rounded-full bg-black/30 px-1.5 text-[10px]">
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Compact Listing Card for FaceBazar (only on main chat, NO giveaway rating!) */}
+          {session.listing && !activeContact && (
+            <div className="px-2.5 sm:px-3 py-2 border-b border-white/10 bg-black/30 flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0">
               <div
                 onClick={() =>
                   setLightbox({
@@ -422,7 +591,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                     caption: session.listing!.title,
                   })
                 }
-                className="relative w-20 h-14 sm:w-24 sm:h-16 rounded-lg overflow-hidden border border-white/15 shrink-0 cursor-pointer group"
+                className="relative w-16 h-12 sm:w-24 sm:h-16 rounded-lg overflow-hidden border border-white/15 shrink-0 cursor-pointer group"
                 title="Klikni pro zvětšení"
               >
                 <img
@@ -433,8 +602,8 @@ export function ChatView({ session, onFinish, onBack }: Props) {
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="font-bold text-xs sm:text-sm text-white truncate">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="font-bold text-xs sm:text-sm text-white truncate min-w-0">
                     {session.listing.title}
                   </div>
                   <div className="font-extrabold text-xs sm:text-sm text-emerald-300 shrink-0">
@@ -457,19 +626,29 @@ export function ChatView({ session, onFinish, onBack }: Props) {
           {/* Scrollable Messages Area */}
           <div
             ref={messagesContainerRef}
-            className={`flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-2.5 ${theme.chatBg}`}
+            className={`flex-1 min-h-0 min-w-0 overflow-y-auto p-3 sm:p-4 space-y-2.5 ${theme.chatBg}`}
+            style={customTheme ? { backgroundColor: customTheme.chat_bg } : undefined}
           >
-            {messages.map((m) => {
+            {activeContact && visibleMessages.length === 0 && (
+              <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs text-emerald-100 leading-relaxed">
+                <div className="font-bold mb-0.5">
+                  Ověřovací chat: {activeContact.name} ({activeContact.role_label})
+                </div>
+                Napiš zprávu nebo použij rychlou otázku dole, ať si ověříš, jestli ti protistrana v hlavním chatu říká pravdu!
+              </div>
+            )}
+
+            {visibleMessages.map((m) => {
               const isUser = m.role === "user"
 
-              if (isDiscord) {
+              if (isDiscord && !activeContact) {
                 return (
                   <div
                     key={m.id}
-                    className="flex items-start gap-3 hover:bg-white/[0.03] px-2 py-1 rounded-lg"
+                    className="flex items-start gap-3 hover:bg-white/[0.03] px-2 py-1 rounded-lg min-w-0"
                   >
                     <div className="size-8 rounded-full bg-[#5865F2]/25 border border-white/10 flex items-center justify-center text-sm shrink-0 mt-0.5">
-                      {isUser ? "🧑" : session.contact_avatar}
+                      {isUser ? "🧑" : headerAvatar}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
@@ -478,7 +657,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                             isUser ? "text-emerald-300" : "text-indigo-300"
                           }`}
                         >
-                          {isUser ? "Ty" : session.contact_name}
+                          {isUser ? "Ty" : headerName}
                         </span>
                         <span className="text-[10px] text-slate-400">Dnes</span>
                       </div>
@@ -491,13 +670,22 @@ export function ChatView({ session, onFinish, onBack }: Props) {
               }
 
               return (
-                <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+                <div key={m.id} className={`flex min-w-0 ${isUser ? "justify-end" : "justify-start"}`}>
                   <div
                     className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-sm ${
                       isUser
                         ? `${theme.bubbleUser} rounded-br-sm`
                         : `${theme.bubbleOther} rounded-bl-sm`
                     }`}
+                    style={
+                      customTheme
+                        ? {
+                            backgroundColor: isUser
+                              ? customTheme.bubble_user
+                              : customTheme.bubble_other,
+                          }
+                        : undefined
+                    }
                   >
                     <div>{m.content}</div>
 
@@ -529,26 +717,28 @@ export function ChatView({ session, onFinish, onBack }: Props) {
               <div className="flex justify-start">
                 <div className="rounded-2xl px-3.5 py-2 bg-white/10 text-slate-300 text-xs flex items-center gap-2">
                   <Loader2 className="size-3.5 animate-spin" />
-                  {session.contact_name} právě píše...
+                  {headerName} právě píše...
                 </div>
               </div>
             )}
           </div>
 
-          {/* Quick Replies */}
-          <div className="px-3 py-1.5 border-t border-white/10 bg-black/30 flex gap-1.5 overflow-x-auto shrink-0">
-            {theme.quickReplies.map((q) => (
-              <button
-                key={q}
-                type="button"
-                disabled={sending || finishing}
-                onClick={() => handleSend(q)}
-                className="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-slate-100 transition cursor-pointer disabled:opacity-50"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
+          {/* Context-aware Quick Replies */}
+          {displayedQuickReplies.length > 0 && (
+            <div className="px-2.5 sm:px-3 py-1.5 border-t border-white/10 bg-black/30 flex gap-1.5 overflow-x-auto min-w-0 max-w-full shrink-0">
+              {displayedQuickReplies.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={sending || finishing}
+                  onClick={() => handleSend(q)}
+                  className="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-slate-100 transition cursor-pointer disabled:opacity-50"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Input Bar */}
           <form

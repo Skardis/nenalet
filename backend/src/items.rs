@@ -155,3 +155,13 @@ pub fn build_proof_photo_attachment(item: &MarketItem) -> PhotoAttachment {
         proof_note: None,
     }
 }
+
+pub fn build_custom_proof_photo_attachment(item_name: &str, custom_url: &str) -> PhotoAttachment {
+    PhotoAttachment {
+        url: custom_url.to_string(),
+        caption: format!("Ověřovací fotka s papírkem „NeNaleť“: {}", item_name),
+        is_stolen: false,
+        reveal_note: "Poctivý prodejce poslal novou ověřovací fotku s papírkem „NeNaleť“ — takovou fotku nelze ukrást z webu.".to_string(),
+        proof_note: None,
+    }
+}

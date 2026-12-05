@@ -176,6 +176,52 @@ pub const LESSONS: &[Lesson] = &[
             },
         ],
     },
+    Lesson {
+        id: "lesson-4-spoofing",
+        title: "Spoofing: Falešná banka a policie",
+        subtitle: "Jak podvodník podvrhne číslo banky nebo policie",
+        icon: "shield",
+        xp_reward: 90,
+        slides: &[
+            LessonSlide {
+                id: "l4-s1",
+                kind: "info",
+                title: "Trik č. 1: Spoofing telefonního čísla a SMS",
+                body: "Útočník dokáže pomocí speciální služby podvrhnout číslo volajícího nebo odesílatele SMS (tzv. spoofing). Na displeji se pak ukáže skutečné číslo tvé banky, Policie ČR nebo dokonce stejným jménem skočí SMS přímo do existujícího vlákna od banky!",
+                highlight_example: Some("Příchozí SMS BankaBohemia (+420 800 123 456): „Pozor! Na váš účet byl schválen úvěr 80 000 Kč z Brna. Vyčkejte na hovor kpt. Nováka z PČR.“"),
+                practice_image: None,
+                options: &[],
+                correct_index: None,
+                explanation: None,
+            },
+            LessonSlide {
+                id: "l4-s2",
+                kind: "info",
+                title: "Trik č. 2: Banka × Policie a „bezpečný účet“",
+                body: "Skutečná banka ani Policie ČR tě NIKDY nenechají přesouvat peníze na žádný „bezpečný / záchranný účet“ ani potvrzovat převod kódem z mobilní aplikace. A už vůbec ti nezakážou říct to rodičům nebo jít na pobočku!",
+                highlight_example: Some("„Nikomu to neříkejte, ani rodičům! Ihned převeďte úspory na chráněný účet ČNB nebo vložte hotovost do bitcoinmatu!“"),
+                practice_image: None,
+                options: &[],
+                correct_index: None,
+                explanation: None,
+            },
+            LessonSlide {
+                id: "l4-q1",
+                kind: "quiz",
+                title: "Záchranný test: Číslo sedí s bankou!",
+                body: "Volá ti „bezpečnostní oddělení banky“ z úplně stejného čísla, jaké máš na webu banky, a chce po tobě převést peníze na bezpečný účet dřív, než si to ověříš na pobočce. Co uděláš?",
+                highlight_example: None,
+                practice_image: None,
+                options: &[
+                    "Převedu peníze hned, protože číslo na displeji přesně odpovídá mé bance",
+                    "Hovor ukončím, nic nepřevádím a zavolám zpět na oficiální číslo ze zadní strany své karty (nebo se poradím s rodiči)",
+                    "Pošlu jen potvrzovací SMS kód, aby mohli úvěr stornovat sami",
+                ],
+                correct_index: Some(1),
+                explanation: Some("Spoofing umí napodobit i pravé telefonní číslo nebo SMS vlákno banky. Vždy hovor ukonči a sám zavolej na oficiální linku ze zadní strany karty či zajdi na pobočku."),
+            },
+        ],
+    },
 ];
 
 pub fn find_lesson(id: &str) -> Option<&'static Lesson> {
