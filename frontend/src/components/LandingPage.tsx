@@ -437,7 +437,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
               <div className="text-[11px] font-semibold text-[#EDEDFE]/85 mb-1.5">
                 Vyber si avatara ({PLAYER_AVATAR_LABELS[avatar] || "Liška"})
               </div>
-              <div className="grid grid-cols-8 gap-1.5">
+              <div className="grid grid-cols-5 gap-2">
                 {PLAYER_AVATAR_IDS.map((id) => (
                   <button
                     key={id}

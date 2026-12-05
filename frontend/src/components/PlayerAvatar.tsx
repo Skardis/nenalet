@@ -7,6 +7,8 @@ export const PLAYER_AVATAR_IDS = [
   "shield",
   "ninja",
   "dog",
+  "bear",
+  "wizard",
 ] as const
 
 export type PlayerAvatarId = (typeof PLAYER_AVATAR_IDS)[number]
@@ -20,6 +22,8 @@ export const PLAYER_AVATAR_LABELS: Record<string, string> = {
   shield: "Strážce",
   ninja: "Ninja",
   dog: "Detektiv",
+  bear: "Medvěd",
+  wizard: "Čaroděj",
   teacher: "Učitel",
 }
 
@@ -135,6 +139,35 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
           <circle cx="28" cy="22.2" r="1.6" fill="#FFD621" />
           <ellipse cx="24" cy="28.5" rx="2.5" ry="1.8" fill="#070042" />
           <circle cx="24" cy="36" r="3" fill="#FFD621" />
+        </svg>
+      )
+    case "bear":
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-label="Medvěd">
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <circle cx="14.5" cy="16" r="4.8" fill="#7F7FF0" />
+          <circle cx="33.5" cy="16" r="4.8" fill="#7F7FF0" />
+          <circle cx="14.5" cy="16" r="2.3" fill="#FFD621" />
+          <circle cx="33.5" cy="16" r="2.3" fill="#FFD621" />
+          <circle cx="24" cy="26" r="12.5" fill="#7F7FF0" />
+          <ellipse cx="24" cy="29.5" rx="6.5" ry="5.2" fill="#EDEDFE" />
+          <circle cx="19" cy="22.5" r="2" fill="#070042" />
+          <circle cx="29" cy="22.5" r="2" fill="#070042" />
+          <ellipse cx="24" cy="27.8" rx="2.6" ry="1.8" fill="#070042" />
+          <path d="M21.5 31.2 Q24 33 26.5 31.2" fill="none" stroke="#070042" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      )
+    case "wizard":
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-label="Čaroděj">
+          <rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#181263" stroke="#7F7FF0" strokeWidth="2" />
+          <polygon points="24,9 34,26 14,26" fill="#7F7FF0" />
+          <ellipse cx="24" cy="26" rx="15" ry="3.5" fill="#7F7FF0" />
+          <path d="M16 23.5 Q24 25 32 23.5" fill="none" stroke="#FFD621" strokeWidth="2.2" strokeLinecap="round" />
+          <polygon points="24,14 25.2,17 28.2,17 25.8,18.8 26.7,21.6 24,19.9 21.3,21.6 22.2,18.8 19.8,17 22.8,17" fill="#FFD621" />
+          <circle cx="19.5" cy="31.5" r="2.1" fill="#EDEDFE" />
+          <circle cx="28.5" cy="31.5" r="2.1" fill="#EDEDFE" />
+          <path d="M20 36 Q24 38.5 28 36" fill="none" stroke="#FFD621" strokeWidth="2" strokeLinecap="round" />
         </svg>
       )
     case "teacher":
