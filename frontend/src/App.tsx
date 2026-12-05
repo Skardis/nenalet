@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { NenaletNIcon } from "@/components/NenaletBrand"
+import { NenaletLogo } from "@/components/NenaletBrand"
 import { PlayerAvatar } from "@/components/PlayerAvatar"
 import { LandingPage } from "@/components/LandingPage"
 import { LearningPath } from "@/components/LearningPath"
@@ -209,26 +209,19 @@ export default function App() {
               setActiveRun(null)
               setLastResult(null)
             }}
-            className="flex items-center gap-2.5 cursor-pointer"
+            className="flex flex-col items-start gap-0.5 cursor-pointer group"
           >
-            <div className="size-9 rounded-xl bg-[#100956] border border-[#7F7FF0]/55 flex items-center justify-center text-[#EDEDFE] shadow-md">
-              <NenaletNIcon className="size-6" />
-            </div>
-            <div className="text-left">
-              <div className="font-extrabold text-sm sm:text-base leading-none tracking-tight text-[#EDEDFE]">
-                NeNaleť!
-              </div>
-              <div className="text-[10px] sm:text-[11px] text-[#b8b8ea]">
-                {user.role === "teacher"
-                  ? "Učitelský panel"
-                  : user.room_name
-                  ? `Místnost: ${user.room_name}`
-                  : user.class_name
-                  ? `Třída: ${user.class_name}`
-                  : isGuest
-                  ? "Rychlá hra (Host)"
-                  : "Osobní profil"}
-              </div>
+            <NenaletLogo className="text-base sm:text-lg transition-transform group-hover:scale-[1.02]" />
+            <div className="text-[10px] sm:text-[11px] text-[#b8b8ea] pl-0.5">
+              {user.role === "teacher"
+                ? "Učitelský panel"
+                : user.room_name
+                ? `Místnost: ${user.room_name}`
+                : user.class_name
+                ? `Třída: ${user.class_name}`
+                : isGuest
+                ? "Rychlá hra (Host)"
+                : "Osobní profil"}
             </div>
           </button>
 

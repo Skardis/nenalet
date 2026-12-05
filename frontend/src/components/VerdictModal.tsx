@@ -121,6 +121,7 @@ export function VerdictModal({
   const [reasoning, setReasoning] = useState("")
   const [sortNote, setSortNote] = useState("")
   const [buckets, setBuckets] = useState<Record<string, ClueBucket>>({})
+  const [selectedClueId, setSelectedClueId] = useState<string | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   const [hoverZone, setHoverZone] = useState<ClueBucket | null>(null)
 
@@ -130,13 +131,13 @@ export function VerdictModal({
     [runId, platform]
   )
 
-  // Reset default mode when starting a different run
   useEffect(() => {
     setAnswerMode(EASY_SORT_SCENARIOS.has(scenarioId) ? "sort" : "text")
     setPickedVerdict(null)
     setReasoning("")
     setSortNote("")
     setBuckets({})
+    setSelectedClueId(null)
   }, [runId, scenarioId])
 
   if (!open) return null
@@ -148,6 +149,7 @@ export function VerdictModal({
 
   function moveClue(id: string, target: ClueBucket) {
     setBuckets((prev) => ({ ...prev, [id]: target }))
+    setSelectedClueId(null)
   }
 
   function handleDrop(target: ClueBucket, e: React.DragEvent) {
@@ -272,12 +274,15 @@ export function VerdictModal({
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-[#b8b8ea]">
-                  Přetáhni (nebo klikni na 🚩 / ✅) znaky, které jsi v chatu nebo profilu opravdu viděl(a):
+                  Přetáhni znaky do rámečků níže — nebo na znak klikni a pak klikni na příslušný rámeček:
                 </span>
                 {sortedCount > 0 && (
                   <button
                     type="button"
-                    onClick={() => setBuckets({})}
+                    onClick={() => {
+                      setBuckets({})
+                      setSelectedClueId(null)
+                    }}
                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FFD621] hover:underline cursor-pointer shrink-0"
                   >
                     <RotateCcw className="size-3" /> Reset
@@ -293,7 +298,7 @@ export function VerdictModal({
                 }}
                 onDragLeave={() => setHoverZone(null)}
                 onDrop={(e) => handleDrop("pool", e)}
-                className={`rounded-xl border p-2.5 min-h-[56px] transition ${
+                className={`rounded-xl border p-3 min-h-[56px] transition ${
                   hoverZone === "pool"
                     ? "border-[#7F7FF0] bg-[#7F7FF0]/15"
                     : "border-[#7F7FF0]/30 bg-[#070042]/65"
@@ -307,43 +312,35 @@ export function VerdictModal({
                     Všechny karty jsou roztříděné!
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {poolClues.map((c) => (
-                      <div
-                        key={c.id}
-                        draggable
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData("text/plain", c.id)
-                          setDragId(c.id)
-                        }}
-                        onDragEnd={() => {
-                          setDragId(null)
-                          setHoverZone(null)
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#7F7FF0]/45 bg-[#19126a] px-2.5 py-1.5 text-xs text-[#EDEDFE] cursor-grab active:cursor-grabbing select-none"
-                      >
-                        <GripVertical className="size-3 text-[#7F7FF0] shrink-0 hidden sm:block" />
-                        <span>{c.label}</span>
-                        <div className="flex items-center gap-1 pl-1 border-l border-white/15">
-                          <button
-                            type="button"
-                            title="Přidat mezi Podezřelé (Redflag)"
-                            onClick={() => moveClue(c.id, "suspicious")}
-                            className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-red-500/25 hover:bg-red-500/45 text-red-200 cursor-pointer"
-                          >
-                            🚩
-                          </button>
-                          <button
-                            type="button"
-                            title="Přidat mezi V pořádku (Legit)"
-                            onClick={() => moveClue(c.id, "legit")}
-                            className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/25 hover:bg-emerald-500/45 text-emerald-200 cursor-pointer"
-                          >
-                            ✅
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="flex flex-wrap gap-2">
+                    {poolClues.map((c) => {
+                      const isSel = selectedClueId === c.id
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          draggable
+                          onClick={() => setSelectedClueId(isSel ? null : c.id)}
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData("text/plain", c.id)
+                            setDragId(c.id)
+                            setSelectedClueId(c.id)
+                          }}
+                          onDragEnd={() => {
+                            setDragId(null)
+                            setHoverZone(null)
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs text-left cursor-grab active:cursor-grabbing select-none transition ${
+                            isSel
+                              ? "border-[#FFD621] bg-[#7F7FF0]/35 text-white ring-2 ring-[#FFD621]/40"
+                              : "border-[#7F7FF0]/45 bg-[#19126a] hover:bg-[#231a85] text-[#EDEDFE]"
+                          }`}
+                        >
+                          <GripVertical className="size-3.5 text-[#7F7FF0] shrink-0" />
+                          <span>{c.label}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </div>
@@ -351,20 +348,32 @@ export function VerdictModal({
               {/* 2 Dropzones: Podezřelé vs V pořádku */}
               <div className="grid sm:grid-cols-2 gap-2.5">
                 <div
+                  onClick={() => {
+                    if (selectedClueId) moveClue(selectedClueId, "suspicious")
+                  }}
                   onDragOver={(e) => {
                     e.preventDefault()
                     setHoverZone("suspicious")
                   }}
                   onDragLeave={() => setHoverZone(null)}
                   onDrop={(e) => handleDrop("suspicious", e)}
-                  className={`rounded-xl border-2 border-dashed p-3 min-h-[110px] transition ${
-                    hoverZone === "suspicious"
+                  className={`rounded-xl border-2 border-dashed p-3 min-h-[116px] transition ${
+                    selectedClueId ? "cursor-pointer" : ""
+                  } ${
+                    hoverZone === "suspicious" || selectedClueId
                       ? "border-red-400 bg-red-500/20"
                       : "border-red-500/45 bg-red-950/25"
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-red-300 flex items-center gap-1.5 mb-2">
-                    <Flag className="size-3.5" /> Podezřelé / Redflag ({suspiciousClues.length})
+                  <div className="text-xs font-extrabold text-red-300 flex items-center justify-between gap-1.5 mb-2">
+                    <span className="flex items-center gap-1.5">
+                      <Flag className="size-3.5" /> Podezřelé / Redflag ({suspiciousClues.length})
+                    </span>
+                    {selectedClueId && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/30 text-red-100">
+                        + Klikni sem
+                      </span>
+                    )}
                   </div>
                   {suspiciousClues.length === 0 ? (
                     <div className="text-[11px] text-red-200/55">
@@ -376,21 +385,19 @@ export function VerdictModal({
                         <div
                           key={c.id}
                           draggable
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            moveClue(c.id, "pool")
+                          }}
                           onDragStart={(e) => {
                             e.dataTransfer.setData("text/plain", c.id)
                             setDragId(c.id)
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/20 px-2 py-1 text-[11px] text-red-100 cursor-grab"
+                          title="Klikni nebo přetáhni zpět pro odebrání"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/20 hover:bg-red-500/30 px-2.5 py-1 text-[11px] text-red-100 cursor-pointer"
                         >
                           <span>{c.label}</span>
-                          <button
-                            type="button"
-                            title="Vrátit zpět"
-                            onClick={() => moveClue(c.id, "pool")}
-                            className="text-red-200/80 hover:text-white cursor-pointer"
-                          >
-                            <X className="size-3" />
-                          </button>
+                          <X className="size-3 text-red-200/80 shrink-0" />
                         </div>
                       ))}
                     </div>
@@ -398,20 +405,32 @@ export function VerdictModal({
                 </div>
 
                 <div
+                  onClick={() => {
+                    if (selectedClueId) moveClue(selectedClueId, "legit")
+                  }}
                   onDragOver={(e) => {
                     e.preventDefault()
                     setHoverZone("legit")
                   }}
                   onDragLeave={() => setHoverZone(null)}
                   onDrop={(e) => handleDrop("legit", e)}
-                  className={`rounded-xl border-2 border-dashed p-3 min-h-[110px] transition ${
-                    hoverZone === "legit"
+                  className={`rounded-xl border-2 border-dashed p-3 min-h-[116px] transition ${
+                    selectedClueId ? "cursor-pointer" : ""
+                  } ${
+                    hoverZone === "legit" || selectedClueId
                       ? "border-emerald-400 bg-emerald-500/20"
                       : "border-emerald-500/45 bg-emerald-950/25"
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-emerald-300 flex items-center gap-1.5 mb-2">
-                    <CheckCircle2 className="size-3.5" /> V pořádku / Legit ({legitClues.length})
+                  <div className="text-xs font-extrabold text-emerald-300 flex items-center justify-between gap-1.5 mb-2">
+                    <span className="flex items-center gap-1.5">
+                      <CheckCircle2 className="size-3.5" /> V pořádku / Legit ({legitClues.length})
+                    </span>
+                    {selectedClueId && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-100">
+                        + Klikni sem
+                      </span>
+                    )}
                   </div>
                   {legitClues.length === 0 ? (
                     <div className="text-[11px] text-emerald-200/55">
@@ -423,21 +442,19 @@ export function VerdictModal({
                         <div
                           key={c.id}
                           draggable
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            moveClue(c.id, "pool")
+                          }}
                           onDragStart={(e) => {
                             e.dataTransfer.setData("text/plain", c.id)
                             setDragId(c.id)
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2 py-1 text-[11px] text-emerald-100 cursor-grab"
+                          title="Klikni nebo přetáhni zpět pro odebrání"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 hover:bg-emerald-500/30 px-2.5 py-1 text-[11px] text-emerald-100 cursor-pointer"
                         >
                           <span>{c.label}</span>
-                          <button
-                            type="button"
-                            title="Vrátit zpět"
-                            onClick={() => moveClue(c.id, "pool")}
-                            className="text-emerald-200/80 hover:text-white cursor-pointer"
-                          >
-                            <X className="size-3" />
-                          </button>
+                          <X className="size-3 text-emerald-200/80 shrink-0" />
                         </div>
                       ))}
                     </div>
