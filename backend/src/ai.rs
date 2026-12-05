@@ -315,6 +315,9 @@ PRAVIDLA HODNOCENÍ ZDŮVODNĚNÍ:
 - Hráč může zdůvodnění napsat ručně NEBO ho sestavit přetahováním připravených karet stop (např. řádky „Označeno jako PODEZŘELÉ / BEZPEČNÉ“).
 - NIKDY hráči do „wrong_points“ ani do zpětné vazby nevymýšlej a nepřipisuj název jiného produktu či tvrzení, které hráč ve svém zdůvodnění vůbec nenapsal!
 - Všechna fakta o zboží posuzuj výhradně podle pole „Inzerát“ níže.
+- Hodnoť VÝHRADNĚ to, co skutečně zaznělo v „Průběhu chatu“, na profilu protistrany nebo u inzerátu/fotky.
+- NIKDY hráče netrestej a NIKDY nepiš do „missed_points“ (ani s podmínkou typu „pokud k tomu v chatu došlo…“) taktiku, která v „Průběhu chatu“ vůbec NEZAZNĚLA (např. tlak na zálohu, falešný odkaz, žádost o SMS kód nebo kartu), pokud hráč podvod správně odhalil dřív z reálných stop!
+- Včasné odhalení podvodu na základě skutečných důkazů z chatu/profilu je správně — nesnižuj za něj „reasoning_score“.
 PRAVIDLO PRO HODNOCENÍ POČTU RECENZÍ NA PROFILU:
 - 0 až 3 recenze (např. „Bez hodnocení“, „1 recenze“, „2 recenze“, „3 recenze“) jsou MALÉ / SLABÉ množství recenzí. Pokud hráč napíše „málo recenzí“, „nízký počet hodnocení“ nebo „nový účet bez historie“ u profilu s 0–3 recenzemi, UZNEJ TO jako správný postřeh (`spotted_points`) a NIKDY mu to neoznačuj jako chybu!
 - 8 až 18 recenzí je STŘEDNÍ, nejednoznačný počet (může ho mít občasný poctivý prodejce i podvodník s ukradeným účtem) — sám o sobě podvod ani legit nedokazuje, rozhoduje chování v chatu.
@@ -325,9 +328,9 @@ Odpověz VÝHRADNĚ jako validní JSON objekt bez markdown bloků s těmito klí
   "ai_feedback": "2-3 srozumitelné věty česky pro dítě: pochval co trefilo, upozorni na případný omyl a doplň co přehlédlo.",
   "spotted_points": ["konkrétní věc, kterou hráč správně odhalil"],
   "wrong_points": ["tvrzení hráče, které bylo VĚCNĚ ŠPATNĚ (např. spletl verdikt, tvrdil že je fotka kradená i když byla autentická, nebo že je cena extrémně nízká i když byla normální) — prázdné pole [] pokud nic neřekl špatně"],
-  "missed_points": ["důležitý důkaz z chatu/profilu/fotky, který hráč zapomněl zmínit — prázdné pole [] pokud zmínil vše podstatné"]
+  "missed_points": ["POUZE konkrétní důkaz, který SKUTEČNĚ zazněl v poskytnutém Průběhu chatu, na profilu nebo u inzerátu/fotky a hráč ho opomněl — prázdné pole [] pokud pokryl všechny viditelné stopy"]
 }
-Pokud je reasoning_score < 100, VŽDY uveď alespoň jeden konkrétní bod do wrong_points nebo missed_points, ať se dítě dozví, proč nedostalo plných 100 %!"#;
+Pokud je reasoning_score < 100, uveď do wrong_points nebo missed_points jen skutečné chyby či skutečně přítomné opomenuté důkazy (nikdy nevymýšlej neexistující body z chatu jen kvůli zaplnění pole)!"#;
 
         let listing_facts = match &ctx.listing {
             Some(l) => format!(
@@ -347,7 +350,7 @@ Pokud je reasoning_score < 100, VŽDY uveď alespoň jeden konkrétní bod do wr
             .join(", ");
 
         let user_prompt = format!(
-            "Scénář: {} ({})\nSkutečná pravda: {}\nVerdikt hráče: {} ({})\nZdůvodnění hráče: \"{}\"\n\nFakta mise:\n- {}\n- Profil protistrany: {} ({}, {})\n\nKlíčové body scénáře:\n{}\n\nPrůběh chatu:\n{}",
+            "Scénář: {} ({})\nSkutečná pravda: {}\nVerdikt hráče: {} ({})\nZdůvodnění hráče: \"{}\"\n\nFakta mise:\n- {}\n- Profil protistrany: {} ({}, {})\n\nOrientační možnosti scénáře (POZOR: v kratším chatu k některým vůbec nemuselo dojít — do missed_points piš VÝHRADNĚ to, co skutečně zaznělo níže v Průběhu chatu nebo na profilu/inzerátu!):\n{}\n\nPrůběh chatu:\n{}",
             ctx.title,
             ctx.platform_display,
             truth_text,
@@ -380,17 +383,68 @@ Pokud je reasoning_score < 100, VŽDY uveď alespoň jeden konkrétní bod do wr
                 .trim_end_matches("```")
                 .trim();
             if let Ok(parsed) = serde_json::from_str::<ReasoningEval>(trimmed) {
-                return parsed;
+                return filter_unseen_missed_points(parsed, &chat_log);
             }
             if let (Some(s), Some(e)) = (trimmed.find('{'), trimmed.rfind('}')) {
                 if let Ok(parsed) = serde_json::from_str::<ReasoningEval>(&trimmed[s..=e]) {
-                    return parsed;
+                    return filter_unseen_missed_points(parsed, &chat_log);
                 }
             }
         }
     }
 
     fallback_evaluate_reasoning(is_scam, verdict_correct, reasoning)
+}
+
+/// Drops missed_points entries that speculate about or reference chat-only tactics absent from the transcript.
+fn filter_unseen_missed_points(mut eval: ReasoningEval, chat_log: &str) -> ReasoningEval {
+    let lower_log = chat_log.to_lowercase();
+    eval.missed_points.retain(|point| {
+        let lp = point.to_lowercase();
+        let speculative = lp.contains("pokud k tomu")
+            || lp.contains("pokud v chatu")
+            || lp.contains("pokud došlo")
+            || lp.contains("pokud požád")
+            || lp.contains("jestli k tomu")
+            || lp.contains("v případě, že");
+        if speculative {
+            return false;
+        }
+
+        if lp.contains("záloh")
+            && !(lower_log.contains("záloh")
+                || lower_log.contains("předem")
+                || lower_log.contains("poslat peníze"))
+        {
+            return false;
+        }
+        if (lp.contains("odkaz") || lp.contains("phishing") || lp.contains("domén"))
+            && !(lower_log.contains("http")
+                || lower_log.contains(".top")
+                || lower_log.contains(".xyz")
+                || lower_log.contains("odkaz")
+                || lower_log.contains("web"))
+        {
+            return false;
+        }
+        if (lp.contains("sms kód") || lp.contains("ověřovací kód"))
+            && !(lower_log.contains("kód") || lower_log.contains("sms"))
+        {
+            return false;
+        }
+        if lp.contains("bezpečný účet") && !lower_log.contains("bezpečn") {
+            return false;
+        }
+        if (lp.contains("whatsapp") || lp.contains("telegram"))
+            && !lower_log.contains("whatsapp")
+            && !lower_log.contains("telegram")
+        {
+            return false;
+        }
+
+        true
+    });
+    eval
 }
 
 fn fallback_evaluate_reasoning(is_scam: bool, verdict_correct: bool, reasoning: &str) -> ReasoningEval {
