@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Eye, EyeOff, HelpCircle, Users, Sparkles, Lock, Gamepad2, School } from "lucide-react"
 import { NenaletLogo } from "@/components/NenaletBrand"
 import { PLAYER_AVATAR_IDS, PLAYER_AVATAR_LABELS, PlayerAvatar } from "@/components/PlayerAvatar"
@@ -71,6 +71,11 @@ function PasswordInput({
 export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated }: Props) {
   const [roleSwitchTeacher, setRoleSwitchTeacher] = useState(false)
   const [overlay, setOverlay] = useState<"none" | "about" | "rules" | "play" | "teacher">("none")
+  const [zoomModal, setZoomModal] = useState<"play" | "teacher" | null>(null)
+  const [zoomClosing, setZoomClosing] = useState(false)
+  const closeTimerRef = useRef<number | null>(null)
+  const isZoomOpenRef = useRef(false)
+  isZoomOpenRef.current = overlay === "play" || overlay === "teacher"
   const [openMember, setOpenMember] = useState<string | null>(null)
 
   // Separated Play modal modes: guest (Rychlá hra) | account (Účet) | room (Místnost) | class (Třída)
@@ -98,31 +103,63 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
+  function openZoomOverlay(mode: "play" | "teacher") {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+    setZoomClosing(false)
+    setZoomModal(mode)
+    setOverlay(mode)
+  }
+
+  function closeOverlay() {
+    if (isZoomOpenRef.current) {
+      setOverlay("none")
+      setZoomClosing(true)
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current)
+      }
+      closeTimerRef.current = window.setTimeout(() => {
+        setZoomModal(null)
+        setZoomClosing(false)
+        closeTimerRef.current = null
+      }, 260)
+    } else {
+      setOverlay("none")
+    }
+  }
+
   useEffect(() => {
     if (initialRoomCode) {
       setRoleSwitchTeacher(false)
       setPlayTab("room")
       setRoomCode(initialRoomCode.toUpperCase())
-      setOverlay("play")
+      openZoomOverlay("play")
     } else if (initialClassCode) {
       setRoleSwitchTeacher(false)
       setPlayTab("class")
       setClassCode(initialClassCode.toUpperCase())
-      setOverlay("play")
+      openZoomOverlay("play")
     }
   }, [initialRoomCode, initialClassCode])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOverlay("none")
+      if (e.key === "Escape") closeOverlay()
     }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current)
+      }
+    }
   }, [])
 
   function openStart() {
     setError("")
-    setOverlay(roleSwitchTeacher ? "teacher" : "play")
+    openZoomOverlay(roleSwitchTeacher ? "teacher" : "play")
   }
 
   async function handleGuestPlay(e: React.FormEvent) {
@@ -232,10 +269,20 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
 
   const base = import.meta.env.BASE_URL
 
+  const isCameraZoomed = overlay === "play" || overlay === "teacher"
+
   return (
-    <div className={`landing-root ${roleSwitchTeacher ? "teacher-theme" : ""}`}>
-      {overlay !== "none" && (
-        <div className="backdrop-overlay" onClick={() => setOverlay("none")} />
+    <div
+      className={`landing-root ${roleSwitchTeacher ? "teacher-theme" : ""} ${isCameraZoomed ? "is-camera-zoomed" : ""}`}
+    >
+      {(overlay === "about" || overlay === "rules") && (
+        <div className="backdrop-overlay" onClick={closeOverlay} />
+      )}
+      {zoomModal !== null && (
+        <div
+          className={`zoom-backdrop ${zoomClosing ? "is-closing" : ""}`}
+          onClick={closeOverlay}
+        />
       )}
 
       {/* O nás slide-out drawer */}
@@ -330,13 +377,16 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
       )}
 
       {/* Play Modal (4 Clean Modes: Rychlá hra | Účet | Místnost | Třída) */}
-      {overlay === "play" && (
-        <div className="center-modal" onClick={(e) => e.stopPropagation()}>
+      {zoomModal === "play" && (
+        <div
+          className={`center-modal zoom-modal ${zoomClosing ? "is-closing" : ""}`}
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="flex justify-between items-center pb-3 mb-4 border-b border-[#7F7FF0]/30">
             <h2 className="text-lg font-bold text-[#EDEDFE] m-0">Vstoupit do hry</h2>
             <button
               type="button"
-              onClick={() => setOverlay("none")}
+              onClick={closeOverlay}
               className="size-8 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/45 text-[#EDEDFE] flex items-center justify-center cursor-pointer hover:bg-[#7F7FF0]/35"
             >
               ×
@@ -562,15 +612,18 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
       )}
 
       {/* Teacher Modal: Quick Room WITHOUT registration OR Account for persistent classes */}
-      {overlay === "teacher" && (
-        <div className="center-modal" onClick={(e) => e.stopPropagation()}>
+      {zoomModal === "teacher" && (
+        <div
+          className={`center-modal zoom-modal ${zoomClosing ? "is-closing" : ""}`}
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="flex justify-between items-center pb-3 mb-4 border-b border-[#FFD621]/30">
             <h2 className="text-lg font-bold text-[#EDEDFE] m-0 flex items-center gap-2">
               <School className="size-5 text-[#FFD621]" /> Učitel · Vytvořit místnost
             </h2>
             <button
               type="button"
-              onClick={() => setOverlay("none")}
+              onClick={closeOverlay}
               className="size-8 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/45 text-[#EDEDFE] flex items-center justify-center cursor-pointer"
             >
               ×
@@ -712,8 +765,12 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         </div>
       )}
 
-      {/* Hero Banner */}
-      <div className="hero-banner">
+      {/* Full-viewport Camera Stage */}
+      <div className="landing-stage">
+        <div className="hero-bg-layer">
+          <img className="hero-bg-img" src={`${base}hero_hacker_4k.webp`} alt="Podvody na internetu" />
+        </div>
+
         <div className="top-left-bar">
           <div className="inline-flex items-center rounded-2xl bg-[#070042]/75 border border-[#7F7FF0]/45 backdrop-blur-md px-3.5 py-1.5 shadow-lg">
             <NenaletLogo className="h-8 sm:h-10 w-auto text-[#EDEDFE]" />
@@ -738,41 +795,39 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
           <p className="hero-subtitle">Interaktivní simulátor digitální bezpečnosti a kritického myšlení</p>
         </div>
 
-        <img src={`${base}hero_hacker_4k.webp`} alt="Podvody na internetu" />
-      </div>
+        {/* Sleek Bottom Controls */}
+        <div className="bottom-controls">
+          <button type="button" onClick={openStart} className="start-btn">
+            Začít
+          </button>
 
-      {/* Bottom Controls */}
-      <div className="bottom-controls">
-        <button type="button" onClick={openStart} className="start-btn">
-          Začít
-        </button>
+          <p className="status-hint">
+            {roleSwitchTeacher
+              ? "Režim Učitel: Vytvořte rychlou místnost bez registrace nebo spravujte třídy"
+              : "Režim Hrát: Stiskněte Začít pro rychlou hru, místnost nebo třídu"}
+          </p>
 
-        <p className="status-hint">
-          {roleSwitchTeacher
-            ? "Režim Učitel: Vytvořte rychlou místnost bez registrace nebo spravujte třídy"
-            : "Režim Hrát: Stiskněte Začít pro rychlou hru, místnost nebo třídu"}
-        </p>
-
-        <div
-          role="switch"
-          aria-checked={roleSwitchTeacher}
-          tabIndex={0}
-          onClick={() => setRoleSwitchTeacher((v) => !v)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault()
-              setRoleSwitchTeacher((v) => !v)
-            }
-          }}
-          className={`role-switch ${roleSwitchTeacher ? "is-ucitel" : ""}`}
-        >
-          <span className="role-switch-slider" />
-          <span className={`role-option ${!roleSwitchTeacher ? "text-[#EDEDFE]" : "text-[#b8b8ea]"}`}>
-            Hrát
-          </span>
-          <span className={`role-option ${roleSwitchTeacher ? "text-[#070042]" : "text-[#EDEDFE]"}`}>
-            Učitel
-          </span>
+          <div
+            role="switch"
+            aria-checked={roleSwitchTeacher}
+            tabIndex={0}
+            onClick={() => setRoleSwitchTeacher((v) => !v)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault()
+                setRoleSwitchTeacher((v) => !v)
+              }
+            }}
+            className={`role-switch ${roleSwitchTeacher ? "is-ucitel" : ""}`}
+          >
+            <span className="role-switch-slider" />
+            <span className={`role-option ${!roleSwitchTeacher ? "text-[#EDEDFE]" : "text-[#b8b8ea]"}`}>
+              Hrát
+            </span>
+            <span className={`role-option ${roleSwitchTeacher ? "text-[#070042]" : "text-[#EDEDFE]"}`}>
+              Učitel
+            </span>
+          </div>
         </div>
       </div>
     </div>
