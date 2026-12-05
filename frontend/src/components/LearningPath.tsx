@@ -15,7 +15,7 @@ import { PlatformLogo } from "@/components/PlatformLogos"
 import { GuideAvatar } from "@/components/GuideAvatar"
 import { AicekWardrobeModal } from "@/components/AicekWardrobeModal"
 import { AICEK_SKINS } from "@/lib/aicekSkins"
-import type { PathNode, PathUnit } from "@/lib/api"
+import { resolveMediaUrl, type PathNode, type PathUnit } from "@/lib/api"
 
 interface Props {
   units: PathUnit[]
@@ -146,6 +146,8 @@ export function LearningPath({
                 const isCurrent = node.id === currentTargetId
                 const isSelected = selectedNodeId === node.id
                 const isScenario = node.kind === "scenario"
+                const isManipulaceNode =
+                  node.id === "lesson-1-manipulace" || node.title === "Co je manipulace?"
 
                 let circleClass =
                   "bg-[#100956] border-[#050030] text-[#7F7FF0]/45 cursor-not-allowed opacity-70"
@@ -164,59 +166,78 @@ export function LearningPath({
                     className="relative flex flex-col items-center"
                     style={{ transform: `translateX(${offset}px)` }}
                   >
-                    {isCurrent && (
-                      <div className="mb-2 px-3 py-1 rounded-full bg-[#FFD621] text-[#070042] font-extrabold text-[11px] tracking-wider uppercase shadow-lg">
-                        ZAČÍT TADY
-                      </div>
-                    )}
-
-                    <div className="relative">
-                      {isCurrent && (
-                        <span className="absolute -inset-2 rounded-full border-2 border-[#FFD621]/70 animate-ping pointer-events-none" />
+                    <div className="relative flex flex-col items-center">
+                      {isManipulaceNode && (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none select-none absolute top-1/2 left-1/2 -translate-y-1/2 translate-x-12 sm:translate-x-24 z-0"
+                        >
+                          <div className="relative w-28 sm:w-44 md:w-48 opacity-75 sm:opacity-85">
+                            <div className="absolute inset-x-3 bottom-1 h-5 rounded-full bg-[#070042]/75 blur-md" />
+                            <img
+                              src={resolveMediaUrl("/aicek/sleeping.png")}
+                              alt=""
+                              className="relative w-full h-auto object-contain drop-shadow-[0_8px_20px_rgba(7,0,66,0.85)]"
+                              loading="lazy"
+                            />
+                          </div>
+                        </div>
                       )}
 
-                      <button
-                        type="button"
-                        disabled={!isUnlocked}
-                        onClick={() => setSelectedNodeId(isSelected ? null : node.id)}
-                        className={`relative size-20 rounded-full border-b-[6px] flex items-center justify-center transition-all active:translate-y-1 active:border-b-2 ${circleClass} ${
-                          isSelected ? "ring-4 ring-[#EDEDFE]/60 scale-105" : ""
-                        }`}
-                      >
-                        {!isUnlocked ? (
-                          <Lock className="size-7" />
-                        ) : isScenario && node.platform ? (
-                          <PlatformLogo platform={node.platform} className="size-10 rounded-xl shadow" />
-                        ) : (
-                          <LessonNodeIcon icon={node.icon} />
+                      {isCurrent && (
+                        <div className="relative z-10 mb-2 px-3 py-1 rounded-full bg-[#FFD621] text-[#070042] font-extrabold text-[11px] tracking-wider uppercase shadow-lg">
+                          ZAČÍT TADY
+                        </div>
+                      )}
+
+                      <div className="relative z-10">
+                        {isCurrent && (
+                          <span className="absolute -inset-2 rounded-full border-2 border-[#FFD621]/70 animate-ping pointer-events-none" />
                         )}
 
-                        {node.completed && (
-                          <span className="absolute -top-1 -right-1 size-7 rounded-full bg-[#EDEDFE] border-2 border-[#070042] text-[#070042] flex items-center justify-center shadow">
-                            <Check className="size-4 stroke-[3]" />
-                          </span>
-                        )}
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          disabled={!isUnlocked}
+                          onClick={() => setSelectedNodeId(isSelected ? null : node.id)}
+                          className={`relative size-20 rounded-full border-b-[6px] flex items-center justify-center transition-all active:translate-y-1 active:border-b-2 ${circleClass} ${
+                            isSelected ? "ring-4 ring-[#EDEDFE]/60 scale-105" : ""
+                          }`}
+                        >
+                          {!isUnlocked ? (
+                            <Lock className="size-7" />
+                          ) : isScenario && node.platform ? (
+                            <PlatformLogo platform={node.platform} className="size-10 rounded-xl shadow" />
+                          ) : (
+                            <LessonNodeIcon icon={node.icon} />
+                          )}
 
-                    <div className="mt-2 text-center max-w-[175px]">
-                      <div className="text-xs font-bold leading-snug text-[#EDEDFE]">
-                        {node.title}
+                          {node.completed && (
+                            <span className="absolute -top-1 -right-1 size-7 rounded-full bg-[#EDEDFE] border-2 border-[#070042] text-[#070042] flex items-center justify-center shadow">
+                              <Check className="size-4 stroke-[3]" />
+                            </span>
+                          )}
+                        </button>
                       </div>
-                      <div className="text-[11px] text-[#b8b8ea] flex items-center justify-center gap-1 mt-0.5">
-                        {isScenario && node.platform_display ? (
-                          <span>{node.platform_display}</span>
-                        ) : (
-                          <span>Kurz</span>
-                        )}
-                        <span>·</span>
-                        <span className="text-[#FFD621] font-bold">+{node.xp_reward} XP</span>
+
+                      <div className="relative z-10 mt-2 text-center max-w-[175px]">
+                        <div className="text-xs font-bold leading-snug text-[#EDEDFE]">
+                          {node.title}
+                        </div>
+                        <div className="text-[11px] text-[#b8b8ea] flex items-center justify-center gap-1 mt-0.5">
+                          {isScenario && node.platform_display ? (
+                            <span>{node.platform_display}</span>
+                          ) : (
+                            <span>Kurz</span>
+                          )}
+                          <span>·</span>
+                          <span className="text-[#FFD621] font-bold">+{node.xp_reward} XP</span>
+                        </div>
                       </div>
                     </div>
 
                     {isSelected && isUnlocked && (
                       <div
-                        className="mt-3 w-72 sm:w-80 rounded-2xl border border-[#7F7FF0]/60 bg-[#100956] p-4 shadow-2xl z-10 space-y-3"
+                        className="mt-3 w-72 sm:w-80 rounded-2xl border border-[#7F7FF0]/60 bg-[#100956] p-4 shadow-2xl z-20 space-y-3"
                         style={{ transform: `translateX(${-offset * 0.6}px)` }}
                       >
                         <div className="flex items-start justify-between gap-2">
