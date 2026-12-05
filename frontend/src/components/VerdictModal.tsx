@@ -25,19 +25,19 @@ type ClueBucket = "pool" | "suspicious" | "legit"
 const PLATFORM_CLUES: Record<ParodyPlatform, ClueItem[]> = {
   facebazar: [
     { id: "fb-1", label: "Podezřele nízká cena" },
-    { id: "fb-2", label: "Nový profil bez hodnocení" },
+    { id: "fb-2", label: "Nový profil / málo recenzí (0–3)" },
     { id: "fb-3", label: "Fotka nalezena přes Google Lens" },
     { id: "fb-4", label: "Odmítá osobní předání nebo papírek „NeNaleť“" },
     { id: "fb-5", label: "Chce platbu předem / kurýrní odkaz" },
     { id: "fb-6", label: "Přetahuje chat mimo FaceBazar" },
-    { id: "fb-7", label: "Férová cena a starší profil s recenzemi" },
+    { id: "fb-7", label: "Férová cena a zavedený profil s recenzemi" },
     { id: "fb-8", label: "Souhlasí s osobním předáním nebo poslal fotku s papírkem" },
     { id: "fb-9", label: "Originální domácí fotka (0 shod v Google Lens)" },
   ],
   vintex: [
     { id: "vx-1", label: "Žádá můj e-mail pro „potvrzení platby“" },
     { id: "vx-2", label: "Tlačí na platbu mimo ochranu Vintexu" },
-    { id: "vx-3", label: "Nový profil bez historie" },
+    { id: "vx-3", label: "Nový profil / málo recenzí (0–3)" },
     { id: "vx-4", label: "Odmítá poslat ověřovací fotku" },
     { id: "vx-5", label: "Posílá podezřelý odkaz mimo aplikaci" },
     { id: "vx-6", label: "Platí normálně přes tlačítko Koupit ve Vintexu" },

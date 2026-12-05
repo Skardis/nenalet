@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { createPortal } from "react-dom"
 
 interface TermDef {
   pattern: RegExp
@@ -9,6 +10,10 @@ const GLOSSARY_TERMS: TermDef[] = [
   {
     pattern: /Reverse Image Search/gi,
     meaning: "Zpětné vyhledávání obrázků — nástroj, který najde, jestli se fotka už někdy objevila na internetu.",
+  },
+  {
+    pattern: /Spoofing\w*/gi,
+    meaning: "Podvržení telefonního čísla nebo odesílatele SMS — na displeji může svítit pravé číslo banky nebo policie, i když volá podvodník.",
   },
   {
     pattern: /Typosquatting/gi,
@@ -60,8 +65,68 @@ const GLOSSARY_TERMS: TermDef[] = [
   },
 ]
 
+interface TooltipCoords {
+  left: number
+  top?: number
+  bottom?: number
+  width: number
+  arrowLeft: number
+  placeBelow: boolean
+}
+
 function GlossaryBadge({ label, meaning }: { label: string; meaning: string }) {
   const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const tooltipRef = useRef<HTMLSpanElement>(null)
+  const [coords, setCoords] = useState<TooltipCoords | null>(null)
+
+  useLayoutEffect(() => {
+    if (!open) return
+
+    const updatePosition = () => {
+      const btn = triggerRef.current
+      if (!btn) return
+      const rect = btn.getBoundingClientRect()
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const margin = 12
+      const width = Math.min(264, Math.max(180, vw - margin * 2))
+      const triggerCenter = rect.left + rect.width / 2
+      const rawLeft = triggerCenter - width / 2
+      const left = Math.max(margin, Math.min(rawLeft, vw - width - margin))
+      const arrowLeft = Math.max(14, Math.min(triggerCenter - left, width - 14))
+      const placeBelow = rect.top < 125
+
+      setCoords({
+        left,
+        width,
+        arrowLeft,
+        placeBelow,
+        top: placeBelow ? Math.min(rect.bottom + 8, vh - margin) : undefined,
+        bottom: placeBelow ? undefined : Math.max(margin, vh - rect.top + 8),
+      })
+    }
+
+    updatePosition()
+    window.addEventListener("resize", updatePosition)
+    window.addEventListener("scroll", updatePosition, true)
+    return () => {
+      window.removeEventListener("resize", updatePosition)
+      window.removeEventListener("scroll", updatePosition, true)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null
+      if (!target) return
+      if (triggerRef.current?.contains(target) || tooltipRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    document.addEventListener("pointerdown", handlePointerDown)
+    return () => document.removeEventListener("pointerdown", handlePointerDown)
+  }, [open])
 
   return (
     <span
@@ -70,6 +135,7 @@ function GlossaryBadge({ label, meaning }: { label: string; meaning: string }) {
       onMouseLeave={() => setOpen(false)}
     >
       <button
+        ref={triggerRef}
         type="button"
         onClick={(e) => {
           e.stopPropagation()
@@ -79,16 +145,38 @@ function GlossaryBadge({ label, meaning }: { label: string; meaning: string }) {
       >
         {label}
       </button>
-      {open && (
-        <span
-          role="tooltip"
-          onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 w-60 sm:w-64 rounded-xl border border-[#FFD621]/70 bg-[#070042] px-3 py-2 text-[11px] leading-snug text-[#EDEDFE] shadow-2xl pointer-events-auto text-left font-normal"
-        >
-          <span className="block font-extrabold text-[#FFD621] mb-0.5">{label}</span>
-          {meaning}
-        </span>
-      )}
+      {open &&
+        coords &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <span
+            ref={tooltipRef}
+            role="tooltip"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: "fixed",
+              left: `${coords.left}px`,
+              width: `${coords.width}px`,
+              ...(coords.placeBelow
+                ? { top: `${coords.top}px` }
+                : { bottom: `${coords.bottom}px` }),
+              zIndex: 9999,
+            }}
+            className="rounded-xl border border-[#FFD621]/70 bg-[#070042] px-3 py-2 text-[11px] leading-snug text-[#EDEDFE] shadow-2xl pointer-events-auto text-left font-normal break-words"
+          >
+            <span
+              style={{ left: `${coords.arrowLeft}px` }}
+              className={`absolute -translate-x-1/2 size-2.5 rotate-45 bg-[#070042] border-[#FFD621]/70 ${
+                coords.placeBelow
+                  ? "-top-[6px] border-l border-t"
+                  : "-bottom-[6px] border-r border-b"
+              }`}
+            />
+            <span className="block font-extrabold text-[#FFD621] mb-0.5">{label}</span>
+            {meaning}
+          </span>,
+          document.body
+        )}
     </span>
   )
 }

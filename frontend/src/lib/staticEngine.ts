@@ -542,12 +542,24 @@ export const staticEngine = {
       : is_scam
       ? "Lukáš Novotný"
       : "Jakub Dvořák"
+    const profRoll = Math.floor(Math.random() * 3)
+    const scamProfileMeta =
+      profRoll === 0
+        ? { joined: "Před 5 dny", rating: "0 recenzí", sold: "0 položek", act: "Nový účet bez historie hodnocení." }
+        : profRoll === 1
+        ? { joined: "Před 3 týdny", rating: "★ 5.0 (2 recenze)", sold: "2 položky", act: "Velmi malý počet hodnocení." }
+        : { joined: "Člen od března 2024", rating: "★ 4.7 (11 recenzí)", sold: "12 položek", act: "Střední počet recenzí — sleduj chování v chatu!" }
+    const legitProfileMeta =
+      profRoll === 2
+        ? { joined: "Člen od února 2024", rating: "★ 4.8 (12 recenzí)", sold: "13 položek", act: "Občasný prodejce s férovou domluvou." }
+        : { joined: "Člen od roku 2021", rating: "★ 4.9 (38 recenzí)", sold: "41 položek", act: "Dlouhodobá čistá historie s desítkami recenzí." }
+
     const profile: ProfileCard = is_scam
       ? {
           display_name: contact_name,
           handle: isBank ? "+420 800 123 456 (zobrazené číslo)" : "lukas.novotny.882",
           avatar: scenarioId === "facebazar" ? item.emoji : isBank ? "🏦" : "💬",
-          joined_date: isBank ? "Příchozí hovor / SMS" : "Před 3 dny",
+          joined_date: isBank ? "Příchozí hovor / SMS" : scamProfileMeta.joined,
           bio: isBank ? "Pozor: Spoofing umí zobrazit cizí číslo!" : "Rychlý prodej / akce",
           location: isBank ? "Neznámé místo" : item.city,
           stats: isBank
@@ -556,16 +568,16 @@ export const staticEngine = {
                 ["Ověření", "Zavolej na kartu!"],
               ]
             : [
-                ["Hodnocení", "0 recenzí"],
-                ["Prodáno", "0 položek"],
+                ["Hodnocení", scamProfileMeta.rating],
+                ["Prodáno", scamProfileMeta.sold],
               ],
-          recent_activity: isBank ? "Číslo na displeji odpovídá bance, ale obsah tlačí na přesun peněz." : "Čerstvě založený profil bez historie.",
+          recent_activity: isBank ? "Číslo na displeji odpovídá bance, ale obsah tlačí na přesun peněz." : scamProfileMeta.act,
         }
       : {
           display_name: contact_name,
           handle: isBank ? "+420 800 123 456" : "jakub.dvorak.cz",
           avatar: scenarioId === "facebazar" ? item.emoji : isBank ? "🏦" : "💬",
-          joined_date: isBank ? "Oficiální informační SMS" : "Člen od roku 2021",
+          joined_date: isBank ? "Oficiální informační SMS" : legitProfileMeta.joined,
           bio: isBank ? "Automatická notifikace — bez převodů a kódů." : "Normální komunikace a osobní předání.",
           location: isBank ? "BankaBohemia a.s." : item.city,
           stats: isBank
@@ -574,10 +586,10 @@ export const staticEngine = {
                 ["Tajemství před rodiči", "Nikdy nežádáme"],
               ]
             : [
-                ["Hodnocení", "★ 4.9 (28 recenzí)"],
-                ["Prodáno", "31 položek"],
+                ["Hodnocení", legitProfileMeta.rating],
+                ["Prodáno", legitProfileMeta.sold],
               ],
-          recent_activity: isBank ? "Odkazuje pouze na oficiální mobilní aplikaci." : "Dlouhodobá čistá historie.",
+          recent_activity: isBank ? "Odkazuje pouze na oficiální mobilní aplikaci." : legitProfileMeta.act,
         }
     const openingContent = isBank
       ? is_scam

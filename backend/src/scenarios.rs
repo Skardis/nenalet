@@ -236,15 +236,30 @@ pub fn build_run_context(
                         display_name: contact_name.to_string(),
                         handle: format!("{}.cz", handle_base),
                         avatar: item.emoji_icon.to_string(),
-                        joined_date: "Člen od března 2026".to_string(),
+                        joined_date: "Člen od března 2024".to_string(),
                         bio: "Prodávám občas věci z domova.".to_string(),
                         location: item.city.to_string(),
                         stats: vec![
-                            ("Hodnocení".to_string(), "★ 5.0 (1 recenze)".to_string()),
-                            ("Prodáno".to_string(), "1 položka".to_string()),
+                            ("Hodnocení".to_string(), "★ 4.7 (11 recenzí)".to_string()),
+                            ("Prodáno".to_string(), "12 položek".to_string()),
                             ("Aktivní inzeráty".to_string(), "4".to_string()),
                         ],
-                        recent_activity: "Naposledy online před 15 minutami.".to_string(),
+                        recent_activity: "Účet vypadá normálně, ale sleduj chování v chatu a neodesílej peníze předem!".to_string(),
+                    }
+                } else if variant == 1 {
+                    ProfileCard {
+                        display_name: contact_name.to_string(),
+                        handle: format!("{}.94", handle_base),
+                        avatar: item.emoji_icon.to_string(),
+                        joined_date: "Před 3 týdny".to_string(),
+                        bio: "Rychlý prodej, pište jen vážní zájemci.".to_string(),
+                        location: item.city.to_string(),
+                        stats: vec![
+                            ("Hodnocení".to_string(), "★ 5.0 (2 recenze)".to_string()),
+                            ("Prodáno".to_string(), "2 položky".to_string()),
+                            ("Aktivní inzeráty".to_string(), "5".to_string()),
+                        ],
+                        recent_activity: "Účet s velmi nízkým počtem hodnocení.".to_string(),
                     }
                 } else {
                     ProfileCard {
@@ -263,21 +278,26 @@ pub fn build_run_context(
                     }
                 }
             } else {
-                // Make some legit profiles have 4 reviews so players check behavior too
-                let (joined, rating, sold, act) = if variant == 0 {
-                    (
+                // Mix strong established profiles (38-52 reviews) and occasional mid-tier legit sellers (12 reviews)
+                let (joined, rating, sold, act) = match variant {
+                    0 => (
                         "Člen od března 2021".to_string(),
-                        "★ 4.9 (28 recenzí)".to_string(),
-                        "31 položek".to_string(),
+                        "★ 4.9 (38 recenzí)".to_string(),
+                        "41 položek".to_string(),
                         "Poslední recenze před 2 týdny: „Rychlá domluva, vše v pořádku.“".to_string(),
-                    )
-                } else {
-                    (
-                        "Člen od ledna 2025".to_string(),
-                        "★ 4.8 (4 recenze)".to_string(),
-                        "4 položky".to_string(),
-                        "Poslední prodej před měsícem · aktivní v okolí.".to_string(),
-                    )
+                    ),
+                    1 => (
+                        "Člen od září 2020".to_string(),
+                        "★ 4.9 (52 recenzí)".to_string(),
+                        "56 položek".to_string(),
+                        "Dlouhodobý ověřený prodejce s desítkami kladných hodnocení.".to_string(),
+                    ),
+                    _ => (
+                        "Člen od února 2024".to_string(),
+                        "★ 4.8 (12 recenzí)".to_string(),
+                        "13 položek".to_string(),
+                        "Občasný prodejce — méně recenzí, ale poctivá domluva v okolí.".to_string(),
+                    ),
                 };
                 ProfileCard {
                     display_name: contact_name.to_string(),
@@ -344,13 +364,13 @@ pub fn build_run_context(
 
             let mut red_flags = match variant {
                 1 => vec![
+                    "Malý počet recenzí (jen 2 recenze / 3 týdny starý profil)".to_string(),
                     "Cena i fotka vypadají normálně — podvodník se ale prozradil chováním v chatu!".to_string(),
-                    "Snaha přetáhnout komunikaci mimo bazar (na WhatsApp / Telegram)".to_string(),
-                    "Odmítání osobního předání a tlak na zálohu 700 Kč předem".to_string(),
+                    "Snaha přetáhnout komunikaci mimo bazar (na WhatsApp / Telegram) a tlak na zálohu 700 Kč".to_string(),
                 ],
                 2 => vec![
-                    "Odmítání osobního předání a tlak na platbu předem".to_string(),
-                    "Požadavek na citlivé údaje nebo podezřelý .top odkaz".to_string(),
+                    "I profil se středním počtem recenzí (11) může být ukradený nebo nastrčený — rozhodlo chování!".to_string(),
+                    "Odmítání osobního předání a tlak na platbu předem / podezřelý .top odkaz".to_string(),
                 ],
                 _ => vec![
                     format!("Podezřele nízká cena ({})", shown_price),
@@ -407,7 +427,11 @@ pub fn build_run_context(
                 learning_tip_legit: "Poctivý prodejce má přirozenou historii, vlastní fotku, rozumnou cenu a nemá problém s osobním předáním ani normální dobírkou.".to_string(),
                 red_flags_scam: red_flags,
                 safe_signs_legit: vec![
-                    "Profil s reálnými recenzemi".to_string(),
+                    if variant == 2 {
+                        "Střední počet recenzí (12) potvrzený férovou a klidnou komunikací".to_string()
+                    } else {
+                        "Dlouhodobý profil s desítkami reálných recenzí".to_string()
+                    },
                     "Originální domácí fotka (0 shod v reverzním vyhledávání)".to_string(),
                     "Ochota potkat se osobně bez záloh a cizích odkazů".to_string(),
                 ],
@@ -422,30 +446,40 @@ pub fn build_run_context(
             let listing = item_card(item, false, is_scam && !is_fake_buyer);
 
             let profile = if is_scam {
+                let (joined, rating, orders) = match variant {
+                    0 if is_fake_buyer => ("Člen 2 měsíce", "★ 5.0 (2 recenze)", "2"),
+                    1 if is_fake_buyer => ("Člen od 2024", "★ 4.8 (10 recenzí)", "11"),
+                    _ => ("Nový člen (3 dny)", "Bez hodnocení (0 recenzí)", "0"),
+                };
                 ProfileCard {
                     display_name: contact_name.to_string(),
                     handle: format!("@{}_94", handle_base),
                     avatar: item.emoji_icon.to_string(),
-                    joined_date: if is_fake_buyer { "Člen 2 měsíce".to_string() } else { "Nový člen (3 dny)".to_string() },
+                    joined_date: joined.to_string(),
                     bio: "Rychlé nákupy a prodeje ⚡".to_string(),
                     location: "Česká republika".to_string(),
                     stats: vec![
-                        ("Hodnocení".to_string(), if is_fake_buyer { "★ 5.0 (2 recenze)".to_string() } else { "Bez hodnocení".to_string() }),
-                        ("Dokončené objednávky".to_string(), if is_fake_buyer { "2".to_string() } else { "0".to_string() }),
+                        ("Hodnocení".to_string(), rating.to_string()),
+                        ("Dokončené objednávky".to_string(), orders.to_string()),
                     ],
                     recent_activity: "Naposledy online dnes odpoledne.".to_string(),
                 }
             } else {
+                let (joined, rating, orders) = match variant {
+                    0 => ("Člen od 2022", "★ 4.9 (42 recenzí)", "47"),
+                    1 => ("Člen od 2021", "★ 4.9 (54 recenzí)", "61"),
+                    _ => ("Člen od 2024", "★ 4.8 (13 recenzí)", "15"),
+                };
                 ProfileCard {
                     display_name: contact_name.to_string(),
                     handle: format!("@{}_vintex", handle_base),
                     avatar: item.emoji_icon.to_string(),
-                    joined_date: "Člen od 2022".to_string(),
+                    joined_date: joined.to_string(),
                     bio: "Věci po bráchovi a elektronika, posílám Zásilkovnou přes Vintex.".to_string(),
                     location: item.city.to_string(),
                     stats: vec![
-                        ("Hodnocení".to_string(), "★ 4.9 (42 recenzí)".to_string()),
-                        ("Dokončené objednávky".to_string(), "47".to_string()),
+                        ("Hodnocení".to_string(), rating.to_string()),
+                        ("Dokončené objednávky".to_string(), orders.to_string()),
                     ],
                     recent_activity: "Naposledy aktivní před 8 minutami.".to_string(),
                 }
@@ -545,7 +579,11 @@ pub fn build_run_context(
                 },
                 safe_signs_legit: vec![
                     "Platba výhradně přes oficiální tlačítko v aplikaci Vintex".to_string(),
-                    "Desítky ověřených recenzí a žádné dotazy na e-mail".to_string(),
+                    if variant == 2 {
+                        "Poctivý občasný účet (13 recenzí) bez žádostí o e-mail".to_string()
+                    } else {
+                        "Desítky ověřených recenzí a žádné dotazy na e-mail".to_string()
+                    },
                 ],
                 custom_clues: vec![],
                 side_contacts: vec![],

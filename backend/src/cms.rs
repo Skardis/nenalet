@@ -488,17 +488,30 @@ pub async fn build_cms_run_context(
     let custom_clues: Vec<String> = serde_json::from_str(&row.clues_json).unwrap_or_default();
     let side_contacts: Vec<SideContactSpec> = serde_json::from_str(&row.side_contacts_json).unwrap_or_default();
 
+    let prof_variant = bytes[1] % 3;
+    let (joined_date, rating_str, activity_str) = if is_scam {
+        match prof_variant {
+            0 => ("Účet založen před 6 dny", "0 recenzí", "Nový účet bez historie."),
+            1 => ("Účet založen před 3 týdny", "★ 5.0 (2 recenze)", "Velmi malý počet recenzí."),
+            _ => ("Člen od 2024", "★ 4.7 (10 recenzí)", "Profil má střední počet recenzí — sleduj chování v chatu!"),
+        }
+    } else {
+        match prof_variant {
+            0 => ("Ověřený účet od 2021", "★ 4.9 (36 recenzí)", "Dlouhodobá čistá historie."),
+            1 => ("Ověřený účet od 2020", "★ 4.9 (48 recenzí)", "Desítky kladných recenzí."),
+            _ => ("Člen od 2024", "★ 4.8 (12 recenzí)", "Občasný prodejce s běžnou historií."),
+        }
+    };
+
     let profile = ProfileCard {
         display_name: contact_name.clone(),
         handle: format!("@{}", contact_name.to_lowercase().replace(' ', ".")),
         avatar: if listing.is_some() { "🛍️".to_string() } else { "💬".to_string() },
-        joined_date: if is_scam { "Účet založen před 6 dny".to_string() } else { "Ověřený účet od 2021".to_string() },
+        joined_date: joined_date.to_string(),
         bio: row.subtitle.clone(),
         location: picked_cms_item.map(|i| i.city.clone()).unwrap_or_else(|| "Česká republika".to_string()),
-        stats: vec![
-            ("Hodnocení".to_string(), if is_scam { "0 recenzí".to_string() } else { "★ 4.9 (18)".to_string() }),
-        ],
-        recent_activity: if is_scam { "Nový účet bez historie.".to_string() } else { "Běžná historie komunikace.".to_string() },
+        stats: vec![("Hodnocení".to_string(), rating_str.to_string())],
+        recent_activity: activity_str.to_string(),
     };
 
     let ctx = RunContext {

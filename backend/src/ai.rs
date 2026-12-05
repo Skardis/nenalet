@@ -298,6 +298,10 @@ pub async fn evaluate_reasoning(
 Tvým úkolem je vyhodnotit, jak dobře hráč zdůvodnil svůj verdikt po odehraném chatu.
 Pokud hráč oslovil i vedlejší kontakt pro ověření (označeno v logu jako [Ověření u vedlejšího kontaktu]), pozitivně to oceň jako správný detektivní postup!
 DŮLEŽITÉ: Porovnej každé tvrzení hráče se skutečnými fakty mise níže!
+PRAVIDLO PRO HODNOCENÍ POČTU RECENZÍ NA PROFILU:
+- 0 až 3 recenze (např. „Bez hodnocení“, „1 recenze“, „2 recenze“, „3 recenze“) jsou MALÉ / SLABÉ množství recenzí. Pokud hráč napíše „málo recenzí“, „nízký počet hodnocení“ nebo „nový účet bez historie“ u profilu s 0–3 recenzemi, UZNEJ TO jako správný postřeh (`spotted_points`) a NIKDY mu to neoznačuj jako chybu!
+- 8 až 18 recenzí je STŘEDNÍ, nejednoznačný počet (může ho mít občasný poctivý prodejce i podvodník s ukradeným účtem) — sám o sobě podvod ani legit nedokazuje, rozhoduje chování v chatu.
+- 25 a více recenzí je VELKÝ, silný a dlouhodobě zavedený profil (dobrý signál pro legit, pokud sedí i chování v chatu).
 Odpověz VÝHRADNĚ jako validní JSON objekt bez markdown bloků s těmito klíči:
 {
   "reasoning_score": 0 až 100 (celé číslo podle kvality a správnosti odůvodnění),
