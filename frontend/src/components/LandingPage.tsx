@@ -774,21 +774,21 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         </div>
 
         <div className="top-left-bar">
-          <div className="top-logo-pill inline-flex items-center rounded-2xl bg-[#070042]/75 backdrop-blur-md p-1 shadow-lg">
-            <NenaletLogo className="h-9 sm:h-10 w-auto" />
+          <div className="top-logo-pill inline-flex items-center rounded-full bg-[#100956]/65 backdrop-blur-md px-2.5 py-1.5 sm:px-4 sm:py-2 shadow-lg">
+            <NenaletLogo className="text-sm sm:text-xl" />
           </div>
         </div>
 
-        <div className="top-right-bar flex items-center gap-2">
+        <div className="top-right-bar flex items-center gap-1.5 sm:gap-2">
           <button type="button" onClick={() => setOverlay("about")} className="top-corner-btn">
-            <Users className="size-4 text-[#FFD621]" /> O nás
+            <Users className="size-3.5 sm:size-4 text-[#FFD621]" /> O nás
           </button>
           <button
             type="button"
             onClick={() => setOverlay("rules")}
             className="top-corner-btn rules-trigger-btn"
           >
-            <HelpCircle className="size-4 text-[#FFD621]" /> Jak hrát
+            <HelpCircle className="size-3.5 sm:size-4 text-[#FFD621]" /> Jak hrát
           </button>
         </div>
 

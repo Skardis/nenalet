@@ -1,48 +1,30 @@
-export function NenaletLogo({ className = "h-12 w-auto" }: { className?: string }) {
+export function NenaletLogo({ className = "text-lg sm:text-xl" }: { className?: string }) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 340 76"
-      className={className}
+    <span
       role="img"
       aria-label="NeNaleť logo"
+      className={`inline-flex items-center leading-none tracking-[0.02em] select-none ${className}`}
+      style={{ fontFamily: "'Share Tech Mono', 'JetBrains Mono', Menlo, Consolas, monospace" }}
     >
-      <defs>
-        <linearGradient id="nn-term-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#08033b" />
-          <stop offset="100%" stopColor="#120956" />
-        </linearGradient>
-      </defs>
-      <rect
-        x="1"
-        y="1"
-        width="338"
-        height="74"
-        rx="14"
-        fill="url(#nn-term-bg)"
-        stroke="#7F7FF0"
-        strokeOpacity="0.45"
-        strokeWidth="1.5"
-      />
-      <g stroke="#7F7FF0" strokeOpacity="0.12" strokeWidth="1">
-        <path d="M2 19H338M2 38H338M2 57H338" />
-      </g>
-      <text
-        x="22"
-        y="50"
-        fontFamily="'Share Tech Mono', 'JetBrains Mono', Menlo, Consolas, monospace"
-        fontSize="40"
-        fontWeight="700"
-        letterSpacing="0.5"
+      <span
+        className="mr-1.5 font-bold text-[#FFD621]"
+        style={{ textShadow: "0 0 12px rgba(255, 214, 33, 0.6)" }}
       >
-        <tspan fill="#ff4d5e">&gt;</tspan>
-        <tspan fill="#b8b8f8" opacity="0.86"> Ne</tspan>
-        <tspan fill="#EDEDFE">Naleť</tspan>
-      </text>
-      <rect x="292" y="21" width="16" height="33" rx="2" fill="#39ff7a">
-        <animate attributeName="opacity" values="1;0;1" dur="1.1s" repeatCount="indefinite" />
-      </rect>
-    </svg>
+        &gt;
+      </span>
+      <span className="text-[#EDEDFE]/75">Ne</span>
+      <span
+        className="text-white"
+        style={{ textShadow: "0 0 14px rgba(127, 127, 240, 0.58)" }}
+      >
+        Naleť
+      </span>
+      <span
+        aria-hidden="true"
+        className="term-cursor-inline inline-block w-[0.42em] h-[0.82em] ml-1.5 rounded-[2px] bg-[#FFD621]"
+        style={{ boxShadow: "0 0 10px rgba(255, 214, 33, 0.75)" }}
+      />
+    </span>
   )
 }
 
@@ -61,9 +43,9 @@ export function NenaletNIcon({ className = "size-8" }: { className?: string }) {
         width="60"
         height="60"
         rx="14"
-        fill="#08033b"
+        fill="#0b0547"
         stroke="#7F7FF0"
-        strokeOpacity="0.5"
+        strokeOpacity="0.48"
         strokeWidth="2"
       />
       <g stroke="#7F7FF0" strokeOpacity="0.14" strokeWidth="1">
@@ -76,11 +58,11 @@ export function NenaletNIcon({ className = "size-8" }: { className?: string }) {
         fontSize="30"
         fontWeight="700"
       >
-        <tspan fill="#ff4d5e">&gt;</tspan>
-        <tspan fill="#EDEDFE">N</tspan>
+        <tspan fill="#FFD621">&gt;</tspan>
+        <tspan fill="#ffffff">N</tspan>
       </text>
-      <rect x="46" y="21" width="8" height="23" rx="1.5" fill="#39ff7a">
-        <animate attributeName="opacity" values="1;0;1" dur="1.1s" repeatCount="indefinite" />
+      <rect x="46" y="21" width="8" height="23" rx="2" fill="#FFD621">
+        <animate attributeName="opacity" values="1;0.08;1" dur="1.1s" repeatCount="indefinite" />
       </rect>
     </svg>
   )

@@ -4,7 +4,7 @@
     <path d="M4 20H60M4 32H60M4 44H60"/>
   </g>
   <text x="10" y="43" font-family="'Share Tech Mono','JetBrains Mono',Menlo,Consolas,monospace" font-size="30" font-weight="700">
-    <tspan fill="#ff4d5e">&gt;</tspan><tspan fill="#EDEDFE">N</tspan>
+    <tspan fill="#FFD621">&gt;</tspan><tspan fill="#ffffff">N</tspan>
   </text>
-  <rect x="46" y="21" width="8" height="23" rx="1.5" fill="#39ff7a"/>
+  <rect x="46" y="21" width="8" height="23" rx="2" fill="#FFD621"/>
 </svg>
