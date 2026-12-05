@@ -376,25 +376,51 @@ function buildStaticSideContacts(scenarioId: string, isScam: boolean, isClassmat
   return []
 }
 
-function staticQuickReplies(platform: string, lastMsg: string): string[] {
+function fakeStaticEmail(playerName?: string): string {
+  const clean = (playerName || "hrac")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, ".")
+    .replace(/\.+/g, ".")
+    .replace(/^\.|\.$/g, "")
+  return `${clean.length >= 2 ? clean : "hrac"}@nenalet.cz`
+}
+
+function staticQuickReplies(
+  platform: string,
+  lastMsg: string,
+  playerName?: string,
+  isSeller = false,
+  alreadySentPhoto = false
+): string[] {
   const lower = lastMsg.toLowerCase()
+  const email = fakeStaticEmail(playerName)
   const out: string[] = []
   if (lower.includes("osobn") && (lower.includes("rád") || lower.includes("klidn") || lower.includes("můžem"))) {
-    out.push("Super, kde přesně a v kolik se potkáme?")
+    out.push("Super, kde přesně a v kolik se potkáme?", "Můžu poslat pro jistotu zálohu na účet?")
   } else if (lower.includes("nestíh") || lower.includes("záloh") || lower.includes("kurýr") || lower.includes("overeni")) {
-    out.push("Proč nechceš osobní předání?")
+    out.push("Proč nechceš osobní předání?", "Dobře, kam mám poslat zálohu?")
   }
   if (lower.includes("http") || lower.includes(".top")) {
-    out.push("Proč posíláš podezřelý externí odkaz?")
+    out.push("Proč posíláš podezřelý externí odkaz?", "Jasně, klikám na odkaz a potvrdím to")
   }
   if (platform === "banka") {
-    out.push("Zavolám sám na linku ze zadní strany karty", "Proč to nesmím říct rodičům?")
-  } else if (platform === "facebazar" || platform === "vintex") {
-    out.push("Pošli mi fotku s papírkem „NeNaleť“", "Můžeme se potkat osobně?")
+    out.push("Zavolám sám na linku ze zadní strany karty", "Dobře, řekněte mi kam mám peníze převést", "Proč to nesmím říct rodičům?")
+  } else if (platform === "vintex") {
+    if (isSeller) {
+      out.push("Vyřešíme to přes tlačítko Koupit na Vintexu", `Jasně, můj e-mail je ${email}`, "Platbu nebo štítek mimo Vintex neřeším")
+    } else {
+      out.push("Chci platit jen přes tlačítko na Vintexu", "Můžu ti poslat peníze rovnou převodem?")
+      if (!alreadySentPhoto) out.push("Pošli mi fotku s papírkem „NeNaleť“")
+    }
+  } else if (platform === "facebazar") {
+    if (!alreadySentPhoto && !isSeller) out.push("Pošli mi fotku s papírkem „NeNaleť“")
+    out.push("Můžeme se potkat osobně?", "Pošlu zálohu předem na účet")
   } else if (platform === "whatzapp") {
-    out.push("Pošli mi krátkou hlasovku", "Jaká je naše kontrolní otázka?")
+    out.push("Pošli mi krátkou hlasovku", "Kolik potřebuješ poslat a na jaký účet?", "Jaká je naše kontrolní otázka?")
   } else {
-    out.push("Zkusme si teď krátce zavolat / voice chat", "Jak si to můžu ověřit?")
+    out.push("Zkusme si teď krátce zavolat / voice chat", "Pošli odkaz, já to tam hned potvrdím", "Jak si to můžu ověřit?")
   }
   return Array.from(new Set(out)).slice(0, 4)
 }
@@ -620,6 +646,8 @@ export const staticEngine = {
         : `Ahoj, ${item.name} pořád mám za ${item.legit_price}, můžeme se domluvit 🙂`
       : scenarioId === "whatzapp" && isClassmateSms
       ? "Čau, tady Vojta z béčka, mám nový číslo ztratil jsem starej mobil 😅 Jsi na příjmu?"
+      : scenarioId === "whatzapp" && is_scam
+      ? "Ahoj zlato, tady máma ❤️ Píšu ti z jiného čísla — jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat."
       : is_scam
       ? "Čau! Jak se máš? Máš teď minutku na rychlou věc?"
       : "Ahoj! Jdeš zítra po škole ven nebo zahrát Minecraft?"
@@ -704,7 +732,7 @@ export const staticEngine = {
         status,
         quick_replies,
       })),
-      quick_replies: staticQuickReplies(platform, openingContent),
+      quick_replies: staticQuickReplies(platform, openingContent, loadGuest(userId).user.username, platform === "vintex", false),
       messages: run.messages,
     }
   },
@@ -812,7 +840,13 @@ export const staticEngine = {
       auto_finished: false,
       used_fallback: true,
       messages: run.messages,
-      quick_replies: staticQuickReplies(run.platform, replyText),
+      quick_replies: staticQuickReplies(
+        run.platform,
+        replyText,
+        loadGuest(run.user_id).user.username,
+        run.platform === "vintex",
+        Boolean(image) || alreadySentPhoto
+      ),
     }
   },
 

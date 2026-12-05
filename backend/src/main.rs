@@ -1522,14 +1522,14 @@ async fn start_run(
     State(state): State<AppState>,
     Json(req): Json<StartRunReq>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
-    let user_exists: Option<(String,)> = sqlx::query_as("SELECT id FROM users WHERE id = $1")
+    let user_row: Option<(String, String)> = sqlx::query_as("SELECT id, username FROM users WHERE id = $1")
         .bind(&req.user_id)
         .fetch_optional(&state.db)
         .await
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    if user_exists.is_none() {
+    let Some((_, player_name)) = user_row else {
         return Err(err_resp(StatusCode::NOT_FOUND, "Uživatel nenalezen."));
-    }
+    };
 
     let rand_uuid = Uuid::new_v4();
     let bytes = rand_uuid.as_bytes();
@@ -1592,7 +1592,7 @@ async fn start_run(
         })
         .collect();
     let initial_quick_replies =
-        ai::contextual_quick_replies(&ctx.platform, &ctx.opening_message, &[]);
+        ai::contextual_quick_replies(&ctx, &ctx.opening_message, &player_name, &[], false);
 
     Ok(Json(serde_json::json!({
         "run_id": run_id,

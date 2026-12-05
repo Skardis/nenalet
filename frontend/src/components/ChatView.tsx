@@ -14,7 +14,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PlatformLogo, getPlatformMeta } from "@/components/PlatformLogos"
-import { CopyPhotoButton, PhotoLightboxModal } from "@/components/PhotoTools"
+import { PhotoLightboxModal } from "@/components/PhotoTools"
 import { ProfileInspectorModal } from "@/components/ProfileInspectorModal"
 import { VerdictModal } from "@/components/VerdictModal"
 import { AicekSvg, GuideAvatar } from "@/components/GuideAvatar"
@@ -144,7 +144,13 @@ const PLATFORM_THEME: Record<string, BuiltinThemeStyle> = {
   },
 }
 
-function buildFallbackQuickReplies(platform: string, lastMsg: string, askedLower: string[]): string[] {
+function buildFallbackQuickReplies(
+  platform: string,
+  lastMsg: string,
+  askedLower: string[],
+  isSeller = false,
+  alreadySentPhoto = false
+): string[] {
   const lower = lastMsg.toLowerCase()
   const list: string[] = []
   if (lower.includes("osobn") && (lower.includes("rád") || lower.includes("klidn") || lower.includes("můžem") || lower.includes("jasn"))) {
@@ -164,7 +170,13 @@ function buildFallbackQuickReplies(platform: string, lastMsg: string, askedLower
   if (lower.includes("bezpečný účet") || lower.includes("čnb") || lower.includes("úvěr") || lower.includes("rodič")) {
     list.push("Zavolám sám na linku ze zadní strany karty")
   }
+  if (isSeller) {
+    list.push("Stav je výborný, vyřešíme to přes tlačítko na Vintexu")
+  }
   for (const fallback of (PLATFORM_THEME[platform] || DEFAULT_THEME_STYLE).quickReplies) {
+    if ((isSeller || alreadySentPhoto) && fallback.toLowerCase().includes("fotku s papírkem")) {
+      continue
+    }
     if (!list.includes(fallback)) list.push(fallback)
   }
   return list.filter((q) => !askedLower.includes(q.toLowerCase())).slice(0, 4)
@@ -183,17 +195,27 @@ function ChatMessagePhoto({
 }) {
   const renderedUrl = resolveMediaUrl(url)
   return (
-    <div className="mt-2 rounded-xl overflow-hidden border border-white/20 bg-black/50 max-w-sm">
-      <img
-        src={renderedUrl}
-        alt={caption}
-        onClick={onOpen}
-        onLoad={onImageLoad}
-        className="w-full max-h-64 object-contain cursor-pointer hover:brightness-110 transition"
-      />
+    <div
+      onClick={onOpen}
+      className="mt-2 rounded-xl overflow-hidden border border-white/20 bg-black/50 max-w-sm cursor-pointer group hover:border-[#7F7FF0]/60 transition"
+      title="Klikni pro zvětšení a zkopírování fotky"
+    >
+      <div className="relative">
+        <img
+          src={renderedUrl}
+          alt={caption}
+          onLoad={onImageLoad}
+          className="w-full max-h-64 object-contain group-hover:brightness-110 transition"
+        />
+        <span className="absolute top-2 right-2 rounded-md bg-black/75 border border-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-white/90 group-hover:bg-[#7F7FF0] group-hover:text-[#070042] transition">
+          🔍 Zvětšit
+        </span>
+      </div>
       <div className="px-2.5 py-1.5 bg-black/75 flex items-center justify-between gap-2">
         <span className="text-[10px] text-slate-200 truncate">{caption}</span>
-        <CopyPhotoButton photoUrl={url} compact />
+        <span className="text-[10px] text-[#7F7FF0] shrink-0 font-semibold">
+          Rozklikni pro nástroje
+        </span>
       </div>
     </div>
   )
@@ -212,7 +234,12 @@ export function ChatView({ session, onFinish, onBack }: Props) {
   const [quickReplies, setQuickReplies] = useState<string[]>(() => {
     if (session.quick_replies && session.quick_replies.length > 0) return session.quick_replies
     const last = session.messages.filter((m) => !m.contact_id && m.role === "assistant").pop()
-    return buildFallbackQuickReplies(session.platform, last?.content || "", [])
+    const isSeller =
+      session.briefing.includes("Prodáváš") ||
+      (last?.content.includes("Koupil(a) bych to") ?? false) ||
+      (last?.content.includes("Tvůj inzerát") ?? false)
+    const sentPhoto = session.messages.some((m) => !m.contact_id && Boolean(m.image))
+    return buildFallbackQuickReplies(session.platform, last?.content || "", [], isSeller, sentPhoto)
   })
 
   // Guide Hint state
@@ -234,10 +261,15 @@ export function ChatView({ session, onFinish, onBack }: Props) {
     setMessages(session.messages)
     setActiveContactId(null)
     const last = session.messages.filter((m) => !m.contact_id && m.role === "assistant").pop()
+    const isSeller =
+      session.briefing.includes("Prodáváš") ||
+      (last?.content.includes("Koupil(a) bych to") ?? false) ||
+      (last?.content.includes("Tvůj inzerát") ?? false)
+    const sentPhoto = session.messages.some((m) => !m.contact_id && Boolean(m.image))
     setQuickReplies(
       session.quick_replies && session.quick_replies.length > 0
         ? session.quick_replies
-        : buildFallbackQuickReplies(session.platform, last?.content || "", [])
+        : buildFallbackQuickReplies(session.platform, last?.content || "", [], isSeller, sentPhoto)
     )
   }, [session.run_id])
 
@@ -326,7 +358,16 @@ export function ChatView({ session, onFinish, onBack }: Props) {
             setQuickReplies(res.quick_replies.filter((q) => !asked.includes(q.toLowerCase())))
           } else {
             const last = res.messages.filter((m) => !m.contact_id && m.role === "assistant").pop()
-            setQuickReplies(buildFallbackQuickReplies(session.platform, last?.content || "", asked))
+            const isSeller =
+              session.briefing.includes("Prodáváš") ||
+              res.messages.some(
+                (m) =>
+                  !m.contact_id &&
+                  m.role === "assistant" &&
+                  (m.content.includes("Koupil(a) bych to") || m.content.includes("Tvůj inzerát"))
+              )
+            const sentPhoto = res.messages.some((m) => !m.contact_id && Boolean(m.image))
+            setQuickReplies(buildFallbackQuickReplies(session.platform, last?.content || "", asked, isSeller, sentPhoto))
           }
         }
       }
@@ -403,12 +444,14 @@ export function ChatView({ session, onFinish, onBack }: Props) {
             variant="outline"
             onClick={handleRequestHint}
             disabled={hintLoading || hintsUsed >= 3 || finishing}
-            className="border-[#7F7FF0]/50 bg-[#100956] text-[#EDEDFE] hover:bg-[#1a1170] text-xs px-2.5 sm:px-3"
+            className="h-9 sm:h-10 border-[#7F7FF0]/60 bg-[#100956] text-[#EDEDFE] hover:bg-[#1a1170] text-xs px-2.5 sm:px-3.5 gap-2"
           >
             {hintLoading ? (
-              <Loader2 className="size-3.5 animate-spin text-[#FFD621]" />
+              <Loader2 className="size-4 animate-spin text-[#FFD621]" />
             ) : (
-              <AicekSvg mood="hint" animateFloat={false} className="size-5 shrink-0" />
+              <span className="inline-flex items-center justify-center size-7 sm:size-8 rounded-full bg-[#1b1272] border border-[#7F7FF0]/45 p-0.5 shrink-0">
+                <AicekSvg mood="hint" animateFloat={false} className="size-full" />
+              </span>
             )}
             <span>
               {hintsUsed >= 3 ? "Aiček vyčerpán (3/3)" : `Rada od Aička (-25 XP)`}
@@ -581,7 +624,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
             </div>
           )}
 
-          {/* Compact Listing Card for FaceBazar (only on main chat, NO giveaway rating!) */}
+          {/* Compact Listing Card for FaceBazar / Vintex (clickable photo -> Lightbox with Copy/Google Lens/TinEye) */}
           {session.listing && !activeContact && (
             <div className="px-2.5 sm:px-3 py-2 border-b border-white/10 bg-black/30 flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0">
               <div
@@ -591,14 +634,17 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                     caption: session.listing!.title,
                   })
                 }
-                className="relative w-16 h-12 sm:w-24 sm:h-16 rounded-lg overflow-hidden border border-white/15 shrink-0 cursor-pointer group"
-                title="Klikni pro zvětšení"
+                className="relative w-16 h-12 sm:w-24 sm:h-16 rounded-lg overflow-hidden border border-white/20 hover:border-[#7F7FF0] shrink-0 cursor-pointer group transition"
+                title="Rozklikni fotku pro zvětšení a zkopírování"
               >
                 <img
                   src={resolveMediaUrl(session.listing.photo.url)}
                   alt={session.listing.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition"
                 />
+                <span className="absolute bottom-0.5 right-0.5 rounded bg-black/80 px-1 py-0.2 text-[9px] font-bold text-white/95 group-hover:bg-[#7F7FF0] group-hover:text-[#070042] transition">
+                  🔍
+                </span>
               </div>
 
               <div className="min-w-0 flex-1">
@@ -618,8 +664,6 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                   <span>{session.listing.condition}</span>
                 </div>
               </div>
-
-              <CopyPhotoButton photoUrl={session.listing.photo.url} compact />
             </div>
           )}
 

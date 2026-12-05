@@ -81,7 +81,7 @@ const INTERACTIVE_EXAMPLES: Record<string, InteractiveExample> = {
       },
       {
         label: "Citové vydírání",
-        snippet: "Myslel jsem, že mi pomůžeš!",
+        snippet: "Myslela jsem, že mi pomůžeš!",
         tip: "Hraní na vinu je častá past. A kdyby sis v chatu nebyl(a) jistý(á), vždycky si můžeš zavolat mě (Aička) na pomoc!",
       },
     ],
