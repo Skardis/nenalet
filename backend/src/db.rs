@@ -196,6 +196,21 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
             created_at TEXT NOT NULL
         )
         "#,
+        r#"
+        CREATE TABLE IF NOT EXISTS cms_decorations (
+            id TEXT PRIMARY KEY,
+            unit_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            side TEXT NOT NULL DEFAULT 'right',
+            top_pct BIGINT NOT NULL DEFAULT 30,
+            size_px BIGINT NOT NULL DEFAULT 155,
+            scene_kind TEXT NOT NULL DEFAULT 'builtin',
+            preset_id TEXT NOT NULL DEFAULT 'ball',
+            custom_url TEXT NOT NULL DEFAULT '',
+            caption TEXT NOT NULL DEFAULT '',
+            enabled BIGINT NOT NULL DEFAULT 1
+        )
+        "#,
     ];
 
     for sql in statements {

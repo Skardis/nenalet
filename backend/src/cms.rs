@@ -82,6 +82,21 @@ pub struct CmsScenarioRow {
     pub enabled: i64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct CmsDecorationRow {
+    pub id: String,
+    pub unit_id: String,
+    pub title: String,
+    pub side: String,
+    pub top_pct: i64,
+    pub size_px: i64,
+    pub scene_kind: String,
+    pub preset_id: String,
+    pub custom_url: String,
+    pub caption: String,
+    pub enabled: i64,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct UploadMediaReq {
     pub content_type: String,
@@ -296,6 +311,86 @@ pub async fn seed_cms_defaults(pool: &AnyPool) -> Result<(), sqlx::Error> {
             .bind(&rf_json)
             .bind(&sf_json)
             .bind(&sc_json)
+            .execute(pool)
+            .await?;
+        }
+    }
+
+    // 5. Built-in Aiček map animations (seeded once when table is empty so admins can delete/replace them)
+    let dec_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM cms_decorations")
+        .fetch_one(pool)
+        .await?;
+    if dec_count.0 == 0 {
+        let default_decorations = [
+            (
+                "dec-u1-ball",
+                "unit-1",
+                "Aiček si hraje s míčkem",
+                "right",
+                18_i64,
+                155_i64,
+                "builtin",
+                "ball",
+                "Chyť mě, jestli mě doženeš! ⚽",
+            ),
+            (
+                "dec-u1-book",
+                "unit-1",
+                "Aiček čte příručku",
+                "left",
+                66_i64,
+                155_i64,
+                "builtin",
+                "book",
+                "Studuju triky podvodníků 📖",
+            ),
+            (
+                "dec-u2-sleep",
+                "unit-2",
+                "Aiček spinká",
+                "left",
+                20_i64,
+                155_i64,
+                "builtin",
+                "sleep",
+                "Zzz... hlídám i ve spánku 😴",
+            ),
+            (
+                "dec-u2-detective",
+                "unit-2",
+                "Detektiv Aiček s lupou",
+                "right",
+                64_i64,
+                155_i64,
+                "builtin",
+                "detective",
+                "Prověřuju každou stopu! 🔍",
+            ),
+            (
+                "dec-u3-shield",
+                "unit-3",
+                "Aiček blokuje spoofing",
+                "right",
+                34_i64,
+                155_i64,
+                "builtin",
+                "shield",
+                "Podvržené číslo neprojde! 🛡️",
+            ),
+        ];
+        for (id, unit_id, title, side, top_pct, size_px, scene_kind, preset_id, caption) in default_decorations {
+            sqlx::query(
+                "INSERT INTO cms_decorations (id, unit_id, title, side, top_pct, size_px, scene_kind, preset_id, custom_url, caption, enabled) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'',$9,1)",
+            )
+            .bind(id)
+            .bind(unit_id)
+            .bind(title)
+            .bind(side)
+            .bind(top_pct)
+            .bind(size_px)
+            .bind(scene_kind)
+            .bind(preset_id)
+            .bind(caption)
             .execute(pool)
             .await?;
         }
@@ -571,12 +666,30 @@ pub async fn get_media(
     let (ct, b64) = row.ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Obrázek nenalezen."))?;
     let bytes = decode_base64(&b64).map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    Ok(Response::builder()
+    let mut builder = Response::builder()
         .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, ct)
-        .header(header::CACHE_CONTROL, "public, max-age=86400")
-        .body(Body::from(bytes))
-        .unwrap())
+        .header(header::CONTENT_TYPE, &ct)
+        .header(header::CACHE_CONTROL, "public, max-age=86400");
+    if ct == "image/svg+xml" {
+        builder = builder.header(
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        );
+    }
+
+    Ok(builder.body(Body::from(bytes)).unwrap())
+}
+
+pub async fn get_decorations(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<CmsDecorationRow>>, (StatusCode, Json<ApiError>)> {
+    let list: Vec<CmsDecorationRow> = sqlx::query_as(
+        "SELECT * FROM cms_decorations WHERE enabled = 1 ORDER BY unit_id ASC, top_pct ASC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(list))
 }
 
 // ---- Admin Routes ----
@@ -608,12 +721,18 @@ pub async fn admin_get_state(
             .fetch_all(&state.db)
             .await
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let decorations: Vec<CmsDecorationRow> =
+        sqlx::query_as("SELECT * FROM cms_decorations ORDER BY unit_id ASC, top_pct ASC")
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     Ok(Json(serde_json::json!({
         "units": units,
         "themes": themes,
         "items": items,
         "scenarios": scenarios,
+        "decorations": decorations,
     })))
 }
 
@@ -932,6 +1051,16 @@ pub async fn admin_upload_media(
     Json(req): Json<UploadMediaReq>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
     require_admin(&headers)?;
+    let ct = req.content_type.split(';').next().unwrap_or("").trim().to_lowercase();
+    if !matches!(
+        ct.as_str(),
+        "image/svg+xml" | "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+    ) {
+        return Err(err_resp(
+            StatusCode::BAD_REQUEST,
+            "Nepodporovaný typ souboru. Povoleno: SVG, GIF, WebP, PNG, JPEG.",
+        ));
+    }
     let b64 = req
         .data_base64
         .split(',')
@@ -942,11 +1071,27 @@ pub async fn admin_upload_media(
     if b64.len() > 2_500_000 {
         return Err(err_resp(StatusCode::BAD_REQUEST, "Obrázek je příliš velký (max ~1.8 MB)."));
     }
+    if ct == "image/svg+xml" {
+        let decoded = decode_base64(&b64)
+            .map_err(|_| err_resp(StatusCode::BAD_REQUEST, "Neplatný base64 obsah SVG souboru."))?;
+        let svg_text = std::str::from_utf8(&decoded)
+            .map_err(|_| err_resp(StatusCode::BAD_REQUEST, "SVG musí být platné UTF-8."))?
+            .to_lowercase();
+        if svg_text.contains("<script")
+            || svg_text.contains("javascript:")
+            || svg_text.contains("<foreignobject")
+        {
+            return Err(err_resp(
+                StatusCode::BAD_REQUEST,
+                "SVG nesmí obsahovat <script>, foreignObject ani javascript: odkazy.",
+            ));
+        }
+    }
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     sqlx::query("INSERT INTO cms_media (id, content_type, data_base64, created_at) VALUES ($1,$2,$3,$4)")
         .bind(&id)
-        .bind(&req.content_type)
+        .bind(&ct)
         .bind(&b64)
         .bind(&now)
         .execute(&state.db)
@@ -957,4 +1102,92 @@ pub async fn admin_upload_media(
         "id": id,
         "url": format!("/api/media/{}", id),
     })))
+}
+
+pub async fn admin_upsert_decoration(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<CmsDecorationRow>,
+) -> Result<Json<CmsDecorationRow>, (StatusCode, Json<ApiError>)> {
+    require_admin(&headers)?;
+    let id = if req.id.trim().is_empty() {
+        format!("dec-{}", &Uuid::new_v4().to_string()[..8])
+    } else {
+        req.id.trim().to_string()
+    };
+    let side = if req.side == "left" { "left".to_string() } else { "right".to_string() };
+    let top_pct = req.top_pct.clamp(5, 92);
+    let size_px = req.size_px.clamp(80, 260);
+    let scene_kind = if req.scene_kind == "custom" {
+        "custom".to_string()
+    } else {
+        "builtin".to_string()
+    };
+
+    let exists: Option<(String,)> = sqlx::query_as("SELECT id FROM cms_decorations WHERE id = $1")
+        .bind(&id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    if exists.is_some() {
+        sqlx::query(
+            "UPDATE cms_decorations SET unit_id=$1, title=$2, side=$3, top_pct=$4, size_px=$5, scene_kind=$6, preset_id=$7, custom_url=$8, caption=$9, enabled=$10 WHERE id=$11",
+        )
+        .bind(&req.unit_id)
+        .bind(&req.title)
+        .bind(&side)
+        .bind(top_pct)
+        .bind(size_px)
+        .bind(&scene_kind)
+        .bind(&req.preset_id)
+        .bind(&req.custom_url)
+        .bind(&req.caption)
+        .bind(req.enabled)
+        .bind(&id)
+        .execute(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    } else {
+        sqlx::query(
+            "INSERT INTO cms_decorations (id, unit_id, title, side, top_pct, size_px, scene_kind, preset_id, custom_url, caption, enabled) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+        )
+        .bind(&id)
+        .bind(&req.unit_id)
+        .bind(&req.title)
+        .bind(&side)
+        .bind(top_pct)
+        .bind(size_px)
+        .bind(&scene_kind)
+        .bind(&req.preset_id)
+        .bind(&req.custom_url)
+        .bind(&req.caption)
+        .bind(req.enabled)
+        .execute(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+
+    Ok(Json(CmsDecorationRow {
+        id,
+        side,
+        top_pct,
+        size_px,
+        scene_kind,
+        ..req
+    }))
+}
+
+pub async fn admin_delete_decoration(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(dec_id): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
+    require_admin(&headers)?;
+    sqlx::query("DELETE FROM cms_decorations WHERE id = $1")
+        .bind(&dec_id)
+        .execute(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(serde_json::json!({ "ok": true })))
 }

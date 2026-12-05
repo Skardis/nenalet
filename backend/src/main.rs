@@ -2254,6 +2254,7 @@ async fn main() {
         .route("/api/runs/:id/hint", post(request_hint))
         .route("/api/runs/:id/finish", post(finish_run))
         .route("/api/themes", get(cms::get_themes))
+        .route("/api/decorations", get(cms::get_decorations))
         .route("/api/media/:id", get(cms::get_media))
         .route("/api/admin/verify", get(cms::admin_verify))
         .route("/api/admin/state", get(cms::admin_get_state))
@@ -2265,6 +2266,8 @@ async fn main() {
         .route("/api/admin/items/:id", delete(cms::admin_delete_item))
         .route("/api/admin/scenarios", post(cms::admin_upsert_scenario))
         .route("/api/admin/scenarios/:id", delete(cms::admin_delete_scenario))
+        .route("/api/admin/decorations", post(cms::admin_upsert_decoration))
+        .route("/api/admin/decorations/:id", delete(cms::admin_delete_decoration))
         .route("/api/admin/media", post(cms::admin_upload_media))
         .layer(cors)
         .with_state(state);

@@ -264,11 +264,94 @@ export interface CmsScenario {
   enabled: number
 }
 
+export interface CmsDecoration {
+  id: string
+  unit_id: string
+  title: string
+  side: "left" | "right" | (string & {})
+  top_pct: number
+  size_px: number
+  scene_kind: "builtin" | "custom" | (string & {})
+  preset_id: string
+  custom_url: string
+  caption: string
+  enabled: number
+}
+
+export const DEFAULT_MAP_DECORATIONS: CmsDecoration[] = [
+  {
+    id: "dec-u1-ball",
+    unit_id: "unit-1",
+    title: "Aiček si hraje s míčkem",
+    side: "right",
+    top_pct: 18,
+    size_px: 155,
+    scene_kind: "builtin",
+    preset_id: "ball",
+    custom_url: "",
+    caption: "Chyť mě, jestli mě doženeš! ⚽",
+    enabled: 1,
+  },
+  {
+    id: "dec-u1-book",
+    unit_id: "unit-1",
+    title: "Aiček čte příručku",
+    side: "left",
+    top_pct: 66,
+    size_px: 155,
+    scene_kind: "builtin",
+    preset_id: "book",
+    custom_url: "",
+    caption: "Studuju triky podvodníků 📖",
+    enabled: 1,
+  },
+  {
+    id: "dec-u2-sleep",
+    unit_id: "unit-2",
+    title: "Aiček spinká",
+    side: "left",
+    top_pct: 20,
+    size_px: 155,
+    scene_kind: "builtin",
+    preset_id: "sleep",
+    custom_url: "",
+    caption: "Zzz... hlídám i ve spánku 😴",
+    enabled: 1,
+  },
+  {
+    id: "dec-u2-detective",
+    unit_id: "unit-2",
+    title: "Detektiv Aiček s lupou",
+    side: "right",
+    top_pct: 64,
+    size_px: 155,
+    scene_kind: "builtin",
+    preset_id: "detective",
+    custom_url: "",
+    caption: "Prověřuju každou stopu! 🔍",
+    enabled: 1,
+  },
+  {
+    id: "dec-u3-shield",
+    unit_id: "unit-3",
+    title: "Aiček blokuje spoofing",
+    side: "right",
+    top_pct: 34,
+    size_px: 155,
+    scene_kind: "builtin",
+    preset_id: "shield",
+    custom_url: "",
+    caption: "Podvržené číslo neprojde! 🛡️",
+    enabled: 1,
+  },
+]
+
 export interface AdminState {
   units: CmsUnit[]
   themes: CmsTheme[]
   items: CmsItem[]
   scenarios: CmsScenario[]
+  decorations: CmsDecoration[]
 }
 
 export interface PathNode {
@@ -559,6 +642,11 @@ export const api = {
       ? Promise.resolve([] as CmsTheme[])
       : request<CmsTheme[]>("/themes"),
 
+  getDecorations: () =>
+    USE_STATIC
+      ? Promise.resolve(DEFAULT_MAP_DECORATIONS)
+      : request<CmsDecoration[]>("/decorations"),
+
   admin: {
     verify: (secret: string) => adminRequest<{ ok: boolean }>("/admin/verify", secret),
     getState: (secret: string) => adminRequest<AdminState>("/admin/state", secret),
@@ -581,6 +669,13 @@ export const api = {
       }),
     deleteScenario: (secret: string, id: string) =>
       adminRequest<{ ok: boolean }>(`/admin/scenarios/${id}`, secret, { method: "DELETE" }),
+    upsertDecoration: (secret: string, dec: CmsDecoration) =>
+      adminRequest<CmsDecoration>("/admin/decorations", secret, {
+        method: "POST",
+        body: JSON.stringify(dec),
+      }),
+    deleteDecoration: (secret: string, id: string) =>
+      adminRequest<{ ok: boolean }>(`/admin/decorations/${id}`, secret, { method: "DELETE" }),
     uploadMedia: (secret: string, content_type: string, data_base64: string) =>
       adminRequest<{ id: string; url: string }>("/admin/media", secret, {
         method: "POST",

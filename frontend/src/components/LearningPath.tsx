@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   Brain,
   Check,
@@ -14,8 +14,15 @@ import { Badge } from "@/components/ui/badge"
 import { PlatformLogo } from "@/components/PlatformLogos"
 import { GuideAvatar } from "@/components/GuideAvatar"
 import { AicekWardrobeModal } from "@/components/AicekWardrobeModal"
+import { AicekMapScene } from "@/components/AicekMapScene"
 import { AICEK_SKINS } from "@/lib/aicekSkins"
-import type { PathNode, PathUnit } from "@/lib/api"
+import {
+  api,
+  DEFAULT_MAP_DECORATIONS,
+  type CmsDecoration,
+  type PathNode,
+  type PathUnit,
+} from "@/lib/api"
 
 interface Props {
   units: PathUnit[]
@@ -52,6 +59,16 @@ export function LearningPath({
 }: Props) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
+  const [decorations, setDecorations] = useState<CmsDecoration[]>(DEFAULT_MAP_DECORATIONS)
+
+  useEffect(() => {
+    api
+      .getDecorations()
+      .then((list) => {
+        if (Array.isArray(list)) setDecorations(list)
+      })
+      .catch(() => {})
+  }, [])
 
   const unlockedSkinsCount = demoUnlockAll
     ? AICEK_SKINS.length
@@ -64,7 +81,7 @@ export function LearningPath({
   let globalIdx = 0
 
   return (
-    <div className="max-w-2xl mx-auto space-y-7 pb-12 overflow-x-hidden px-1">
+    <div className="max-w-3xl mx-auto space-y-7 pb-12 overflow-x-hidden px-1">
       <AicekWardrobeModal
         open={wardrobeOpen}
         userLevel={userLevel}
@@ -73,7 +90,7 @@ export function LearningPath({
       />
 
       {/* Compact Aiček intro + Wardrobe Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/80 p-3.5 shadow-lg">
+      <div className="max-w-2xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/80 p-3.5 shadow-lg">
         <GuideAvatar
           mood="idle"
           compact
@@ -98,12 +115,15 @@ export function LearningPath({
         const doneCount = unit.nodes.filter((n) => n.completed).length
         const isFirst = unit.theme === "indigo"
         const isRose = unit.theme === "rose" || unit.theme === "amber"
+        const unitDecorations = decorations.filter(
+          (d) => d.unit_id === unit.id && d.enabled !== 0
+        )
 
         return (
           <section key={unit.id} className="space-y-8">
             {/* Unit Banner in Coolors Palette */}
             <div
-              className={`rounded-2xl p-4 sm:p-5 border-b-4 shadow-xl flex items-center justify-between gap-3 sm:gap-4 ${
+              className={`max-w-2xl mx-auto rounded-2xl p-4 sm:p-5 border-b-4 shadow-xl flex items-center justify-between gap-3 sm:gap-4 ${
                 isFirst
                   ? "bg-gradient-to-r from-[#5454cc] via-[#7F7FF0] to-[#6363dc] border-[#373799] text-[#070042]"
                   : isRose
@@ -136,8 +156,22 @@ export function LearningPath({
               </div>
             </div>
 
-            {/* Winding S-curve Nodes */}
+            {/* Winding S-curve Nodes + Surrounding Vector Aiček Scenes */}
             <div className="relative flex flex-col items-center gap-7 py-2">
+              {unitDecorations.map((dec) => (
+                <div
+                  key={dec.id}
+                  className="hidden sm:block absolute z-[1] -translate-y-1/2"
+                  style={{
+                    top: `${dec.top_pct}%`,
+                    width: `${dec.size_px}px`,
+                    ...(dec.side === "left" ? { left: "0.25rem" } : { right: "0.25rem" }),
+                  }}
+                >
+                  <AicekMapScene decoration={dec} />
+                </div>
+              ))}
+
               {unit.nodes.map((node) => {
                 const offset = WAVE_OFFSETS[globalIdx % WAVE_OFFSETS.length]
                 globalIdx += 1
@@ -161,7 +195,7 @@ export function LearningPath({
                 return (
                   <div
                     key={node.id}
-                    className="relative flex flex-col items-center"
+                    className={`relative flex flex-col items-center ${isSelected ? "z-20" : "z-[5]"}`}
                     style={{ transform: `translateX(${offset}px)` }}
                   >
                     {isCurrent && (
@@ -268,6 +302,19 @@ export function LearningPath({
                   </div>
                 )
               })}
+
+              {unitDecorations.length > 0 && (
+                <div className="sm:hidden flex items-center justify-center gap-4 pt-2 flex-wrap">
+                  {unitDecorations.slice(0, 2).map((dec) => (
+                    <div
+                      key={`${dec.id}-mob`}
+                      style={{ width: `${Math.min(dec.size_px, 118)}px` }}
+                    >
+                      <AicekMapScene decoration={dec} />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         )

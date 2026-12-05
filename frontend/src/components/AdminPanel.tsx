@@ -19,11 +19,13 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { AicekMapScene, BUILTIN_SCENE_PRESETS } from "@/components/AicekMapScene"
 import {
   api,
   resolveMediaUrl,
   USE_STATIC,
   type AdminState,
+  type CmsDecoration,
   type CmsItem,
   type CmsScenario,
   type CmsTheme,
@@ -32,7 +34,7 @@ import {
 
 const SECRET_STORAGE_KEY = "nenalet_admin_secret"
 
-type AdminTab = "scenarios" | "units" | "items" | "themes"
+type AdminTab = "scenarios" | "units" | "items" | "themes" | "decorations"
 
 interface SideContactForm {
   id: string
@@ -194,6 +196,43 @@ function emptyTheme(): CmsTheme {
   }
 }
 
+function emptyDecoration(defaultUnitId: string): CmsDecoration {
+  return {
+    id: "",
+    unit_id: defaultUnitId || "unit-1",
+    title: "Nová animace Aička",
+    side: "right",
+    top_pct: 30,
+    size_px: 155,
+    scene_kind: "builtin",
+    preset_id: "ball",
+    custom_url: "",
+    caption: "Ahoj! Hlídám cestu! 🐾",
+    enabled: 1,
+  }
+}
+
+async function readRawFileAsDataUrl(file: File): Promise<{ contentType: string; dataUrl: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error("Nepodařilo se načíst soubor."))
+    reader.onload = () => {
+      const ext = file.name.split(".").pop()?.toLowerCase()
+      const ct =
+        file.type ||
+        (ext === "svg"
+          ? "image/svg+xml"
+          : ext === "gif"
+          ? "image/gif"
+          : ext === "webp"
+          ? "image/webp"
+          : "image/png")
+      resolve({ contentType: ct, dataUrl: String(reader.result) })
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
 function ThemeLivePreview({ theme }: { theme: CmsTheme }) {
   const isDiscord = theme.layout_style === "discord"
   return (
@@ -286,6 +325,7 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
   const [unitForm, setUnitForm] = useState<CmsUnit | null>(null)
   const [itemForm, setItemForm] = useState<CmsItem | null>(null)
   const [themeForm, setThemeForm] = useState<CmsTheme | null>(null)
+  const [decForm, setDecForm] = useState<CmsDecoration | null>(null)
 
   async function loadAll(sec: string) {
     setLoading(true)
@@ -297,6 +337,7 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
       if (!unitForm && data.units.length > 0) setUnitForm({ ...data.units[0] })
       if (!itemForm && data.items.length > 0) setItemForm({ ...data.items[0] })
       if (!themeForm && data.themes.length > 0) setThemeForm({ ...data.themes[0] })
+      if (!decForm && data.decorations?.length > 0) setDecForm({ ...data.decorations[0] })
     } catch (e) {
       setErrMsg(e instanceof Error ? e.message : "Nepodařilo se načíst CMS data.")
     } finally {
@@ -507,6 +548,63 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
     }
   }
 
+  async function handleSaveDecoration(e: React.FormEvent) {
+    e.preventDefault()
+    if (!decForm) return
+    setSaving(true)
+    try {
+      const saved = await api.admin.upsertDecoration(secret, decForm)
+      await loadAll(secret)
+      setDecForm(saved)
+      notify(`Animace „${saved.title}“ uložena!`)
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : "Chyba při ukládání animace.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDeleteDecoration(id: string) {
+    if (!id || !window.confirm(`Smazat animaci ${id}?`)) return
+    setSaving(true)
+    try {
+      await api.admin.deleteDecoration(secret, id)
+      setDecForm(null)
+      await loadAll(secret)
+      notify("Animace smazána.")
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : "Chyba při mazání animace.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleUploadDecorationFile(file: File | undefined) {
+    if (!file || !decForm) return
+    setUploadingField("decoration")
+    setErrMsg("")
+    try {
+      const ext = file.name.split(".").pop()?.toLowerCase() || ""
+      const keepRaw =
+        file.type === "image/svg+xml" ||
+        file.type === "image/gif" ||
+        file.type === "image/webp" ||
+        ext === "svg" ||
+        ext === "gif" ||
+        ext === "webp"
+      const { contentType, dataUrl } = keepRaw
+        ? await readRawFileAsDataUrl(file)
+        : await compressImageToJpeg(file)
+      const res = await api.admin.uploadMedia(secret, contentType, dataUrl)
+      setDecForm({ ...decForm, scene_kind: "custom", custom_url: res.url })
+      notify("Animace / SVG nahráno!")
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : "Nahrání animace selhalo.")
+    } finally {
+      setUploadingField(null)
+    }
+  }
+
   if (!verified) {
     return (
       <div className="min-h-screen bg-[#070042] text-[#EDEDFE] flex items-center justify-center p-4">
@@ -621,6 +719,7 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
               { id: "units" as const, label: "Sekce", icon: Layers, count: state?.units.length },
               { id: "items" as const, label: "Předměty & fotky", icon: ShoppingBag, count: state?.items.length },
               { id: "themes" as const, label: "Témata chatu", icon: Palette, count: state?.themes.length },
+              { id: "decorations" as const, label: "Animace Aička", icon: Sparkles, count: state?.decorations?.length ?? 0 },
             ].map((item) => {
               const Icon = item.icon
               const active = tab === item.id
@@ -1567,6 +1666,249 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
                     </div>
 
                     <ThemeLivePreview theme={themeForm} />
+                  </form>
+                )}
+              </div>
+            )}
+
+            {/* ---- TAB: AIČEK MAP ANIMATIONS ---- */}
+            {tab === "decorations" && state && (
+              <div className="grid grid-cols-1 xl:grid-cols-[260px_1fr] gap-4 items-start">
+                <div className="rounded-2xl border border-[#7F7FF0]/35 bg-[#100956] p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#b8b8ea]">
+                      Animace kolem mapy
+                    </span>
+                    <Button
+                      size="sm"
+                      type="button"
+                      onClick={() => setDecForm(emptyDecoration(state.units[0]?.id || "unit-1"))}
+                      className="h-7 px-2 text-xs bg-[#FFD621] text-[#070042]"
+                    >
+                      <Plus className="size-3.5" /> Nová
+                    </Button>
+                  </div>
+                  {(state.decorations || []).map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setDecForm({ ...d })}
+                      className={`w-full text-left rounded-xl p-2.5 border transition cursor-pointer ${
+                        decForm?.id === d.id
+                          ? "border-[#FFD621] bg-[#1e1573]"
+                          : "border-[#7F7FF0]/25 bg-[#070042]/55 hover:bg-[#19126a]"
+                      }`}
+                    >
+                      <div className="text-xs font-bold flex items-center justify-between gap-1">
+                        <span className="truncate">{d.title}</span>
+                        {!d.enabled && <span className="text-[10px] text-rose-300">Skrytá</span>}
+                      </div>
+                      <div className="text-[10px] text-[#b8b8ea] flex items-center justify-between mt-0.5">
+                        <span>{d.unit_id} · {d.side === "left" ? "Vlevo" : "Vpravo"} ({d.top_pct}%)</span>
+                        <span>{d.scene_kind === "custom" ? "Vlastní" : d.preset_id}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                {decForm && (
+                  <form
+                    onSubmit={handleSaveDecoration}
+                    className="rounded-2xl border border-[#7F7FF0]/35 bg-[#100956] p-4 sm:p-5 space-y-4"
+                  >
+                    <div className="flex items-center justify-between border-b border-[#7F7FF0]/25 pb-3 gap-2 flex-wrap">
+                      <div>
+                        <h2 className="text-base font-extrabold flex items-center gap-2">
+                          <Sparkles className="size-4 text-[#FFD621]" />
+                          {decForm.id ? `Animace: ${decForm.title}` : "Nová animace kolem kurzů"}
+                        </h2>
+                        <p className="text-xs text-[#b8b8ea]">
+                          Použij vestavěnou vektorovou scénu Aička (nosí skin hráče) nebo nahraj vlastní animované SVG / GIF / WebP.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {decForm.id && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => handleDeleteDecoration(decForm.id)}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        )}
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={saving}
+                          className="bg-[#FFD621] text-[#070042] font-extrabold"
+                        >
+                          <Save className="size-3.5" /> Uložit animaci
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#b8b8ea]">Název</label>
+                        <Input
+                          value={decForm.title}
+                          onChange={(e) => setDecForm({ ...decForm, title: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#b8b8ea]">Sekce na mapě</label>
+                        <select
+                          value={decForm.unit_id}
+                          onChange={(e) => setDecForm({ ...decForm, unit_id: e.target.value })}
+                          className="w-full h-10 rounded-xl border border-input bg-[#070042] px-3 text-xs text-white"
+                        >
+                          {state.units.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.number}. {u.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#b8b8ea]">Strana u kurzů</label>
+                        <select
+                          value={decForm.side}
+                          onChange={(e) => setDecForm({ ...decForm, side: e.target.value })}
+                          className="w-full h-10 rounded-xl border border-input bg-[#070042] px-3 text-xs text-white"
+                        >
+                          <option value="left">Vlevo od cesty</option>
+                          <option value="right">Vpravo od cesty</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#b8b8ea]">
+                          Svislá pozice ({decForm.top_pct}%)
+                        </label>
+                        <Input
+                          type="number"
+                          min={5}
+                          max={92}
+                          value={decForm.top_pct}
+                          onChange={(e) =>
+                            setDecForm({ ...decForm, top_pct: Number(e.target.value) || 30 })
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#b8b8ea]">
+                          Velikost ({decForm.size_px} px)
+                        </label>
+                        <Input
+                          type="number"
+                          min={80}
+                          max={260}
+                          value={decForm.size_px}
+                          onChange={(e) =>
+                            setDecForm({ ...decForm, size_px: Number(e.target.value) || 155 })
+                          }
+                        />
+                      </div>
+                      <div className="flex items-end pb-2 text-xs">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={decForm.enabled !== 0}
+                            onChange={(e) => setDecForm({ ...decForm, enabled: e.target.checked ? 1 : 0 })}
+                          />
+                          Zobrazit na mapě
+                        </label>
+                      </div>
+                      <div className="space-y-1 sm:col-span-2 lg:col-span-3">
+                        <label className="text-[11px] font-bold text-[#b8b8ea]">
+                          Hláška v bublině (po najetí nebo kliknutí na Aička)
+                        </label>
+                        <Input
+                          value={decForm.caption}
+                          onChange={(e) => setDecForm({ ...decForm, caption: e.target.value })}
+                          placeholder="Např. Chyť mě, jestli mě doženeš! ⚽"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#070042]/70 border border-[#7F7FF0]/35 text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setDecForm({ ...decForm, scene_kind: "builtin" })}
+                        className={`py-2 px-3 rounded-lg cursor-pointer transition ${
+                          decForm.scene_kind !== "custom"
+                            ? "bg-[#7F7FF0] text-[#070042]"
+                            : "text-[#EDEDFE]/75 hover:text-white"
+                        }`}
+                      >
+                        Vestavěná vektorová scéna (se skinem)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDecForm({ ...decForm, scene_kind: "custom" })}
+                        className={`py-2 px-3 rounded-lg cursor-pointer transition ${
+                          decForm.scene_kind === "custom"
+                            ? "bg-[#FFD621] text-[#070042]"
+                            : "text-[#EDEDFE]/75 hover:text-white"
+                        }`}
+                      >
+                        Vlastní nahraná animace (.svg / .gif / .webp)
+                      </button>
+                    </div>
+
+                    {decForm.scene_kind !== "custom" ? (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#b8b8ea]">Vyber vektorovou scénu</label>
+                        <select
+                          value={decForm.preset_id}
+                          onChange={(e) => setDecForm({ ...decForm, preset_id: e.target.value })}
+                          className="w-full h-10 rounded-xl border border-input bg-[#070042] px-3 text-xs text-white"
+                        >
+                          {BUILTIN_SCENE_PRESETS.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-[#7F7FF0]/30 bg-[#070042]/65 p-3 space-y-2">
+                        <div className="text-xs font-bold">Nahrát vektorové SVG nebo GIF/WebP/PNG</div>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <Input
+                            value={decForm.custom_url}
+                            onChange={(e) => setDecForm({ ...decForm, custom_url: e.target.value })}
+                            placeholder="URL obrázku nebo nahraj soubor..."
+                            className="flex-1 text-xs"
+                          />
+                          <label className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#7F7FF0]/45 bg-[#19126a] hover:bg-[#241b88] px-4 py-2 text-xs font-bold cursor-pointer shrink-0">
+                            {uploadingField === "decoration" ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Upload className="size-3.5" />
+                            )}
+                            Nahrát .svg / .gif / .png
+                            <input
+                              type="file"
+                              accept="image/svg+xml,image/gif,image/webp,image/png,image/jpeg,.svg"
+                              className="hidden"
+                              onChange={(e) => handleUploadDecorationFile(e.target.files?.[0])}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Live Preview on dark backdrop */}
+                    <div className="rounded-2xl border border-[#7F7FF0]/30 bg-[#070042] p-5 flex flex-col items-center gap-2">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#b8b8ea]">
+                        Živý náhled (klikni nebo najeď myší)
+                      </div>
+                      <div style={{ width: `${decForm.size_px}px` }}>
+                        <AicekMapScene decoration={decForm} />
+                      </div>
+                    </div>
                   </form>
                 )}
               </div>
