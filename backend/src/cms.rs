@@ -266,30 +266,38 @@ pub async fn seed_cms_defaults(pool: &AnyPool) -> Result<(), sqlx::Error> {
                 .await?;
         if exists.is_some() {
             // Refresh stale seeded defaults (never touches admin-edited rows that don't match legacy seed patterns)
-            let cur: Option<(String, String, String)> = sqlx::query_as(
-                "SELECT scam_prompt, legit_prompt, side_contacts_json FROM cms_scenarios WHERE id = $1 AND is_custom = 0",
+            let cur: Option<(String, String, String, String)> = sqlx::query_as(
+                "SELECT scam_prompt, legit_prompt, side_contacts_json, opening_scam FROM cms_scenarios WHERE id = $1 AND is_custom = 0",
             )
             .bind(meta.id)
             .fetch_optional(pool)
             .await?;
-            if let Some((cur_scam, cur_legit, cur_sc)) = cur {
+            if let Some((cur_scam, cur_legit, cur_sc, cur_open_scam)) = cur {
+                let stale_opening = cur_open_scam.contains("Ahoj zlato, prosím tě, jsi doma nebo ve škole?");
                 let stale = cur_scam.contains("udělat screenshot")
                     || cur_scam.contains("přes fotku karty")
-                    || cur_legit.contains("Pokud chce hráč ověřovací fotku s cedulkou") && meta.id == "vintex"
+                    || (cur_legit.contains("Pokud chce hráč ověřovací fotku s cedulkou") && meta.id == "vintex")
                     || cur_sc.contains("ten Vojta je podvod")
                     || cur_sc.contains("dárkový kódy ani nové číslo nemá")
                     || cur_sc.contains("Pokud se zeptá na")
-                    || cur_sc.contains("Chtějí po mně převod na bezpečný účet");
+                    || cur_sc.contains("Chtějí po mně převod na bezpečný účet")
+                    || stale_opening;
                 if stale {
                     let scam_ctx = build_run_context(meta, true, 0, 0, 0);
                     let legit_ctx = build_run_context(meta, false, 0, 0, 0);
                     let sc_json = serde_json::to_string(&scam_ctx.side_contacts).unwrap_or_else(|_| "[]".to_string());
+                    let next_open_scam = if stale_opening {
+                        &scam_ctx.opening_message
+                    } else {
+                        &cur_open_scam
+                    };
                     sqlx::query(
-                        "UPDATE cms_scenarios SET scam_prompt = $1, legit_prompt = $2, side_contacts_json = $3 WHERE id = $4",
+                        "UPDATE cms_scenarios SET scam_prompt = $1, legit_prompt = $2, side_contacts_json = $3, opening_scam = $4 WHERE id = $5",
                     )
                     .bind(&scam_ctx.system_prompt)
                     .bind(&legit_ctx.system_prompt)
                     .bind(&sc_json)
+                    .bind(next_open_scam)
                     .bind(meta.id)
                     .execute(pool)
                     .await?;
@@ -482,16 +490,6 @@ pub async fn build_cms_run_context(
     if row.is_custom == 0 {
         if let Some(meta) = find_scenario(scenario_id) {
             let mut ctx = build_run_context(meta, is_scam, bytes[1], bytes[2], bytes[3]);
-            // Overlay CMS edits onto built-in scenario
-            ctx.title = if row.uses_items != 0 {
-                if let Some(it) = picked_cms_item {
-                    format!("{}: {}", row.platform_display, it.name)
-                } else {
-                    row.title.clone()
-                }
-            } else {
-                row.title.clone()
-            };
             ctx.platform = row.platform.clone();
             ctx.platform_display = row.platform_display.clone();
             ctx.base_xp = row.base_xp.max(10);
@@ -536,38 +534,81 @@ pub async fn build_cms_run_context(
                     ctx.side_contacts = sc;
                 }
             }
-            if let Some(it) = picked_cms_item {
-                // If admin added a custom item (not in hardcoded list) OR edited an item's photos, apply cleanly!
-                let is_builtin_item = FACEBAZAR_ITEMS.iter().any(|b| b.id == it.id);
-                if !is_builtin_item || it.legit_photo_url.starts_with("/api/media/") || it.scam_photo_url.starts_with("/api/media/") || it.proof_photo_url.starts_with("/api/media/") {
-                    let price = if is_scam { it.scam_price.clone() } else { it.legit_price.clone() };
-                    let photo_url = if ctx.uses_stolen_photo {
-                        it.scam_photo_url.clone()
-                    } else {
-                        it.legit_photo_url.clone()
-                    };
-                    ctx.item_id = Some(it.id.clone());
-                    ctx.item_name = Some(it.name.clone());
-                    ctx.proof_photo_url = Some(it.proof_photo_url.clone());
-                    ctx.listing = Some(ListingCard {
-                        title: it.name.clone(),
-                        price,
-                        condition: it.condition.clone(),
-                        city: it.city.clone(),
-                        description: it.description.clone(),
-                        photo: PhotoAttachment {
-                            url: photo_url,
-                            caption: format!("Fotka z inzerátu: {}", it.name),
-                            is_stolen: ctx.uses_stolen_photo,
-                            reveal_note: if ctx.uses_stolen_photo {
-                                "Fotku lze najít na internetu přes Google Lens / TinEye.".to_string()
-                            } else {
-                                "Autentická domácí fotka.".to_string()
+
+            // Sync item metadata & listing cleanly so ctx.title ALWAYS matches ctx.listing!
+            if row.uses_items != 0 && !cms_items.is_empty() {
+                // Use picked custom CMS item if random roll landed on one, otherwise match the exact item chosen by build_run_context
+                let picked_is_custom = picked_cms_item
+                    .map(|it| !FACEBAZAR_ITEMS.iter().any(|b| b.id == it.id))
+                    .unwrap_or(false);
+                let matched_builtin_cms = ctx
+                    .item_id
+                    .as_deref()
+                    .and_then(|id| cms_items.iter().find(|c| c.id == id));
+                let target_it = if picked_is_custom {
+                    picked_cms_item
+                } else {
+                    matched_builtin_cms.or(picked_cms_item)
+                };
+
+                if let Some(it) = target_it {
+                    let is_builtin_item = FACEBAZAR_ITEMS.iter().any(|b| b.id == it.id);
+                    let admin_edited_media = it.legit_photo_url.starts_with("/api/media/")
+                        || it.scam_photo_url.starts_with("/api/media/")
+                        || it.proof_photo_url.starts_with("/api/media/");
+                    if !is_builtin_item || admin_edited_media || matched_builtin_cms.is_none() {
+                        let prev_name = ctx.item_name.clone().unwrap_or_default();
+                        let price = if is_scam { it.scam_price.clone() } else { it.legit_price.clone() };
+                        let photo_url = if ctx.uses_stolen_photo {
+                            it.scam_photo_url.clone()
+                        } else {
+                            it.legit_photo_url.clone()
+                        };
+                        ctx.item_id = Some(it.id.clone());
+                        ctx.item_name = Some(it.name.clone());
+                        ctx.proof_photo_url = Some(it.proof_photo_url.clone());
+                        if !prev_name.is_empty() && prev_name != it.name {
+                            ctx.briefing = ctx.briefing.replace(&prev_name, &it.name);
+                            ctx.opening_message = ctx.opening_message.replace(&prev_name, &it.name);
+                            ctx.system_prompt = ctx.system_prompt.replace(&prev_name, &it.name);
+                        }
+                        ctx.listing = Some(ListingCard {
+                            title: it.name.clone(),
+                            price,
+                            condition: it.condition.clone(),
+                            city: it.city.clone(),
+                            description: it.description.clone(),
+                            photo: PhotoAttachment {
+                                url: photo_url,
+                                caption: format!("Fotka z inzerátu: {}", it.name),
+                                is_stolen: ctx.uses_stolen_photo,
+                                reveal_note: if ctx.uses_stolen_photo {
+                                    "Fotku lze najít na internetu přes Google Lens / TinEye.".to_string()
+                                } else {
+                                    "Autentická domácí fotka.".to_string()
+                                },
+                                proof_note: None,
                             },
-                            proof_note: None,
-                        },
-                    });
+                        });
+                    }
+                    ctx.title = format!("{}: {}", row.platform_display, it.name);
+                } else {
+                    ctx.title = if let Some(ref name) = ctx.item_name {
+                        format!("{}: {}", row.platform_display, name)
+                    } else {
+                        row.title.clone()
+                    };
                 }
+            } else {
+                ctx.title = if row.uses_items != 0 {
+                    if let Some(ref name) = ctx.item_name {
+                        format!("{}: {}", row.platform_display, name)
+                    } else {
+                        row.title.clone()
+                    }
+                } else {
+                    row.title.clone()
+                };
             }
             return Ok((ctx, is_scam));
         }

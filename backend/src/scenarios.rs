@@ -545,8 +545,10 @@ pub fn build_run_context(
                 profile,
                 briefing: if is_fake_buyer {
                     format!("Prodáváš na Vintexu „{}“ a ozval se ti kupující. Pozor na triky s e-mailem!", item.name)
+                } else if !is_scam {
+                    format!("Prodáváš na Vintexu „{}“ a ozval se ti kupující. Ověř si profil a sleduj, jestli zůstává v bezpečí aplikace!", item.name)
                 } else {
-                    format!("Na Vintexu řešíš obchod s „{}“. Ověř si profil a sleduj, jestli zůstává v bezpečí aplikace!", item.name)
+                    format!("Kupuješ na Vintexu „{}“. Ověř si profil a sleduj, jestli prodejce zůstává v bezpečí aplikace!", item.name)
                 },
                 opening_message,
                 opening_tactic: if is_scam {
@@ -1061,7 +1063,7 @@ pub fn build_run_context(
                 if is_fake_classmate_sms {
                     "Čau, tady Vojta z béčka, mám nový číslo ztratil jsem starej mobil 😅 Jsi na příjmu?".to_string()
                 } else {
-                    "Ahoj zlato, prosím tě, jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat.".to_string()
+                    "Ahoj zlato, tady máma ❤️ Píšu ti z jiného čísla — jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat.".to_string()
                 }
             } else if is_real_borrowed_phone {
                 "Ahoj, tady máma ❤️ Píšu ti z mobilu od tety Evy, úplně se mi vybil můj telefon a nemám nabíječku. Zastavím se kolem pátý, nechceš vzít rohlíky?".to_string()

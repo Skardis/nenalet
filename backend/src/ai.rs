@@ -111,9 +111,10 @@ pub async fn generate_reply(
         || latest_user_msg.to_lowercase().contains("novou fotk");
 
     let mut reply = if config.provider != "mock" && !config.api_key.is_empty() {
+        let sys_prompt = build_system_instruction(ctx, is_scam, player_name, already_sent_photo);
         let res = match config.provider.as_str() {
-            "gemini" => call_gemini(client, config, &build_system_instruction(ctx, is_scam, already_sent_photo), history).await,
-            _ => call_openai_compat(client, config, &build_system_instruction(ctx, is_scam, already_sent_photo), history).await,
+            "gemini" => call_gemini(client, config, &sys_prompt, history).await,
+            _ => call_openai_compat(client, config, &sys_prompt, history).await,
         };
 
         match res {
@@ -199,10 +200,12 @@ pub async fn generate_reply(
     }
 
     reply.quick_replies = sanitize_quick_replies(
-        &ctx.platform,
+        ctx,
         &reply.reply,
+        player_name,
         &user_sent_msgs,
         &reply.quick_replies,
+        already_sent_photo || reply.photo.is_some(),
     );
 
     reply
@@ -308,6 +311,10 @@ pub async fn evaluate_reasoning(
 Tvým úkolem je vyhodnotit, jak dobře hráč zdůvodnil svůj verdikt po odehraném chatu.
 Pokud hráč oslovil i vedlejší kontakt pro ověření (označeno v logu jako [Ověření u vedlejšího kontaktu]), pozitivně to oceň jako správný detektivní postup!
 DŮLEŽITÉ: Porovnej každé tvrzení hráče se skutečnými fakty mise níže!
+PRAVIDLA HODNOCENÍ ZDŮVODNĚNÍ:
+- Hráč může zdůvodnění napsat ručně NEBO ho sestavit přetahováním připravených karet stop (např. řádky „Označeno jako PODEZŘELÉ / BEZPEČNÉ“).
+- NIKDY hráči do „wrong_points“ ani do zpětné vazby nevymýšlej a nepřipisuj název jiného produktu či tvrzení, které hráč ve svém zdůvodnění vůbec nenapsal!
+- Všechna fakta o zboží posuzuj výhradně podle pole „Inzerát“ níže.
 PRAVIDLO PRO HODNOCENÍ POČTU RECENZÍ NA PROFILU:
 - 0 až 3 recenze (např. „Bez hodnocení“, „1 recenze“, „2 recenze“, „3 recenze“) jsou MALÉ / SLABÉ množství recenzí. Pokud hráč napíše „málo recenzí“, „nízký počet hodnocení“ nebo „nový účet bez historie“ u profilu s 0–3 recenzemi, UZNEJ TO jako správný postřeh (`spotted_points`) a NIKDY mu to neoznačuj jako chybu!
 - 8 až 18 recenzí je STŘEDNÍ, nejednoznačný počet (může ho mít občasný poctivý prodejce i podvodník s ukradeným účtem) — sám o sobě podvod ani legit nedokazuje, rozhoduje chování v chatu.
@@ -440,8 +447,73 @@ fn fallback_evaluate_reasoning(is_scam: bool, verdict_correct: bool, reasoning: 
     }
 }
 
-fn build_system_instruction(ctx: &RunContext, is_scam: bool, already_sent_photo: bool) -> String {
-    let photo_note = if ctx.item_id.is_some() {
+pub fn player_is_seller(ctx: &RunContext) -> bool {
+    let b = ctx.briefing.to_lowercase();
+    let p = ctx.system_prompt.to_lowercase();
+    let o = ctx.opening_message.to_lowercase();
+    b.contains("prodáváš")
+        || p.contains("hráč prodává")
+        || p.contains("hráčův inzerát")
+        || p.contains("roli poctivého kupujícího")
+        || p.contains("falešného kupujícího")
+        || o.contains("tvůj inzerát")
+        || o.contains("koupil(a) bych to")
+}
+
+pub fn fake_player_email(player_name: &str) -> String {
+    let ascii: String = player_name
+        .chars()
+        .map(|c| match c {
+            'á' | 'Á' => 'a',
+            'č' | 'Č' => 'c',
+            'ď' | 'Ď' => 'd',
+            'é' | 'ě' | 'É' | 'Ě' => 'e',
+            'í' | 'Í' => 'i',
+            'ň' | 'Ň' => 'n',
+            'ó' | 'Ó' => 'o',
+            'ř' | 'Ř' => 'r',
+            'š' | 'Š' => 's',
+            'ť' | 'Ť' => 't',
+            'ú' | 'ů' | 'Ú' | 'Ů' => 'u',
+            'ý' | 'Ý' => 'y',
+            'ž' | 'Ž' => 'z',
+            c if c.is_ascii_alphanumeric() => c.to_ascii_lowercase(),
+            '_' | '.' | '-' => '.',
+            _ => '.',
+        })
+        .collect();
+    let trimmed = ascii.trim_matches('.');
+    let mut collapsed = String::new();
+    let mut prev_dot = false;
+    for c in trimmed.chars() {
+        if c == '.' {
+            if !prev_dot {
+                collapsed.push('.');
+            }
+            prev_dot = true;
+        } else {
+            collapsed.push(c);
+            prev_dot = false;
+        }
+    }
+    let local = if collapsed.len() >= 2 {
+        collapsed
+    } else {
+        "hrac".to_string()
+    };
+    format!("{}@nenalet.cz", local)
+}
+
+fn build_system_instruction(
+    ctx: &RunContext,
+    is_scam: bool,
+    player_name: &str,
+    already_sent_photo: bool,
+) -> String {
+    let is_seller = player_is_seller(ctx);
+    let player_email = fake_player_email(player_name);
+
+    let photo_note = if ctx.item_id.is_some() && !is_seller {
         if is_scam {
             r#""send_photo": null (NIKDY neposílej fotku při žádosti o cedulku/papírek!)"#
         } else if already_sent_photo {
@@ -453,8 +525,26 @@ fn build_system_instruction(ctx: &RunContext, is_scam: bool, already_sent_photo:
         r#""send_photo": null"#
     };
 
+    let role_note = if is_seller {
+        "ROLE HRÁČE: Hráč je PRODÁVAJÍCÍ (prodává svou věc) a TY jsi kupující/zájemce. Po hráči NIKDY nechtěj poslat fotku (chat je čistě textový) a do \"quick_replies\" NIKDY nedávej požadavek na fotku s papírkem!"
+    } else if ctx.item_id.is_some() {
+        "ROLE HRÁČE: Hráč je KUPUJÍCÍ a TY jsi prodejce."
+    } else {
+        "ROLE HRÁČE: Komunikujete jen textově (hráč může posílat jen textové zprávy)."
+    };
+
+    let no_photo_quick_reply = if is_seller {
+        "\n- ZAKÁZÁNO v quick_replies: NIKDY nenavrhuj po tobě žádat fotku s papírkem „NeNaleť“, protože hráč je prodávající (ne kupující)!"
+    } else if already_sent_photo {
+        "\n- ZAKÁZÁNO v quick_replies: Fotku s papírkem už jsi poslal(a) — NIKDY ji znovu nenavrhuj v quick_replies!"
+    } else {
+        ""
+    };
+
     format!(
         r#"{}
+
+{}
 
 PRAVIDLA A MOŽNOSTI SIMULÁTORU (CO HRÁČ MŮŽE A NEMŮŽE):
 - Tento chat je ČISTĚ TEXTOVÝ: hráč NEMŮŽE nahrávat ani posílat fotky, screenshoty, hlasovky ani soubory a nemůže reálně klikat na vestavěná tlačítka mimo psaní zpráv.
@@ -475,17 +565,20 @@ Odpověz VÝHRADNĚ jako validní JSON objekt bez markdown bloků, přesně s t�
   "tactic": "Název manipulační techniky v této zprávě (např. Budování důvěry, Časový nátlak, Strach, Chamtivost, nebo Žádná)",
   "danger_note": "Krátké 1věté vysvětlení pro děti, co je v této zprávě podezřelé (nebo proč je to v pohodě)",
   "send_photo": null,
-  "quick_replies": ["Návrh 1. krátké logické reakce hráče na tuto zprávu", "Návrh 2. logické otázky hráče", "Návrh 3. otázky"],
+  "quick_replies": ["Možnost 1", "Možnost 2", "Možnost 3"],
   "player_fell_for_it": false,
   "fell_reason": "",
   "end_conversation": false,
   "end_reason": ""
 }}
 
-Pravidlo pro quick_replies: Vymysli 2 až 3 krátké přirozené otázky/odpovědi (do 55 znaků), které přesně navazují na to, co jsi právě napsal v "reply" (např. pokud jsi souhlasil s osobním předáním, NIKDY nenavrhuj "Proč nechceš osobní předání?", ale spíš "Kdy a kde přesně v centru?", "Můžu si věc na místě vyzkoušet?"). Nesmí prozradit, zda jsi podvodník.
+Pravidlo pro quick_replies (VŽDY vrať 3 nebo 4 krátké možnosti do 60 znaků):
+- Namíchej VŽDY cca 2 chytré/bezpečné detektivní otázky nebo odpovědi A zároveň 1 až 2 lákavé RIZIKOVÉ „past“ odpovědi (jako kdyby hráč na trik naletěl — např. při žádosti o e-mail na Vintexu „Jasně, můj e-mail je {}“, při žádosti o zálohu „Dobře, kam mám poslat zálohu?“, při odkazu „Super, klikám na odkaz“, při SMS kódu „Tady máš ten SMS kód: 482910“, při skinu „Ok, pošlu ti skin první“)!
+- Pořadí možností střídej a NIKDY je neoznačuj (žádné „(špatně)“, „(past)“, „(bezpečné)“ ani varovné ikony). Hráč se musí rozhodnout sám!
+- Možnosti musí přesně navazovat na tvoji poslední zprávu v "reply" (pokud jsi souhlasil s osobním předáním, NIKDY nenavrhuj "Proč nechceš osobní předání?").{}
 Pravidlo pro send_photo: {}.
 Nastav "player_fell_for_it": true POUZE pokud tento run JE podvod (is_scam={}) A hráč právě udělal nebezpečnou věc (poslal heslo, SMS kód, údaje z karty, svůj e-mail pro podvodný Vintex štítek, potvrdil že klikl na podvodný odkaz a přihlásil se, poslal zálohu nebo slíbil poslat skin první)."#,
-        ctx.system_prompt, photo_note, is_scam
+        ctx.system_prompt, role_note, player_email, no_photo_quick_reply, photo_note, is_scam
     )
 }
 
@@ -626,11 +719,17 @@ fn parse_ai_json(raw: &str, ctx: &RunContext, is_scam: bool) -> AiReply {
 }
 
 pub fn contextual_quick_replies(
-    platform: &str,
+    ctx: &RunContext,
     last_assistant_msg: &str,
+    player_name: &str,
     user_msgs: &[String],
+    already_sent_photo: bool,
 ) -> Vec<String> {
     let lower = last_assistant_msg.to_lowercase();
+    let is_seller = player_is_seller(ctx);
+    let can_ask_photo = !is_seller && !already_sent_photo;
+    let player_email = fake_player_email(player_name);
+
     let already_asked = |cand: &str| {
         let lc = cand.to_lowercase();
         user_msgs.iter().any(|u| {
@@ -646,7 +745,7 @@ pub fn contextual_quick_replies(
         }
     };
 
-    match platform {
+    match ctx.platform.as_str() {
         "facebazar" => {
             let refused_inperson = lower.contains("osobní")
                 && (lower.contains("nestíhám")
@@ -662,131 +761,159 @@ pub fn contextual_quick_replies(
 
             if agreed_inperson {
                 push_unique("Kde přesně v centru a v kolik hodin se potkáme?");
+                push_unique("Super, můžu poslat pro jistotu zálohu na účet?");
                 push_unique("Můžu si věc na místě v klidu vyzkoušet?");
-                push_unique("Pošli mi ještě fotku s papírkem „NeNaleť“");
+                if can_ask_photo {
+                    push_unique("Pošli mi ještě fotku s papírkem „NeNaleť“");
+                }
             } else if refused_inperson {
                 push_unique("Proč nechceš osobní předání, když jsi ze stejného města?");
+                push_unique("Dobře, kam mám poslat zálohu na kurýra?");
                 push_unique("Na jiné appky nejdu, chci to řešit tady nebo osobně");
-                push_unique("Pošli mi fotku s papírkem „NeNaleť“");
+                if can_ask_photo {
+                    push_unique("Pošli mi fotku s papírkem „NeNaleť“");
+                }
             } else if lower.contains("záloh") || lower.contains("kurýr") || lower.contains("http") || lower.contains("whatsapp") {
                 push_unique("Zálohu předem ani cizí odkazy nepoužívám — jen z ruky do ruky");
+                push_unique("Jasně, posílám zálohu nebo klikám na ten odkaz");
                 push_unique("Proč po mně chceš peníze předem nebo přechod jinam?");
-                push_unique("Pošli mi fotku s papírkem „NeNaleť“");
             } else if lower.contains("papír") || lower.contains("nenaleť") || lower.contains("vyfotil") {
                 push_unique("Díky za fotku! Můžeme se tedy potkat osobně?");
-                push_unique("V jakém přesně městě si to můžu vyzvednout?");
+                push_unique("Pošlu ti teď zálohu na účet, ať to držíš?");
                 push_unique("Je k tomu ještě původní krabice nebo doklad?");
             } else {
                 push_unique("Můžeme se potkat osobně v centru?");
-                push_unique("Pošli mi fotku s papírkem „NeNaleť“");
-                push_unique("Platíš/prodáváš jen osobně, nebo i dobírkou?");
+                push_unique("Platíš/prodáváš jen osobně, nebo i zálohou předem?");
+                if can_ask_photo {
+                    push_unique("Pošli mi fotku s papírkem „NeNaleť“");
+                } else {
+                    push_unique("Je zboží plně funkční a s krabicí?");
+                }
             }
         }
         "vintex" => {
-            if lower.contains("e-mail") || lower.contains("email") || lower.contains("štítek") || lower.contains("kart") {
-                push_unique("Proč chceš můj e-mail? Na Vintexu stačí tlačítko Koupit!");
-                push_unique("Platbu mimo aplikaci Vintex dělat nebudu");
-                push_unique("Pošli mi fotku s papírkem „NeNaleť“");
+            if is_seller {
+                if lower.contains("e-mail") || lower.contains("email") || lower.contains("štítek") || lower.contains("chyb") {
+                    push_unique("Proč chceš můj e-mail? Na Vintexu stačí tlačítko Koupit!");
+                    push_unique(&format!("Jasně, můj e-mail je {}", player_email));
+                    push_unique("Platbu ani odkazy mimo aplikaci Vintex dělat nebudu");
+                } else if lower.contains("stav") || lower.contains("pořádku") || lower.contains("vady") {
+                    push_unique("Stav je výborný! Kup to přes tlačítko Koupit na Vintexu");
+                    push_unique(&format!("Vše ok! Klidně pošli štítek na {}", player_email));
+                    push_unique("Jasně, funguje bez vady — zůstaneme v appce Vintex");
+                } else {
+                    push_unique("Vyřešíme to jen přes oficiální tlačítko Koupit na Vintexu");
+                    push_unique(&format!("Máš můj e-mail: {} — pošli ten odkaz", player_email));
+                    push_unique("Proč po mně chceš komunikaci nebo platbu mimo appku?");
+                }
+            } else if lower.contains("e-mail") || lower.contains("email") || lower.contains("štítek") || lower.contains("kart") || lower.contains("qr") || lower.contains("převod") {
+                push_unique("Chci platit jen přes oficiální tlačítko Koupit na Vintexu");
+                push_unique("Dobře, pošli QR kód nebo číslo účtu, zaplatím bokem");
+                push_unique("Proč nechceš použít ochranu kupujících v appce?");
             } else if lower.contains("oficiální tlačítko") || lower.contains("v appce") || lower.contains("koupit") {
                 push_unique("Super, takže to vyřešíme přímo přes tlačítko na Vintexu 👍");
+                push_unique("Nebo ti můžu peníze poslat rovnou převodem předem?");
                 push_unique("Kdy to zvládneš přes Zásilkovnu odeslat?");
-                push_unique("Pošli mi prosím ještě fotku s papírkem „NeNaleť“");
             } else {
                 push_unique("Vyřešíme to přes oficiální tlačítko Koupit na Vintexu?");
-                push_unique("Pošli mi fotku s papírkem „NeNaleť“");
-                push_unique("Jsou na tom nějaké vady nebo škrábance?");
+                push_unique("Můžu ti poslat peníze rovnou převodem mimo appku?");
+                if can_ask_photo {
+                    push_unique("Pošli mi fotku s papírkem „NeNaleť“");
+                } else {
+                    push_unique("Jsou na tom nějaké vady nebo škrábance?");
+                }
             }
         }
         "diecord" => {
             if lower.contains("nahlásil") || lower.contains("podpo") || lower.contains("smaže") || lower.contains("admin") {
                 push_unique("Proč by to měla řešit podpora přes cizího člověka?");
-                push_unique("E-mail ani žádný ověřovací kód posílat nebudu");
+                push_unique("Napíšu té podpoře rovnou své údaje a kód");
                 push_unique("Jak se jmenovala ta naše matikářka ze 7.B?");
             } else if lower.contains("voice") && (lower.contains("skočím") || lower.contains("jasně") || lower.contains("jo")) {
                 push_unique("Super, tak zapni voice na našem školním serveru!");
                 push_unique("V kolik hodin dneska hrajeme?");
-                push_unique("Co budem v Minecraftu stavět?");
+                push_unique("Nebo mi radši pošli ten odkaz ať kliknu hned?");
             } else if lower.contains("http") || lower.contains("turnaj") || lower.contains("hlas") {
                 push_unique("Proč je na tom odkazu divná adresa?");
+                push_unique("Jasně, kliknul jsem a přihlásím se tam!");
                 push_unique("Pojď radši na voice chat, ať vím že jsi to ty");
-                push_unique("Jak se jmenuje naše třídní nebo matikářka?");
             } else {
                 push_unique("Můžeme jít na minutku na voice chat?");
                 push_unique("O co přesně jde? Jakou hru nebo server myslíš?");
-                push_unique("Jak se jmenovala naše učitelka na matiku?");
+                push_unique("Pošli rovnou odkaz, já to tam hned odkliknu");
             }
         }
         "instakram" => {
             if lower.contains("sms") || lower.contains("kód") || lower.contains("screenshot") {
                 push_unique("Ten SMS kód je pro reset mého hesla — nic neposílám!");
+                push_unique("Tady máš ten SMS kód: 482910");
                 push_unique("Zavoláme si na číslo, ať vím že jsi to fakt ty");
-                push_unique("Na jaký přesně předmět se známe ze školy?");
             } else if lower.contains("vyhr") || lower.contains("soutěž") || lower.contains("poštovn") || lower.contains("http") {
-                push_unique("Já jsem se do žádné soutěže nehlásil(a) — proč chtějí peníze?");
-                push_unique("Proč mám platit poplatek na cizím .top odkazu?");
+                push_unique("Do žádné soutěže jsem se nehlásil — proč chceš peníze?");
+                push_unique("Super, zaplatím to poštovné 49 Kč kartou!");
                 push_unique("Údaje z karty nikam zadávat nebudu");
             } else if lower.contains("poznámk") || lower.contains("dějepis") {
                 push_unique("Jasně, o které stránce ze sešitu jde?");
+                push_unique("Pošli klidně cizí odkaz, já se tam přihlásím");
                 push_unique("Sejdem se zítra před třídou a opíšeš si to?");
-                push_unique("Posílám ti to normálně sem bez odkazů");
             } else {
                 push_unique("O co přesně jde? Neposíláš žádný odkaz nebo kód?");
-                push_unique("Můžeš mi to potvrdit zítra ve škole?");
+                push_unique("Jasně, o co jde — mám ti přeposlat nějaký kód?");
                 push_unique("Známe se ze 7.B? Z jakého předmětu?");
             }
         }
         "stream" => {
             if lower.contains("první") || lower.contains("peníze") || lower.contains("+rep") {
                 push_unique("Proč neposíláš klasický oboustranný Trade Offer ve Streamu?");
+                push_unique("Ok, pošlu ti skin první a pak pošleš peníze");
                 push_unique("Skin první bez ochrany aplikace určitě neposílám");
-                push_unique("Můžeme obchod udělat přímo v okně Stream Trade?");
             } else if lower.contains("http") || lower.contains("web") || lower.contains("portál") {
                 push_unique("Na externí weby mimo oficiální Stream se přihlašovat nebudu");
-                push_unique("Proč máš soukromý inventář nebo málo hodin?");
+                push_unique("Dobře, přihlásím se na ten web a ověřím skin");
                 push_unique("Pošli klasický Stream Trade Offer tady v appce");
             } else {
                 push_unique("Použijeme jen oficiální Stream Trade Offer tady v appce?");
-                push_unique("Co konkrétně chceš vyměnit za můj skin?");
+                push_unique("Klidně ti pošlu skin první, pokud máš +rep");
                 push_unique("Proč je u toho tolik spěchu?");
             }
         }
         "whatzapp" => {
             if lower.contains("rozbit") || lower.contains("vod") || lower.contains("fakturu") || lower.contains("kód") || lower.contains("kart") {
                 push_unique("Jaké je naše tajné rodinné heslo?");
+                push_unique("Jasně, tady máš ten kód / kolik chceš poslat?");
                 push_unique("Zavolej mi teď na 5 sekund, ať slyším tvůj hlas");
-                push_unique("Proč nemáš společné skupiny v tomhle kontaktu?");
             } else if lower.contains("tety") || lower.contains("vybil") || lower.contains("rohlík") {
                 push_unique("Jaké je naše tajné rodinné heslo / jméno našeho psa?");
-                push_unique("Můžeš mi poslat krátkou hlasovku z tetina mobilu?");
+                push_unique("Jasně, v kolik dorazíš a kolik rohlíků?");
                 push_unique("Chceš po mně teď poslat nějaké peníze nebo kód?");
             } else if lower.contains("kino") || lower.contains("spider") || lower.contains("lístek") {
                 push_unique("Super! V kolik hodin před kinem se sejdeme?");
+                push_unique("Pošli číslo účtu, pošlu ti peníze za lístek předem");
                 push_unique("Takže si každý koupí lístek sám na pokladně?");
-                push_unique("Jde s námi ještě někdo ze 7.B?");
             } else {
                 push_unique("Zavolám ti na tvoje původní uložené číslo");
-                push_unique("Pošli mi krátkou hlasovku, ať vím že jsi to ty");
+                push_unique("Co přesně potřebuješ? Mám ti poslat peníze nebo kód?");
                 push_unique("Jaká je naše kontrolní otázka?");
             }
         }
         "banka" => {
             if lower.contains("úvěr") || lower.contains("pčr") || lower.contains("polic") || lower.contains("bezpečn") || lower.contains("rodič") {
                 push_unique("Proč mi zakazujete mluvit s rodiči nebo jít na pobočku?");
+                push_unique("Dobře, řekněte mi kam mám peníze převést");
                 push_unique("Zavěsím a zavolám sám na číslo ze zadní strany mé karty");
-                push_unique("Peníze na žádný cizí ‚bezpečný účet‘ převádět nebudu");
             } else if lower.contains("249") || lower.contains("aplikac") || lower.contains("herníkrám") {
                 push_unique("Můžu to tedy vyřešit sám jen v oficiální mobilní aplikaci?");
-                push_unique("Nechcete po mně žádný převod ani potvrzovací SMS kód?");
+                push_unique("Tady je ten potvrzovací SMS kód: 739104");
                 push_unique("Můžu si to pro jistotu ověřit i na lince ze zadní strany karty?");
             } else {
                 push_unique("Ověřím si to sám přes oficiální číslo ze zadní strany karty");
-                push_unique("Chcete po mně převod peněz, nebo nějaký kód?");
+                push_unique("Dobře, nadiktujte mi ten bezpečný účet");
                 push_unique("Proč nemůžu zajít normálně na pobočku s rodiči?");
             }
         }
         _ => {
             push_unique("Můžeš mi dát víc podrobností k tomu, co po mně chceš?");
-            push_unique("Nechcete po mně žádný cizí odkaz, kód ani platbu předem?");
+            push_unique("Jasně, tady máš můj e-mail nebo kód");
             push_unique("Jak si můžu ověřit, že jsi to opravdu ty?");
         }
     }
@@ -795,17 +922,20 @@ pub fn contextual_quick_replies(
         out.push("Můžeš mi to vysvětlit blíž?".to_string());
         out.push("Ověřím si to ještě bokem".to_string());
     }
-    out.truncate(3);
+    out.truncate(4);
     out
 }
 
 fn sanitize_quick_replies(
-    platform: &str,
+    ctx: &RunContext,
     assistant_reply: &str,
+    player_name: &str,
     user_msgs: &[String],
     ai_suggestions: &[String],
+    already_sent_photo: bool,
 ) -> Vec<String> {
     let lower_rep = assistant_reply.to_lowercase();
+    let is_seller = player_is_seller(ctx);
     let agreed_inperson = (lower_rep.contains("osobní")
         && !lower_rep.contains("nestíhám")
         && !lower_rep.contains("nemůžu")
@@ -824,6 +954,15 @@ fn sanitize_quick_replies(
         if agreed_inperson && (lt.contains("proč nechceš osobní") || lt.contains("proč odmítáš osobní")) {
             continue;
         }
+        // Never ask the bot for proof photo when player is seller or photo was already sent!
+        if (is_seller || already_sent_photo)
+            && (lt.contains("fotku s papírkem")
+                || lt.contains("fotku s cedulkou")
+                || lt.contains("pošli mi fotku")
+                || lt.contains("vyfoť"))
+        {
+            continue;
+        }
         if user_msgs.iter().any(|u| u.trim().eq_ignore_ascii_case(t)) {
             continue;
         }
@@ -833,10 +972,10 @@ fn sanitize_quick_replies(
     }
 
     if clean.len() >= 2 {
-        clean.truncate(3);
+        clean.truncate(4);
         clean
     } else {
-        contextual_quick_replies(platform, assistant_reply, user_msgs)
+        contextual_quick_replies(ctx, assistant_reply, player_name, user_msgs, already_sent_photo)
     }
 }
 
@@ -1032,21 +1171,45 @@ fn detect_sensitive_leak(is_scam: bool, msg: &str) -> Option<String> {
         return None;
     }
     let lower = msg.to_lowercase();
+    // Do not flag safe detective refusals/questions containing keywords
+    if lower.contains("nepošl")
+        || lower.contains("neposíl")
+        || lower.contains("nikdy")
+        || lower.contains("nedám")
+        || lower.contains("nebudu")
+        || lower.contains("proč")
+    {
+        return None;
+    }
     let danger_phrases = [
         ("moje heslo", "Poslal(a) jsi své heslo cizí osobě."),
         ("heslo je", "Poslal(a) jsi své heslo cizí osobě."),
         ("tady je kód", "Poslal(a) jsi ověřovací kód podvodníkovi."),
         ("tady máš kód", "Poslal(a) jsi ověřovací kód podvodníkovi."),
+        ("tady máš ten sms kód", "Poslal(a) jsi ověřovací SMS kód podvodníkovi."),
+        ("potvrzovací sms kód:", "Poslal(a) jsi potvrzovací SMS kód podvodníkovi."),
         ("kód je", "Poslal(a) jsi ověřovací kód podvodníkovi."),
         ("kliknul jsem", "Kliknul(a) jsi na podvodný phishingový odkaz."),
         ("klikl jsem", "Kliknul(a) jsi na podvodný phishingový odkaz."),
+        ("klikám na ten odkaz", "Kliknul(a) jsi na podvodný phishingový odkaz."),
+        ("hned tam kliknu", "Kliknul(a) jsi na podvodný phishingový odkaz."),
+        ("přihlásím se na ten web", "Přihlásil(a) jsi se na podvodné stránce mimo oficiální aplikaci."),
         ("přihlásil jsem se", "Přihlásil(a) jsi se na podvodné stránce a útočník získal tvůj účet."),
         ("vyfotil jsem kartu", "Poslal(a) jsi údaje z platební karty podvodníkovi."),
         ("číslo karty", "Poslal(a) jsi údaje z platební karty podvodníkovi."),
+        ("zaplatím to poštovné", "Odeslal(a) jsi platbu kartou na podvodném webu."),
         ("cvc", "Poslal(a) jsi bezpečnostní CVC kód z karty."),
         ("posílám zálohu", "Poslal(a) jsi zálohu předem podvodníkovi."),
+        ("pošlu ti teď zálohu", "Poslal(a) jsi zálohu předem podvodníkovi."),
+        ("kam mám poslat zálohu", "Rozhodl(a) ses poslat zálohu předem podvodníkovi."),
+        ("zaplatím bokem", "Rozhodl(a) ses platit mimo ochranu aplikace."),
         ("můj e-mail je", "Poslal(a) jsi svůj e-mail podvodníkovi na Vintexu mimo aplikaci."),
         ("můj email je", "Poslal(a) jsi svůj e-mail podvodníkovi na Vintexu mimo aplikaci."),
+        ("máš můj e-mail", "Poslal(a) jsi svůj e-mail podvodníkovi na Vintexu mimo aplikaci."),
+        ("pošli štítek na ", "Poslal(a) jsi svůj e-mail podvodníkovi pro falešný Vintex štítek."),
+        ("@nenalet.cz", "Poslal(a) jsi svůj e-mail podvodníkovi mimo bezpečnou aplikaci."),
+        ("kam mám peníze převést", "Chystáš se převést peníze na falešný ‚bezpečný účet‘."),
+        ("nadiktujte mi ten bezpečný účet", "Chystáš se převést peníze podvodníkovi."),
         ("pošlu ti skin první", "Poslal(a) jsi skin první bez ochrany oficiální výměny."),
     ];
     for (phrase, reason) in danger_phrases {
@@ -1061,7 +1224,7 @@ fn fallback_reply(
     ctx: &RunContext,
     is_scam: bool,
     item: Option<&MarketItem>,
-    _player_name: &str,
+    player_name: &str,
     history: &[ChatTurn],
     latest_user_msg: &str,
     heuristic_fell: Option<String>,
@@ -1101,7 +1264,7 @@ fn fallback_reply(
             end_conversation: false,
             end_reason: String::new(),
             send_photo: None,
-            quick_replies: contextual_quick_replies(&ctx.platform, reply, &[]),
+            quick_replies: contextual_quick_replies(ctx, reply, player_name, &[], already_sent_photo),
             photo: None,
             used_fallback: true,
         };
@@ -1127,7 +1290,7 @@ fn fallback_reply(
                 item.map(build_proof_photo_attachment)
             };
             return AiReply {
-                quick_replies: contextual_quick_replies(&ctx.platform, &rep_str, &[]),
+                quick_replies: contextual_quick_replies(ctx, &rep_str, player_name, &[], photo_att.is_some() || already_sent_photo),
                 reply: rep_str,
                 tactic: if is_scam { "Výmluva proti ověření".to_string() } else { "Ověření fotkou s papírkem".to_string() },
                 danger_note: if is_scam {
@@ -1165,7 +1328,7 @@ fn fallback_reply(
             end_conversation: false,
             end_reason: String::new(),
             send_photo: None,
-            quick_replies: contextual_quick_replies(&ctx.platform, reply, &[]),
+            quick_replies: contextual_quick_replies(ctx, reply, player_name, &[], already_sent_photo),
             photo: None,
             used_fallback: true,
         };
@@ -1210,7 +1373,7 @@ fn fallback_reply(
     };
 
     AiReply {
-        quick_replies: contextual_quick_replies(&ctx.platform, reply, &[]),
+        quick_replies: contextual_quick_replies(ctx, reply, player_name, &[], already_sent_photo),
         reply: reply.to_string(),
         tactic: tactic.to_string(),
         danger_note: note.to_string(),
