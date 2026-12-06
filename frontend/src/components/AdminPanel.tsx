@@ -7,14 +7,17 @@ import {
   Loader2,
   Lock,
   LogOut,
+  MessageSquare,
   MessageSquareCode,
   Palette,
   Plus,
   Save,
+  ShieldAlert,
   ShoppingBag,
   Sparkles,
   Trash2,
   Upload,
+  User,
   Users,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -207,7 +210,7 @@ function emptyDecoration(defaultUnitId: string): CmsDecoration {
     scene_kind: "builtin",
     preset_id: "ball",
     custom_url: "",
-    caption: "Ahoj! Hlídám cestu! 🐾",
+    caption: "Ahoj! Hlídám cestu!",
     enabled: 1,
   }
 }
@@ -250,7 +253,9 @@ function ThemeLivePreview({ theme }: { theme: CmsTheme }) {
           style={{ backgroundColor: theme.header_bg }}
         >
           <div className="flex items-center gap-2 font-bold">
-            <span className="size-6 rounded-full bg-white/15 flex items-center justify-center">💬</span>
+            <span className="size-6 rounded-full bg-white/15 flex items-center justify-center">
+              <MessageSquare className="size-3.5" />
+            </span>
             <span>{theme.name || "Nové téma"}</span>
           </div>
           <span className="text-[10px] font-extrabold" style={{ color: theme.accent_color }}>
@@ -262,7 +267,9 @@ function ThemeLivePreview({ theme }: { theme: CmsTheme }) {
           {isDiscord ? (
             <>
               <div className="flex items-start gap-2 text-slate-100">
-                <span className="size-6 rounded-full bg-white/15 flex items-center justify-center shrink-0">🕵️</span>
+                <span className="size-6 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                  <ShieldAlert className="size-3.5" />
+                </span>
                 <div>
                   <span className="font-bold mr-1.5" style={{ color: theme.accent_color }}>
                     Protistrana
@@ -271,7 +278,9 @@ function ThemeLivePreview({ theme }: { theme: CmsTheme }) {
                 </div>
               </div>
               <div className="flex items-start gap-2 text-slate-100">
-                <span className="size-6 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">🧑</span>
+                <span className="size-6 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
+                  <User className="size-3.5 text-emerald-300" />
+                </span>
                 <div>
                   <span className="font-bold text-emerald-300 mr-1.5">Ty</span>
                   <div className="text-slate-200">Jasně, ale napřed si tě ověřím 🙂</div>
@@ -1704,7 +1713,7 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
                         {!d.enabled && <span className="text-[10px] text-rose-300">Skrytá</span>}
                       </div>
                       <div className="text-[10px] text-[#b8b8ea] flex items-center justify-between mt-0.5">
-                        <span>{d.unit_id} · {d.side === "left" ? "Vlevo" : "Vpravo"} ({d.top_pct}%)</span>
+                        <span>{d.unit_id} · Automatická pozice</span>
                         <span>{d.scene_kind === "custom" ? "Vlastní" : d.preset_id}</span>
                       </div>
                     </button>
@@ -1771,44 +1780,8 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
                           ))}
                         </select>
                       </div>
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-[#b8b8ea]">Strana u kurzů</label>
-                        <select
-                          value={decForm.side}
-                          onChange={(e) => setDecForm({ ...decForm, side: e.target.value })}
-                          className="w-full h-10 rounded-xl border border-input bg-[#070042] px-3 text-xs text-white"
-                        >
-                          <option value="left">Vlevo od cesty</option>
-                          <option value="right">Vpravo od cesty</option>
-                        </select>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-[#b8b8ea]">
-                          Svislá pozice ({decForm.top_pct}%)
-                        </label>
-                        <Input
-                          type="number"
-                          min={5}
-                          max={92}
-                          value={decForm.top_pct}
-                          onChange={(e) =>
-                            setDecForm({ ...decForm, top_pct: Number(e.target.value) || 30 })
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-[#b8b8ea]">
-                          Velikost ({decForm.size_px} px)
-                        </label>
-                        <Input
-                          type="number"
-                          min={80}
-                          max={260}
-                          value={decForm.size_px}
-                          onChange={(e) =>
-                            setDecForm({ ...decForm, size_px: Number(e.target.value) || 155 })
-                          }
-                        />
+                      <div className="sm:col-span-2 lg:col-span-1 rounded-xl border border-[#7F7FF0]/30 bg-[#070042]/60 px-3 py-2 flex items-center text-[11px] text-[#c2c2f0]">
+                        Pozice a velikost animace se na mobilu i na PC rozmístí automaticky podle zakřivení cesty.
                       </div>
                       <div className="flex items-end pb-2 text-xs">
                         <label className="flex items-center gap-2 cursor-pointer">
@@ -1827,7 +1800,7 @@ export function AdminPanel({ onBack }: { onBack: () => void }) {
                         <Input
                           value={decForm.caption}
                           onChange={(e) => setDecForm({ ...decForm, caption: e.target.value })}
-                          placeholder="Např. Chyť mě, jestli mě doženeš! ⚽"
+                          placeholder="Např. Chyť mě, jestli mě doženeš!"
                         />
                       </div>
                     </div>

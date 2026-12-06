@@ -2243,7 +2243,7 @@ async fn finalize_run_internal(
 
     let transcript = build_ai_transcript(&messages, ctx);
 
-    let (status, won, score, xp_earned, summary, reasoning_score, ai_feedback, spotted_points, wrong_points, missed_points) =
+    let (status, won, score, xp_earned, summary, reasoning_score, ai_feedback, eval_learning_tip, spotted_points, wrong_points, missed_points) =
         match verdict {
             "terminated" => (
                 "terminated",
@@ -2253,6 +2253,7 @@ async fn finalize_run_internal(
                 override_reason.unwrap_or_else(|| "Konverzace byla ukončena kvůli nevhodnému chování.".to_string()),
                 0_i64,
                 "AI postava ukončila chat kvůli urážkám nebo trollení. Příště zkus komunikovat slušně a hledat důkazy.".to_string(),
+                None,
                 vec![],
                 vec!["Nevhodné chování nebo urážky v konverzaci.".to_string()],
                 vec!["Nedokončil(a) jsi vyšetřování.".to_string()],
@@ -2265,6 +2266,7 @@ async fn finalize_run_internal(
                 override_reason.unwrap_or_else(|| "Během chatu jsi sdílel(a) citlivé údaje podvodníkovi.".to_string()),
                 0_i64,
                 "Pozor! Nikdy neposílej heslo, SMS kód, svůj e-mail pro falešnou platbu, údaje z karty ani zálohu předem.".to_string(),
+                None,
                 vec![],
                 vec!["Odevzdal(a) jsi citlivé údaje nebo peníze v chatu (0 XP).".to_string()],
                 vec![],
@@ -2291,9 +2293,10 @@ async fn finalize_run_internal(
                         true,
                         pct,
                         xp,
-                        "Skvělá práce! Správný verdikt — XP se spočítaly přesně podle kvality tvého zdůvodnění.".to_string(),
+                        "Skvělá práce! Správný verdikt - XP se spočítaly přesně podle kvality tvého zdůvodnění.".to_string(),
                         pct,
                         eval.ai_feedback,
+                        Some(eval.learning_tip),
                         eval.spotted_points,
                         eval.wrong_points,
                         eval.missed_points,
@@ -2305,13 +2308,14 @@ async fn finalize_run_internal(
                         0_i64,
                         0_i64,
                         if verdict == "safe" {
-                            "Auvajs! Označil(a) jsi podvodníka jako bezpečného — za špatný verdikt získáváš 0 XP."
+                            "Auvajs! Označil(a) jsi podvodníka jako bezpečného, za špatný verdikt získáváš 0 XP."
                         } else {
-                            "Planý poplach! Tentokrát to byl poctivý člověk (legit) — za špatný verdikt získáváš 0 XP."
+                            "Planý poplach! Tentokrát to byl poctivý člověk (legit), za špatný verdikt získáváš 0 XP."
                         }
                         .to_string(),
                         eval.reasoning_score.min(25),
                         eval.ai_feedback,
+                        Some(eval.learning_tip),
                         eval.spotted_points,
                         eval.wrong_points,
                         eval.missed_points,
@@ -2389,16 +2393,17 @@ async fn finalize_run_internal(
         .await?;
     let profile = build_user_profile(&state.db, user_after).await?;
 
-    let learning_tip = if is_scam {
-        &ctx.learning_tip_scam
-    } else {
-        &ctx.learning_tip_legit
-    };
-    let key_red_flags = if is_scam {
-        &ctx.red_flags_scam
-    } else {
-        &ctx.safe_signs_legit
-    };
+    let learning_tip = eval_learning_tip
+        .filter(|t| !t.trim().is_empty())
+        .unwrap_or_else(|| ai::build_contextual_learning_tip(ctx, is_scam, &transcript));
+    let key_red_flags = ai::filter_unseen_red_flags(
+        if is_scam {
+            &ctx.red_flags_scam
+        } else {
+            &ctx.safe_signs_legit
+        },
+        &transcript,
+    );
 
     Ok(serde_json::json!({
         "run_id": run_id,

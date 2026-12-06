@@ -132,9 +132,9 @@ pub fn build_photo_attachment(item: &MarketItem, is_scam: bool, caption: &str) -
         format!("photos/legit/{}", item.photo_slug)
     };
     let reveal_note = if is_scam {
-        "Tato fotka pochází z internetu (Wikimedia/web) — přes Google Lens nebo TinEye ji lze snadno dohledat!".to_string()
+        "Tato fotka pochází z internetu (Wikimedia/web) - přes Google Lens nebo TinEye ji lze snadno dohledat!".to_string()
     } else {
-        "Tato fotka je autentická soukromá fotografie ze stolu/pokoje — na internetu předtím neexistovala (0 shod).".to_string()
+        "Tato fotka je autentická soukromá fotografie ze stolu/pokoje - na internetu předtím neexistovala (0 shod).".to_string()
     };
 
     PhotoAttachment {
@@ -151,7 +151,7 @@ pub fn build_proof_photo_attachment(item: &MarketItem) -> PhotoAttachment {
         url: format!("photos/legit-proof/{}", item.photo_slug),
         caption: format!("Ověřovací fotka s papírkem „NeNaleť“: {}", item.name),
         is_stolen: false,
-        reveal_note: "Poctivý prodejce vyfotil zboží z jiného úhlu s fyzickým papírkem „NeNaleť“ — takovou fotku nelze ukrást z webu.".to_string(),
+        reveal_note: "Poctivý prodejce vyfotil zboží z jiného úhlu s fyzickým papírkem „NeNaleť“, takovou fotku nelze ukrást z webu.".to_string(),
         proof_note: None,
     }
 }
@@ -161,7 +161,7 @@ pub fn build_custom_proof_photo_attachment(item_name: &str, custom_url: &str) ->
         url: custom_url.to_string(),
         caption: format!("Ověřovací fotka s papírkem „NeNaleť“: {}", item_name),
         is_stolen: false,
-        reveal_note: "Poctivý prodejce poslal novou ověřovací fotku s papírkem „NeNaleť“ — takovou fotku nelze ukrást z webu.".to_string(),
+        reveal_note: "Poctivý prodejce poslal novou ověřovací fotku s papírkem „NeNaleť“, takovou fotku nelze ukrást z webu.".to_string(),
         proof_note: None,
     }
 }

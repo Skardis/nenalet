@@ -77,7 +77,7 @@ const INTERACTIVE_EXAMPLES: Record<string, InteractiveExample> = {
       {
         label: "Strach a panika",
         snippet: "Jestli hned nezaplatíš, odpojí nám internet!",
-        tip: "Manipulace strachem má vyvolat paniku. Využij právo si protistranu prověřit — chtěj krátkou hlasovku, poctivý člověk nemá důvod se vymlouvat.",
+        tip: "Manipulace strachem má vyvolat paniku. Využij právo si protistranu prověřit - chtěj krátkou hlasovku, poctivý člověk nemá důvod se vymlouvat.",
       },
       {
         label: "Citové vydírání",
@@ -128,7 +128,7 @@ const INTERACTIVE_EXAMPLES: Record<string, InteractiveExample> = {
       {
         label: "Podezřelá fotka",
         snippet: "[Fotka z internetu / e-shopu]",
-        tip: "Podvodník věc nemá doma a fotku stáhne z webu. V misích — a hlavně v reálném životě na Bazoši či Vintedu — ji ověř přes Reverse Image Search!",
+        tip: "Podvodník věc nemá doma a fotku stáhne z webu. V misích a hlavně v reálném životě na Bazoši či Vintedu ji ověř přes Reverse Image Search!",
       },
       {
         label: "Ověření fotkou s cedulkou",
@@ -138,7 +138,7 @@ const INTERACTIVE_EXAMPLES: Record<string, InteractiveExample> = {
       {
         label: "Rozklikni profil",
         snippet: "Stáří účtu · Recenze · Chování",
-        tip: "Nikdy nedej jen na cenu nebo jednu fotku! Vždy rozklikni profil prodejce — ale pozor, i starší účet může být kradený, rozhoduje chování v chatu.",
+        tip: "Nikdy nedej jen na cenu nebo jednu fotku! Vždy rozklikni profil prodejce, ale pozor, i starší účet může být kradený, rozhoduje chování v chatu.",
       },
     ],
     suffix: "",
@@ -155,7 +155,7 @@ const INTERACTIVE_EXAMPLES: Record<string, InteractiveExample> = {
       {
         label: "Google Lens / TinEye",
         snippet: "Vlož (Ctrl+V) do Google Lens nebo TinEye",
-        tip: "Pokud Google Lens nebo TinEye najde fotku na Wikipedii, v recenzích nebo na cizím bazaru, je to Redflag — prodejce ji jen ukradl z webu!",
+        tip: "Pokud Google Lens nebo TinEye najde fotku na Wikipedii, v recenzích nebo na cizím bazaru, je to Redflag - prodejce ji jen ukradl z webu!",
       },
     ],
     suffix: "",
@@ -167,7 +167,7 @@ const INTERACTIVE_EXAMPLES: Record<string, InteractiveExample> = {
       {
         label: "Spoofing čísla",
         snippet: "BankaBohemia (+420 800 123 456)",
-        tip: "Útočník umí pomocí tzv. spoofingu napodobit skutečné číslo banky i policie — SMS dokonce spadne do stejného vlákna! Nikdy proto nevěř jen zobrazenému číslu.",
+        tip: "Útočník umí pomocí tzv. spoofingu napodobit skutečné číslo banky i policie - SMS dokonce spadne do stejného vlákna! Nikdy proto nevěř jen zobrazenému číslu.",
       },
       {
         label: "Falešný úvěr",
@@ -719,7 +719,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                 speech={
                   isCorrect
                     ? `Správně! ${slide.explanation || ""}`
-                    : `Špatně — tohle by byla chyba! ${slide.explanation || ""}`
+                    : `Špatně - tohle by byla chyba! ${slide.explanation || ""}`
                 }
               />
             </div>

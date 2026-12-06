@@ -9,11 +9,11 @@ interface TermDef {
 const GLOSSARY_TERMS: TermDef[] = [
   {
     pattern: /Reverse Image Search/gi,
-    meaning: "Zpětné vyhledávání obrázků — nástroj, který najde, jestli se fotka už někdy objevila na internetu.",
+    meaning: "Zpětné vyhledávání obrázků - nástroj, který najde, jestli se fotka už někdy objevila na internetu.",
   },
   {
     pattern: /Spoofing\w*/gi,
-    meaning: "Podvržení telefonního čísla nebo odesílatele SMS — na displeji může svítit pravé číslo banky nebo policie, i když volá podvodník.",
+    meaning: "Podvržení telefonního čísla nebo odesílatele SMS - na displeji může svítit pravé číslo banky nebo policie, i když volá podvodník.",
   },
   {
     pattern: /Typosquatting/gi,
@@ -21,7 +21,7 @@ const GLOSSARY_TERMS: TermDef[] = [
   },
   {
     pattern: /Google Lens/gi,
-    meaning: "Vyhledávač obrázků od Googlu (lens.google.com) — vložíš fotku přes Ctrl+V a ukáže její původ.",
+    meaning: "Vyhledávač obrázků od Googlu (lens.google.com) - vložíš fotku přes Ctrl+V a ukáže její původ.",
   },
   {
     pattern: /TinEye/gi,
@@ -53,15 +53,15 @@ const GLOSSARY_TERMS: TermDef[] = [
   },
   {
     pattern: /\bFOMO\b/g,
-    meaning: "Strach, že něco promeškáš („Fear Of Missing Out“) — proto na tebe podvodník spěchá.",
+    meaning: "Strach, že něco promeškáš („Fear Of Missing Out“) - proto na tebe podvodník spěchá.",
   },
   {
     pattern: /\bLegit\b/gi,
-    meaning: "Pravý, poctivý a bezpečný — opak podvodu.",
+    meaning: "Pravý, poctivý a bezpečný - opak podvodu.",
   },
   {
     pattern: /\+rep\b/gi,
-    meaning: "Komentář „dobrá reputace“ na herním profilu — podvodníci si je často píšou sami z falešných účtů.",
+    meaning: "Komentář „dobrá reputace“ na herním profilu - podvodníci si je často píšou sami z falešných účtů.",
   },
 ]
 

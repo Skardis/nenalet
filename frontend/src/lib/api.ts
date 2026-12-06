@@ -289,7 +289,7 @@ export const DEFAULT_MAP_DECORATIONS: CmsDecoration[] = [
     scene_kind: "builtin",
     preset_id: "ball",
     custom_url: "",
-    caption: "Chyť mě, jestli mě doženeš! ⚽",
+    caption: "Chyť mě, jestli mě doženeš!",
     enabled: 1,
   },
   {
@@ -302,7 +302,7 @@ export const DEFAULT_MAP_DECORATIONS: CmsDecoration[] = [
     scene_kind: "builtin",
     preset_id: "book",
     custom_url: "",
-    caption: "Studuju triky podvodníků 📖",
+    caption: "Studuju triky podvodníků",
     enabled: 1,
   },
   {
@@ -315,7 +315,7 @@ export const DEFAULT_MAP_DECORATIONS: CmsDecoration[] = [
     scene_kind: "builtin",
     preset_id: "sleep",
     custom_url: "",
-    caption: "Zzz... hlídám i ve spánku 😴",
+    caption: "Zzz... hlídám i ve spánku",
     enabled: 1,
   },
   {
@@ -328,7 +328,7 @@ export const DEFAULT_MAP_DECORATIONS: CmsDecoration[] = [
     scene_kind: "builtin",
     preset_id: "detective",
     custom_url: "",
-    caption: "Prověřuju každou stopu! 🔍",
+    caption: "Prověřuju každou stopu!",
     enabled: 1,
   },
   {
@@ -341,7 +341,7 @@ export const DEFAULT_MAP_DECORATIONS: CmsDecoration[] = [
     scene_kind: "builtin",
     preset_id: "shield",
     custom_url: "",
-    caption: "Podvržené číslo neprojde! 🛡️",
+    caption: "Podvržené číslo neprojde!",
     enabled: 1,
   },
 ]

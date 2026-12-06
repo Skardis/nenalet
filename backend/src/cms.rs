@@ -166,7 +166,7 @@ pub async fn seed_cms_defaults(pool: &AnyPool) -> Result<(), sqlx::Error> {
             "unit-2",
             2_i64,
             "Sekce 2: Platformy v praxi",
-            "Každý chat může být legit i podvod — svůj verdikt musíš obhájit před AI soudcem!",
+            "Každý chat může být legit i podvod - svůj verdikt musíš obhájit před AI soudcem!",
             "emerald",
         ),
         (
@@ -370,7 +370,7 @@ pub async fn seed_cms_defaults(pool: &AnyPool) -> Result<(), sqlx::Error> {
                 185_i64,
                 "builtin",
                 "ball",
-                "Chyť mě, jestli mě doženeš! ⚽",
+                "Chyť mě, jestli mě doženeš!",
             ),
             (
                 "dec-u1-book",
@@ -381,7 +381,7 @@ pub async fn seed_cms_defaults(pool: &AnyPool) -> Result<(), sqlx::Error> {
                 185_i64,
                 "builtin",
                 "book",
-                "Studuju triky podvodníků 📖",
+                "Studuju triky podvodníků",
             ),
             (
                 "dec-u2-sleep",
@@ -392,7 +392,7 @@ pub async fn seed_cms_defaults(pool: &AnyPool) -> Result<(), sqlx::Error> {
                 185_i64,
                 "builtin",
                 "sleep",
-                "Zzz... hlídám i ve spánku 😴",
+                "Zzz... hlídám i ve spánku",
             ),
             (
                 "dec-u2-detective",
@@ -403,7 +403,7 @@ pub async fn seed_cms_defaults(pool: &AnyPool) -> Result<(), sqlx::Error> {
                 185_i64,
                 "builtin",
                 "detective",
-                "Prověřuju každou stopu! 🔍",
+                "Prověřuju každou stopu!",
             ),
             (
                 "dec-u3-shield",
@@ -414,7 +414,7 @@ pub async fn seed_cms_defaults(pool: &AnyPool) -> Result<(), sqlx::Error> {
                 185_i64,
                 "builtin",
                 "shield",
-                "Podvržené číslo neprojde! 🛡️",
+                "Podvržené číslo neprojde!",
             ),
         ];
         for (id, unit_id, title, side, top_pct, size_px, scene_kind, preset_id, caption) in default_decorations {
@@ -661,7 +661,7 @@ pub async fn build_cms_run_context(
         match prof_variant {
             0 => ("Účet založen před 6 dny", "0 recenzí", "Nový účet bez historie."),
             1 => ("Účet založen před 3 týdny", "★ 5.0 (2 recenze)", "Velmi malý počet recenzí."),
-            _ => ("Člen od 2024", "★ 4.7 (10 recenzí)", "Profil má střední počet recenzí — sleduj chování v chatu!"),
+            _ => ("Člen od 2024", "★ 4.7 (10 recenzí)", "Profil má střední počet recenzí - sleduj chování v chatu!"),
         }
     } else {
         match prof_variant {

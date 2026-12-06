@@ -4,13 +4,13 @@ import { useEquippedAicekSkin, type AicekSkinId } from "@/lib/aicekSkins"
 import { resolveMediaUrl, type CmsDecoration } from "@/lib/api"
 
 export const BUILTIN_SCENE_PRESETS = [
-  { id: "ball", label: "Celé tělo · Hraje si s míčkem ⚽" },
-  { id: "sleep", label: "Celé tělo · Spinká (Z Z oči) 😴" },
-  { id: "sleep_improved", label: "Celé tělo · Spinká vylepšené 😴✨" },
-  { id: "book", label: "Celé tělo · Čte příručku 📖" },
-  { id: "detective", label: "Celé tělo · Detektiv s lupou 🔍" },
-  { id: "shield", label: "Celé tělo · Štít proti spoofingu 🛡️" },
-  { id: "chase", label: "Celé tělo · Honí svůj ocas 🌀" },
+  { id: "ball", label: "Celé tělo · Hraje si s míčkem" },
+  { id: "sleep", label: "Celé tělo · Spinká (Z Z oči)" },
+  { id: "sleep_improved", label: "Celé tělo · Spinká vylepšené" },
+  { id: "book", label: "Celé tělo · Čte příručku" },
+  { id: "detective", label: "Celé tělo · Detektiv s lupou" },
+  { id: "shield", label: "Celé tělo · Štít proti spoofingu" },
+  { id: "chase", label: "Celé tělo · Honí svůj ocas" },
 ] as const
 
 interface Props {

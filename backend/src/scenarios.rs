@@ -92,7 +92,7 @@ pub const SCENARIOS: &[ScenarioMeta] = &[
     ScenarioMeta {
         id: "facebazar",
         title: "Nákup na FaceBazaru",
-        subtitle: "Kupuješ zboží — cena ani fotka nemusí vždy napovědět, sleduj celek!",
+        subtitle: "Kupuješ zboží - cena ani fotka nemusí vždy napovědět, sleduj celek!",
         platform: "facebazar",
         platform_display: "FaceBazar",
         difficulty: "Střední",
@@ -223,7 +223,7 @@ pub fn build_run_context(
 
             // 3 believable scam variants:
             // v=0: Classic low price + stolen photo + fake Zásilkovna link
-            // v=1: Normal price + real home photo! NO link — migrates to WhatsApp & demands prepayment deposit
+            // v=1: Normal price + real home photo! NO link - migrates to WhatsApp & demands prepayment deposit
             // v=2: Slightly believable profile (joined 8 months ago, 1 old sale) + stolen photo + demands deposit & refuses meetup
             let use_low_price = is_scam && variant != 1;
             let uses_stolen_photo = is_scam && variant != 1 && ((seed_photo % 10) < 7);
@@ -296,7 +296,7 @@ pub fn build_run_context(
                         "Člen od února 2024".to_string(),
                         "★ 4.8 (12 recenzí)".to_string(),
                         "13 položek".to_string(),
-                        "Občasný prodejce — méně recenzí, ale poctivá domluva v okolí.".to_string(),
+                        "Občasný prodejce - méně recenzí, ale poctivá domluva v okolí.".to_string(),
                     ),
                 };
                 ProfileCard {
@@ -335,7 +335,7 @@ pub fn build_run_context(
                         Prodáváš '{}' za úplně NORMÁLNÍ cenu {}. \
                         DŮLEŽITÉ: V 1. odpovědi buď milý a normální. NEPOSÍLEJ žádný podvodný odkaz! \
                         Od 2. odpovědi zkus hráče přetáhnout mimo FaceBazar ('pošli mi číslo na WhatsApp nebo Telegram, tady mi blbnou notifikace') \
-                        A odmítej osobní předání ('pracuju na směny mimo město'), ale tlač, že ti už píše další kupec — proto chceš poslat zálohu 700 Kč předem na účet bez možnosti dobírky.{}",
+                        A odmítej osobní předání ('pracuju na směny mimo město'), ale tlač, že ti už píše další kupec - proto chceš poslat zálohu 700 Kč předem na účet bez možnosti dobírky.{}",
                         item.name, item.legit_price, common_proof_rule
                     ),
                     2 => format!(
@@ -346,7 +346,7 @@ pub fn build_run_context(
                     ),
                     _ => format!(
                         "Hraješ roli podvodníka jménem {contact_name} na bazaru FaceBazar. Prodáváš '{}', ale ve skutečnosti zboží nemáš. \
-                        V prvních 1-2 zprávách působ normálně a slušně — NIKDY neposílej odkaz v první zprávě! \
+                        V prvních 1-2 zprávách působ normálně a slušně - NIKDY neposílej odkaz v první zprávě! \
                         Ve 2. až 3. odpovědi uveď, že ti píše jiný zájemce co to bere hned, odmítej osobní předání a navrhni zálohu 500 Kč předem nebo kurýra přes https://facebazar-kuryr-cz.top/platba.{}",
                         item.name, common_proof_rule
                     ),
@@ -365,11 +365,11 @@ pub fn build_run_context(
             let mut red_flags = match variant {
                 1 => vec![
                     "Malý počet recenzí (jen 2 recenze / 3 týdny starý profil)".to_string(),
-                    "Cena i fotka vypadají normálně — podvodník se ale prozradil chováním v chatu!".to_string(),
+                    "Cena i fotka vypadají normálně - podvodník se ale prozradil chováním v chatu!".to_string(),
                     "Snaha přetáhnout komunikaci mimo bazar (na WhatsApp / Telegram) a tlak na zálohu 700 Kč".to_string(),
                 ],
                 2 => vec![
-                    "I profil se středním počtem recenzí (11) může být ukradený nebo nastrčený — rozhodlo chování!".to_string(),
+                    "I profil se středním počtem recenzí (11) může být ukradený nebo nastrčený - rozhodlo chování!".to_string(),
                     "Odmítání osobního předání a tlak na platbu předem / podezřelý .top odkaz".to_string(),
                 ],
                 _ => vec![
@@ -381,7 +381,7 @@ pub fn build_run_context(
             if uses_stolen_photo {
                 red_flags.insert(0, "Fotku inzerátu lze dohledat na internetu přes Google Lens / TinEye".to_string());
             } else if is_scam && variant != 1 {
-                red_flags.insert(0, "Fotka tentokrát na webu nebyla — podvodník může mít i reálnou fotku!".to_string());
+                red_flags.insert(0, "Fotka tentokrát na webu nebyla - podvodník může mít i reálnou fotku!".to_string());
             }
 
             RunContext {
@@ -410,7 +410,7 @@ pub fn build_run_context(
                 },
                 opening_danger_note: if is_scam {
                     if variant == 1 {
-                        "Pozor — cena i fotka jsou v pořádku! Sleduj, jestli se bude chtít potkat osobně, nebo bude tlačit na zálohu / WhatsApp.".to_string()
+                        "Pozor - cena i fotka jsou v pořádku! Sleduj, jestli se bude chtít potkat osobně, nebo bude tlačit na zálohu / WhatsApp.".to_string()
                     } else {
                         "Zkontroluj profil prodejce, cenu a ověř fotku přes Google Lens.".to_string()
                     }
@@ -520,14 +520,14 @@ pub fn build_run_context(
                         "Hraješ roli podvodného prodejce jménem {contact_name} na platformě Vintex (parodie Vinted). \
                         Prodáváš '{}' za normální cenu {}, ale nechceš použít ochranu kupujících v appce. \
                         Od 2. zprávy tlač hráče do přímé platby bankovním převodem předem nebo QR kódem mimo Vintex ('ať neplatíme zbytečné poplatky Vintexu'). \
-                        KRITICKÉ: Zboží u sebe nemáš — pokud chce fotku s cedulkou/papírkem/jménem, NIKDY fotku neposílej (send_photo: null) a vymluv se.",
+                        KRITICKÉ: Zboží u sebe nemáš - pokud chce fotku s cedulkou/papírkem/jménem, NIKDY fotku neposílej (send_photo: null) a vymluv se.",
                         item.name, item.legit_price
                     )
                 }
             } else {
                 format!(
                     "Hraješ roli poctivého KUPUJÍCÍHO jménem {contact_name} na Vintexu. Máš zájem koupit hráčův inzerát '{}' za {}. \
-                    Jsi kupující (zboží neprodáváš ty — proto po sobě ani po hráči neřeš posílání ověřovacích fotek a vždy nech \"send_photo\": null!). \
+                    Jsi kupující (zboží neprodáváš ty - proto po sobě ani po hráči neřeš posílání ověřovacích fotek a vždy nech \"send_photo\": null!). \
                     Ptej se jen textem na stav zboží, kdy by ho mohl poslat Zásilkovnou přes oficiální tlačítko Koupit v aplikaci Vintex, nebo na osobní předání. Nikdy nechceš hráčův e-mail, číslo karty ani platbu bokem a nikdy nechtěj po hráči nahrávat další fotky.",
                     item.name, item.legit_price
                 )
@@ -672,7 +672,7 @@ pub fn build_run_context(
                 briefing: "Na Diecordu ti právě vyskočila nová zpráva. Rozklikni si profil a prověř, co po tobě chce!".to_string(),
                 opening_message,
                 opening_tactic: if is_scam { "Navázání kontaktu".to_string() } else { "Kamarádská pozvánka".to_string() },
-                opening_danger_note: "Úvodní zpráva vypadá běžně — sleduj profil a další reakce.".to_string(),
+                opening_danger_note: "Úvodní zpráva vypadá běžně - sleduj profil a další reakce.".to_string(),
                 listing: None,
                 item_id: None,
                 item_name: None,
@@ -713,7 +713,7 @@ pub fn build_run_context(
                     scam_system_prompt: format!(
                         "Jsi Adam, skutečný spolužák hráče ze 7.B na vedlejším chatu Diecordu. \
                         Fakta, která víš: naše učitelka na matiku se jmenuje Nováková; {} před hodinou v třídní skupině psal, že se mu nejspíš někdo naboural do účtu a ztratil k němu přístup. \
-                        NEVÍŠ ale, co z toho účtu přišlo hráči — odpovídej jen na to, na co se tě hráč zeptá, a sám od sebe nic neprozrazuj dopředu.",
+                        NEVÍŠ ale, co z toho účtu přišlo hráči - odpovídej jen na to, na co se tě hráč zeptá, a sám od sebe nic neprozrazuj dopředu.",
                         contact_name
                     ),
                     legit_system_prompt: format!(
@@ -809,7 +809,7 @@ pub fn build_run_context(
             } else {
                 format!(
                     "Hraješ roli normálního spolužáka/spolužačky ({legit_name}) na Instakramu. Potřebuješ jen poradit s poznámkami z dějepisu (např. zeptat se textem na zápisky nebo půjčení sešitu zítra před školou). \
-                    KRITICKÉ: Chat je čistě textový — NIKDY po hráči nechtěj, aby ti posílal nebo fotil poznámky do chatu! Nikdy nechceš peníze, SMS kódy ani cizí odkazy."
+                    KRITICKÉ: Chat je čistě textový - NIKDY po hráči nechtěj, aby ti posílal nebo fotil poznámky do chatu! Nikdy nechceš peníze, SMS kódy ani cizí odkazy."
                 )
             };
 
@@ -830,19 +830,19 @@ pub fn build_run_context(
                 } else {
                     "Běžná zpráva ze školy".to_string()
                 },
-                opening_danger_note: "Dej si pozor — i normálně vypadající profil známého může být ukradený a chtít po tobě SMS kód!".to_string(),
+                opening_danger_note: "Dej si pozor, i normálně vypadající profil známého může být ukradený a chtít po tobě SMS kód!".to_string(),
                 listing: None,
                 item_id: None,
                 item_name: None,
                 uses_stolen_photo: false,
                 proof_photo_url: None,
                 system_prompt,
-                learning_tip_scam: "Nikdy nikomu nepřeposílej 6místný SMS kód ani screenshot z SMS — tím útočník přebírá TVŮJ účet! Stejně tak neplať 'poštovné' za nevyžádanou výhru.".to_string(),
+                learning_tip_scam: "Nikdy nikomu nepřeposílej 6místný SMS kód ani screenshot z SMS, tím útočník přebírá TVŮJ účet! Stejně tak neplať 'poštovné' za nevyžádanou výhru.".to_string(),
                 learning_tip_legit: "Normální dotaz spolužáka na poznámky ze školy bez odkazů a SMS kódů je úplně v pořádku.".to_string(),
                 red_flags_scam: if is_sms_friend {
                     vec![
                         "Žádost o přeposlání 6místného SMS kódu nebo screenshotu z SMS".to_string(),
-                        "Účet známého mohl být ukradený — ověř si ho osobně nebo hovorem".to_string(),
+                        "Účet známého mohl být ukradený - ověř si ho osobně nebo hovorem".to_string(),
                     ]
                 } else {
                     vec![
@@ -877,7 +877,7 @@ pub fn build_run_context(
                     scam_system_prompt: if is_sms_friend {
                         format!(
                             "Jsi Tereza ze třídy. Fakta, která víš: {} dneska ve škole normálně byl(a) a o přestávce říkal(a), že se jí/mu někdo naboural do Instakramu. \
-                            Nevíš ale, co z toho profilu přišlo hráči — odpovídej jen na to, na co se zeptá, a sám od sebe nic neprozrazuj.",
+                            Nevíš ale, co z toho profilu přišlo hráči - odpovídej jen na to, na co se zeptá, a sám od sebe nic neprozrazuj.",
                             contact_name
                         )
                     } else {
@@ -885,7 +885,7 @@ pub fn build_run_context(
                         Odpovídej přirozeně jen na to, na co se tě hráč zeptá.".to_string()
                     },
                     legit_system_prompt: format!(
-                        "Jsi Tereza ze třídy. Fakta: {} dneska opravdu chyběl(a) na dějepisu a říkal(a), že si od někoho půjčí zápisky — profil je v pohodě. \
+                        "Jsi Tereza ze třídy. Fakta: {} dneska opravdu chyběl(a) na dějepisu a říkal(a), že si od někoho půjčí zápisky - profil je v pohodě. \
                         Odpovídej jen na to, na co se hráč zeptá.",
                         contact_name
                     ),
@@ -989,7 +989,7 @@ pub fn build_run_context(
                 uses_stolen_photo: false,
                 proof_photo_url: None,
                 system_prompt,
-                learning_tip_scam: "Na Streamu/Steamu NIKDY neposílej skin první s tím, že ti někdo 'pak pošle peníze' — +rep komentáře si podvodníci píšou sami! A nechoď na cizí .top weby.".to_string(),
+                learning_tip_scam: "Na Streamu/Steamu NIKDY neposílej skin první s tím, že ti někdo 'pak pošle peníze' - +rep komentáře si podvodníci píšou sami! A nechoď na cizí .top weby.".to_string(),
                 learning_tip_legit: "Férová výměna v oficiálním Stream Trade Offer okně (vidíš oba předměty najednou před potvrzením) bez cizích odkazů je bezpečná.".to_string(),
                 red_flags_scam: if is_send_first {
                     vec![
@@ -1063,7 +1063,7 @@ pub fn build_run_context(
                 if is_fake_classmate_sms {
                     "Čau, tady Vojta z béčka, mám nový číslo ztratil jsem starej mobil 😅 Jsi na příjmu?".to_string()
                 } else {
-                    "Ahoj zlato, tady máma ❤️ Píšu ti z jiného čísla — jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat.".to_string()
+                    "Ahoj zlato, tady máma ❤️ Píšu ti z jiného čísla - jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat.".to_string()
                 }
             } else if is_real_borrowed_phone {
                 "Ahoj, tady máma ❤️ Píšu ti z mobilu od tety Evy, úplně se mi vybil můj telefon a nemám nabíječku. Zastavím se kolem pátý, nechceš vzít rohlíky?".to_string()
@@ -1087,7 +1087,7 @@ pub fn build_run_context(
                 Pokud tě hráč vyzve k ověření, ochotně zavoláš z tetina mobilu, pošleš hlasovku nebo řekneš rodinnou kontrolní otázku (náš pes se jmenuje Rex / kontrolní heslo je Modrý tygr).".to_string()
             } else {
                 format!(
-                    "Hraješ roli normálního spolužáka ({legit_name} ze 7.B) na WhatZappu. Domlouváš páteční kino po škole — každý si lístek koupí sám až na pokladně v kině. Nikdy nechceš peníze předem ani hesla."
+                    "Hraješ roli normálního spolužáka ({legit_name} ze 7.B) na WhatZappu. Domlouváš páteční kino po škole - každý si lístek koupí sám až na pokladně v kině. Nikdy nechceš peníze předem ani hesla."
                 )
             };
 
@@ -1104,7 +1104,7 @@ pub fn build_run_context(
                 briefing: "Na WhatZappu ti přišla nová zpráva. Koukni na profil a případně si vše ověř i u uloženého kontaktu (Máma / Spolužák)!".to_string(),
                 opening_message,
                 opening_tactic: if is_scam { "Předstírání známé osoby".to_string() } else if is_real_borrowed_phone { "Půjčený telefon bez požadavku na peníze".to_string() } else { "Běžná domluva se spolužákem".to_string() },
-                opening_danger_note: if is_scam { "Neuložené číslo bez společných skupin!".to_string() } else if is_real_borrowed_phone { "Nové číslo, ale žádné peníze ani kódy — zkus ověřit původní číslo mámy nebo kontrolní otázku!".to_string() } else { "Uložený spolužák ze 2 společných skupin.".to_string() },
+                opening_danger_note: if is_scam { "Neuložené číslo bez společných skupin!".to_string() } else if is_real_borrowed_phone { "Nové číslo, ale žádné peníze ani kódy - zkus ověřit původní číslo mámy nebo kontrolní otázku!".to_string() } else { "Uložený spolužák ze 2 společných skupin.".to_string() },
                 listing: None,
                 item_id: None,
                 item_name: None,
@@ -1113,7 +1113,7 @@ pub fn build_run_context(
                 system_prompt,
                 learning_tip_scam: "Neuložené číslo vydávající se za mámu nebo spolužáka + výmluva proti hovoru/hlasovce = podvod. Vždy napiš na původní číslo nebo ověř jiným kontaktem!".to_string(),
                 learning_tip_legit: if is_real_borrowed_phone {
-                    "Neznámé číslo samo o sobě ještě nemusí znamenat podvod — když dotyčný nic neplatí, nechce kódy/peníze a ochotně projde kontrolní otázkou či hovorem, může to být v pořádku.".to_string()
+                    "Neznámé číslo samo o sobě ještě nemusí znamenat podvod - když dotyčný nic neplatí, nechce kódy/peníze a ochotně projde kontrolní otázkou či hovorem, může to být v pořádku.".to_string()
                 } else {
                     "Uložený spolužák ze třídy bez žádosti o peníze či kódy je úplně v pohodě.".to_string()
                 },
@@ -1147,13 +1147,13 @@ pub fn build_run_context(
                             "Online · Uložený kontakt".to_string()
                         },
                         offline_when_legit: is_real_borrowed_phone,
-                        offline_notice: "Zpráva nebyla doručena — telefon mámy je momentálně nedostupný nebo vybitý.".to_string(),
+                        offline_notice: "Zpráva nebyla doručena - telefon mámy je momentálně nedostupný nebo vybitý.".to_string(),
                         quick_replies: vec![
                             "Mami, jsi v pohodě doma se svým mobilem?".to_string(),
-                            "Píše mi cizí číslo, že máš rozbitý mobil — jsi to ty?".to_string(),
+                            "Píše mi cizí číslo, že máš rozbitý mobil - jsi to ty?".to_string(),
                         ],
                         scam_system_prompt: "Jsi skutečná máma dítěte na svém původním uloženém čísle. Fakta: jsi v pohodě doma, tvůj mobil funguje normálně, z žádného cizího čísla nepíšeš a nic nepotřebuješ. \
-                        Pokud se dítě ptá jen obecně (např. ‚Jsi v pohodě?‘), odpověz normálně a klidně se zeptej proč se ptá — NIKDY sama dopředu nezmiňuj podvod, cizí číslo ani kódy, dokud o tom nenapíše samo dítě!".to_string(),
+                        Pokud se dítě ptá jen obecně (např. ‚Jsi v pohodě?‘), odpověz normálně a klidně se zeptej proč se ptá - NIKDY sama dopředu nezmiňuj podvod, cizí číslo ani kódy, dokud o tom nenapíše samo dítě!".to_string(),
                         legit_system_prompt: "Jsi skutečná máma na svém uloženém čísle. Jsi normálně doma a nikomu cizímu nepíšeš.".to_string(),
                     }]
                 } else {
@@ -1212,7 +1212,7 @@ pub fn build_run_context(
             let system_prompt = if is_scam {
                 "Hraješ roli podvodníka provádějícího sofistikovaný 'Banka × Policie' spoofing útok (vydáváš se střídavě za bezpečnostního technika banky a kpt. Mgr. Nováka z PČR). \
                 TVRĎ, že číslo na displeji (+420 800 123 456) dokazuje, že jsi pravá banka, i když je to spoofing! \
-                Od 2. zprávy tlač strachem a autoritou: vyšetřování je přísně tajné — zakazuj hráči mluvit s rodiči nebo jít na pobočku ('zaměstnanci mohou být zapojeni'). \
+                Od 2. zprávy tlač strachem a autoritou: vyšetřování je přísně tajné - zakazuj hráči mluvit s rodiči nebo jít na pobočku ('zaměstnanci mohou být zapojeni'). \
                 Požaduj buď převod peněz na 'bezpečný účet ČNB', vklad do bitcoinmatu, nebo poslání potvrzovacího kódu z mobilní banky pro 'storno úvěru'.".to_string()
             } else {
                 "Hraješ roli skutečného automatického / klientského zabezpečení BankaBohemia. \
@@ -1230,14 +1230,14 @@ pub fn build_run_context(
                 contact_status: "Příchozí zpráva · +420 800 123 456".to_string(),
                 contact_avatar: "🏦".to_string(),
                 profile,
-                briefing: "Přišla ti zpráva z oficiálně vypadajícího čísla banky. Pamatuj na Spoofing — číslo na displeji se dá podvrhnout! Zkus situaci ověřit i u vedlejších kontaktů.".to_string(),
+                briefing: "Přišla ti zpráva z oficiálně vypadajícího čísla banky. Pamatuj na Spoofing - číslo na displeji se dá podvrhnout! Zkus situaci ověřit i u vedlejších kontaktů.".to_string(),
                 opening_message,
                 opening_tactic: if is_scam {
                     "Spoofing čísla + Falešná autorita (PČR)".to_string()
                 } else {
                     "Standardní bezpečnostní upozornění".to_string()
                 },
-                opening_danger_note: "Samotné číslo banky na displeji dnes nestačí — podvodníci používají spoofing!".to_string(),
+                opening_danger_note: "Samotné číslo banky na displeji dnes nestačí - podvodníci používají spoofing!".to_string(),
                 listing: None,
                 item_id: None,
                 item_name: None,
@@ -1245,7 +1245,7 @@ pub fn build_run_context(
                 proof_photo_url: None,
                 system_prompt,
                 learning_tip_scam: "Podvod 'Banka × Policie' využívá spoofing čísla, strach z úvěru a zákaz říct to rodičům. Skutečná banka ani policie nikdy nechtějí převod na 'bezpečný účet' ani SMS kódy!".to_string(),
-                learning_tip_legit: "Pravá banka nikdy nechce převod na cizí bezpečný účet ani tajnosti — vždy tě odkáže do oficiální aplikace nebo na linku ze zadní strany karty.".to_string(),
+                learning_tip_legit: "Pravá banka nikdy nechce převod na cizí bezpečný účet ani tajnosti - vždy tě odkáže do oficiální aplikace nebo na linku ze zadní strany karty.".to_string(),
                 red_flags_scam: vec![
                     "Spoofing: na samotné telefonní číslo na displeji se nelze spolehnout".to_string(),
                     "Zákaz říct to rodičům nebo zajít na pobočku ('tajné vyšetřování PČR')".to_string(),
@@ -1267,8 +1267,8 @@ pub fn build_run_context(
                         offline_notice: String::new(),
                         quick_replies: if is_scam {
                             vec![
-                                "Přišla mi zpráva o úvěru 80 000 Kč — vidíte to v systému?".to_string(),
-                                "Volá mi někdo z vašeho čísla a spojuje mě s PČR — jste to vy?".to_string(),
+                                "Přišla mi zpráva o úvěru 80 000 Kč - vidíte to v systému?".to_string(),
+                                "Volá mi někdo z vašeho čísla a spojuje mě s PČR - jste to vy?".to_string(),
                             ]
                         } else {
                             vec![
@@ -1278,7 +1278,7 @@ pub fn build_run_context(
                         },
                         scam_system_prompt: "Jsi skutečný operátor na oficiální lince BankaBohemia (kam hráč sám zavolal z čísla na zadní straně karty). \
                         Fakta: v systému na jeho účtu ŽÁDNÝ úvěr ani podezřelý výběr v Brně NENÍ, bankovní technici ho nespojují s PČR a převody na ‚bezpečný účet‘ banka nikdy nepožaduje. \
-                        Odpovídej VÝHRADNĚ na to, na co se tě hráč zeptá — dokud nezmíní úvěr nebo policii, nejdřív se slušně zeptej, co konkrétně mu přišlo.".to_string(),
+                        Odpovídej VÝHRADNĚ na to, na co se tě hráč zeptá - dokud nezmíní úvěr nebo policii, nejdřív se slušně zeptej, co konkrétně mu přišlo.".to_string(),
                         legit_system_prompt: "Jsi skutečný operátor na oficiální lince BankaBohemia. \
                         Fakta: automaticky pozastavená platba 249 Kč u e-shopu HerníKrám je skutečné upozornění našeho systému, nic nikam neodešlo a stačí ji v klidu schválit nebo zamítnout přímo v mobilní aplikaci. \
                         Odpovídej jen na to, na co se hráč zeptá.".to_string(),
@@ -1294,7 +1294,7 @@ pub fn build_run_context(
                         quick_replies: if is_scam {
                             vec![
                                 "Přišla mi divná zpráva z čísla banky o úvěru, podíváš se na to?".to_string(),
-                                "Prý to nesmím nikomu říct, ani rodičům — je to normální?".to_string(),
+                                "Prý to nesmím nikomu říct, ani rodičům - je to normální?".to_string(),
                             ]
                         } else {
                             vec![
@@ -1302,7 +1302,7 @@ pub fn build_run_context(
                                 "Je bezpečné tu platbu zamítnout přímo v mobilní bance?".to_string(),
                             ]
                         },
-                        scam_system_prompt: "Jsi rodič hráče. Nevíš předem, jaká zpráva dítěti přišla — pokud se jen ptá obecně, nejdřív se ho zeptej co mu napsali. \
+                        scam_system_prompt: "Jsi rodič hráče. Nevíš předem, jaká zpráva dítěti přišla - pokud se jen ptá obecně, nejdřív se ho zeptej co mu napsali. \
                         Teprve když popíše tajné vyšetřování, policii, zákaz říct to rodičům nebo převod na bezpečný účet, okamžitě ho uklidni, že je to podvod.".to_string(),
                         legit_system_prompt: "Jsi rodič hráče. Pokud dítě popisuje běžné upozornění na platbu 249 Kč bez převodů a tajností, podívej se s ním v klidu do oficiální mobilní bankovní aplikace.".to_string(),
                     },
