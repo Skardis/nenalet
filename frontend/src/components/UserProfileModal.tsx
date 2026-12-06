@@ -246,7 +246,7 @@ export function UserProfileModal({
                   )}
                   {!user.class_name && !user.room_name && isGuest && (
                     <span className="px-2 py-0.5 rounded-full bg-white/10 text-slate-200">
-                      Rychlá hra (Host)
+                      Rychlá hra
                     </span>
                   )}
                 </div>

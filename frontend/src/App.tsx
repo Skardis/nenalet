@@ -13,7 +13,6 @@ import { ResultXRayView } from "@/components/ResultXRayView"
 import { TeacherDashboard } from "@/components/TeacherDashboard"
 import { AdminPanel } from "@/components/AdminPanel"
 import { UserProfileModal } from "@/components/UserProfileModal"
-import { AicekSvg } from "@/components/GuideAvatar"
 import { AicekWardrobeModal } from "@/components/AicekWardrobeModal"
 import { AICEK_SKINS, syncAicekSkinAccess } from "@/lib/aicekSkins"
 import {
@@ -293,7 +292,7 @@ export default function App() {
                 : user.class_name
                 ? `Třída: ${user.class_name}`
                 : isGuest
-                ? "Rychlá hra (Host)"
+                ? "Rychlá hra"
                 : "Osobní profil"}
             </div>
           </button>
@@ -332,14 +331,13 @@ export default function App() {
                 type="button"
                 onClick={() => setWardrobeOpen(true)}
                 title="Šatník a skiny pro Aička"
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-[#100956] border border-[#FFD621]/45 hover:border-[#FFD621] hover:bg-[#191170] px-2 sm:px-2.5 py-1.5 text-xs font-bold text-[#FFD621] cursor-pointer transition"
+                className="lg:hidden inline-flex items-center gap-1.5 rounded-2xl bg-[#100956] border border-[#FFD621]/45 hover:border-[#FFD621] hover:bg-[#191170] px-2.5 py-1.5 text-xs font-bold text-[#FFD621] cursor-pointer transition"
               >
-                <AicekSvg mood="happy" animateFloat={false} className="size-6 sm:size-7 shrink-0" />
+                <Palette className="size-3.5 shrink-0" />
                 <span className="hidden sm:inline">Skiny</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#FFD621]/15 text-[#FFD621] font-extrabold">
                   {unlockedSkinsCount}/{AICEK_SKINS.length}
                 </span>
-                <Palette className="size-3.5 sm:hidden" />
               </button>
             )}
 
@@ -514,6 +512,9 @@ export default function App() {
                 onStartLesson={handleStartLesson}
                 onStartScenario={handleStartScenario}
                 startingNodeId={startingNodeId}
+                unlockedSkinsCount={unlockedSkinsCount}
+                totalSkinsCount={AICEK_SKINS.length}
+                onOpenWardrobe={() => setWardrobeOpen(true)}
               />
             )}
           </div>
