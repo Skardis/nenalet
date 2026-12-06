@@ -16,6 +16,7 @@ import { UserProfileModal } from "@/components/UserProfileModal"
 import { AicekWardrobeModal } from "@/components/AicekWardrobeModal"
 import { PodiumView } from "@/components/PodiumView"
 import { ProjectorView } from "@/components/ProjectorView"
+import { ZdogShowcase } from "@/components/ZdogShowcase"
 import {
   AICEK_SKINS,
   hydrateAicekSkinFromServer,
@@ -112,6 +113,7 @@ export default function App() {
   const inviteClass = params.get("class") || undefined
   const projectorType = params.get("projector")
   const projectorTargetId = params.get("id")
+  const zdogTestMode = params.has("zdog")
 
   const applyPathResponse = useCallback((pathRes: { units: PathUnit[]; room_state?: RoomSessionState | null }) => {
     setUnits((prev) =>
@@ -300,6 +302,18 @@ export default function App() {
     setLastResult({ session: activeRun, result })
     setActiveRun(null)
     refreshData(result.user.id, token)
+  }
+
+  if (zdogTestMode) {
+    return (
+      <ZdogShowcase
+        onBack={() => {
+          const url = new URL(window.location.href)
+          url.searchParams.delete("zdog")
+          window.location.href = url.toString()
+        }}
+      />
+    )
   }
 
   if ((projectorType === "room" || projectorType === "class") && projectorTargetId) {
