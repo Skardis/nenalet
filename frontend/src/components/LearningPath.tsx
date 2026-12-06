@@ -164,7 +164,7 @@ export function LearningPath({
     >
       <div className="flex flex-col lg:flex-row items-start gap-6">
         {/* Desktop sticky left sidebar for fast section navigation + Aičkův koutek */}
-        <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-20 z-10 space-y-3">
+        <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-20 z-30 space-y-3">
           <div className="rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/90 backdrop-blur-md p-3.5 space-y-3 shadow-xl">
             <div className="flex items-center justify-between gap-2 px-1">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD621]">
