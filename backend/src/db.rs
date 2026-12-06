@@ -1,12 +1,36 @@
 use sqlx::any::AnyPoolOptions;
 use sqlx::AnyPool;
 use std::path::Path;
+use std::time::Duration;
+
+fn normalize_database_url(database_url: &str) -> String {
+    let trimmed = database_url.trim();
+    if !(trimmed.starts_with("postgres://") || trimmed.starts_with("postgresql://")) {
+        return trimmed.to_string();
+    }
+    let Some((base, query)) = trimmed.split_once('?') else {
+        return trimmed.to_string();
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|param| !param.is_empty() && !param.starts_with("channel_binding="))
+        .collect();
+    if kept.is_empty() {
+        base.to_string()
+    } else {
+        format!("{}?{}", base, kept.join("&"))
+    }
+}
 
 pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
     sqlx::any::install_default_drivers();
 
+    let normalized = normalize_database_url(database_url);
+    let is_postgres =
+        normalized.starts_with("postgres://") || normalized.starts_with("postgresql://");
+
     // Ensure local sqlite file exists if using sqlite:// or sqlite:
-    if let Some(rest) = database_url.strip_prefix("sqlite:") {
+    if let Some(rest) = normalized.strip_prefix("sqlite:") {
         let path_part = rest.split('?').next().unwrap_or("");
         let path_clean = path_part.strip_prefix("//").unwrap_or(path_part);
         if !path_clean.is_empty() && path_clean != ":memory:" {
@@ -24,7 +48,10 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
 
     let pool = AnyPoolOptions::new()
         .max_connections(10)
-        .connect(database_url)
+        .acquire_timeout(Duration::from_secs(20))
+        .idle_timeout(Duration::from_secs(180))
+        .test_before_acquire(true)
+        .connect(&normalized)
         .await?;
 
     let statements = [
@@ -233,7 +260,12 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
         "ALTER TABLE messages ADD COLUMN contact_id TEXT",
     ];
     for sql in alters {
-        let _ = sqlx::query(sql).execute(&pool).await;
+        let stmt = if is_postgres {
+            sql.replace("ADD COLUMN ", "ADD COLUMN IF NOT EXISTS ")
+        } else {
+            sql.to_string()
+        };
+        let _ = sqlx::query(&stmt).execute(&pool).await;
     }
 
     Ok(pool)

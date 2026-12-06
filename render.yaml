@@ -8,7 +8,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
-        value: sqlite:/tmp/game.db?mode=rwc
+        sync: false
       - key: AI_PROVIDER
         value: openai_compat
       - key: AI_BASE_URL
