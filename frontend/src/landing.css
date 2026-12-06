@@ -23,7 +23,7 @@
   --btn-hover-1: #6767df;
   --btn-hover-2: #9494f8;
 
-  min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--bg-page);
   color: #EDEDFE;
   font-family: 'Montserrat', sans-serif;
@@ -415,6 +415,17 @@
   transition: color 0.25s ease;
 }
 
+@media (max-width: 639px) {
+  .role-switch {
+    width: 224px;
+    height: 36px;
+  }
+
+  .role-option {
+    font-size: 12px;
+  }
+}
+
 /* Smooth Overlay & Drawer/Modal Entrance Animations */
 @keyframes fadeInBackdrop {
   from { opacity: 0; }
@@ -688,13 +699,29 @@
   pointer-events: none;
 }
 
+@keyframes ctaLabelSwap {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cta-label-swap {
+  animation: ctaLabelSwap 0.24s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal-step-1,
   .reveal-step-2,
   .reveal-step-3,
   .reveal-step-4,
   .reveal-step-5,
-  .reveal-step-6 {
+  .reveal-step-6,
+  .cta-label-swap {
     animation: none !important;
   }
 }

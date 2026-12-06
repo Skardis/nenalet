@@ -415,37 +415,19 @@ export function PlayerAvatar({ avatar, className = "size-8" }: Props) {
   if (!known) {
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-xl bg-[#181263] border border-[#7F7FF0]/40 ${className}`}
+        className={`inline-flex items-center justify-center ${className}`}
       >
         {character}
       </span>
     )
   }
 
-  const isTeacher = character === "teacher" || character === "🎓"
-
   return (
     <svg
-      viewBox="0 0 48 48"
+      viewBox="4 3 40 40"
       className={className}
       aria-label={formatPlayerAvatarLabel(avatar)}
     >
-      <defs>
-        <linearGradient id="avatarTileBg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#1b146b" />
-          <stop offset="100%" stopColor="#0d0745" />
-        </linearGradient>
-      </defs>
-      <rect
-        x="1.5"
-        y="1.5"
-        width="45"
-        height="45"
-        rx="12.5"
-        fill="url(#avatarTileBg)"
-        stroke={isTeacher ? "#FFD621" : "#7F7FF0"}
-        strokeWidth="2"
-      />
       <CharacterGraphic character={character} />
       <AccessoryGraphic accessory={accessory} />
     </svg>
@@ -603,7 +585,7 @@ export function AvatarPickerModal({
         {/* Large Live Preview */}
         <div className="rounded-2xl bg-[#070042]/75 border border-[#7F7FF0]/35 p-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
-            <PlayerAvatar avatar={value} className="size-20 sm:size-24 shrink-0 shadow-lg" />
+            <PlayerAvatar avatar={value} className="size-20 sm:size-24 shrink-0 drop-shadow-md" />
             <div className="min-w-0">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[#FFD621]">
                 Aktuální vzhled
