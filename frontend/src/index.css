@@ -88,3 +88,24 @@ body {
 .term-cursor-inline {
   animation: termBlink 1.1s ease-in-out infinite;
 }
+
+@keyframes bottomSheetUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bottom-sheet-up {
+  animation: bottomSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-sheet-up {
+    animation: none;
+  }
+}

@@ -2,11 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   Brain,
   Check,
+  ChevronUp,
+  Layers,
   Lock,
   Play,
   ScanSearch,
   ShieldAlert,
   Star,
+  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -61,9 +64,19 @@ export function LearningPath({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [decorations, setDecorations] = useState<CmsDecoration[]>(DEFAULT_MAP_DECORATIONS)
   const [activeUnitId, setActiveUnitId] = useState<string>(() => units[0]?.id ?? "")
+  const [mobileSectionsOpen, setMobileSectionsOpen] = useState(false)
   const scrollLockUntilRef = useRef<number>(0)
   const nodeButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
   const pendingAnchorRef = useRef<{ nodeId: string; beforeTop: number } | null>(null)
+
+  useEffect(() => {
+    if (!mobileSectionsOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileSectionsOpen(false)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [mobileSectionsOpen])
 
   useLayoutEffect(() => {
     const anchor = pendingAnchorRef.current
@@ -136,6 +149,7 @@ export function LearningPath({
 
   const allNodes = units.flatMap((u) => u.nodes)
   const totalDone = allNodes.filter((n) => n.completed).length
+  const activeUnit = units.find((u) => u.id === activeUnitId) ?? units[0]
   const currentTargetId =
     allNodes.find((n) => (n.unlocked || demoUnlockAll) && !n.completed)?.id ?? null
 
@@ -146,35 +160,6 @@ export function LearningPath({
       className="max-w-6xl mx-auto pb-24 lg:pb-12 overflow-x-clip px-1"
       style={{ overflowAnchor: "none" }}
     >
-
-      {/* Mobile / Tablet sticky quick section switcher */}
-      {units.length > 0 && (
-        <div className="lg:hidden sticky top-16 z-[25] -mx-1 px-2 py-2 mb-4 bg-[#070042]/92 backdrop-blur-md border-b border-[#7F7FF0]/25 flex items-center gap-1.5 overflow-x-auto">
-          {units.map((unit) => {
-            const done = unit.nodes.filter((n) => n.completed).length
-            const isActive = activeUnitId === unit.id
-            return (
-              <button
-                key={`mob-nav-${unit.id}`}
-                type="button"
-                onClick={() => scrollToUnit(unit.id)}
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold border transition cursor-pointer ${
-                  isActive
-                    ? "bg-[#FFD621] text-[#070042] border-[#fff2a8] shadow"
-                    : "bg-[#100956] text-[#EDEDFE]/85 border-[#7F7FF0]/35 hover:border-[#7F7FF0]"
-                }`}
-              >
-                <span>{unit.number}.</span>
-                <span className="max-w-[120px] truncate">{unit.title}</span>
-                <span className="opacity-75">
-                  ({done}/{unit.nodes.length})
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-
       <div className="flex flex-col lg:flex-row items-start gap-6">
         {/* Desktop sticky left sidebar for fast section navigation + Aičkův koutek */}
         <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-20 z-10 space-y-3">
@@ -527,6 +512,101 @@ export function LearningPath({
           </span>
         </div>
       </button>
+
+      {/* Mobile / Tablet floating bottom-right section pill */}
+      {units.length > 0 && activeUnit && (
+        <button
+          type="button"
+          onClick={() => setMobileSectionsOpen(true)}
+          aria-label="Otevřít výběr sekcí kurzu"
+          className="lg:hidden fixed bottom-4 right-3 z-30 inline-flex items-center gap-2 rounded-2xl bg-[#100956]/95 backdrop-blur-md border border-[#7F7FF0]/55 hover:border-[#FFD621] shadow-[0_10px_28px_rgba(7,0,66,0.75)] px-3.5 py-3 text-xs font-extrabold text-[#EDEDFE] active:scale-95 transition cursor-pointer"
+        >
+          <Layers className="size-4 text-[#FFD621] shrink-0" />
+          <span>
+            Sekce {activeUnit.number}/{units.length}
+          </span>
+          <ChevronUp className="size-3.5 text-[#b8b8ea] shrink-0" />
+        </button>
+      )}
+
+      {/* Mobile / Tablet Bottom Sheet for Sections */}
+      {mobileSectionsOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end justify-center"
+          onClick={() => setMobileSectionsOpen(false)}
+        >
+          <div
+            className="bottom-sheet-up w-full max-w-lg rounded-t-3xl border-t border-x border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] shadow-2xl p-4 pb-6 space-y-3 max-h-[78dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 rounded-full bg-[#7F7FF0]/45 mx-auto" />
+
+            <div className="flex items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#FFD621]">
+                  Sekce kurzu
+                </span>
+                <span className="text-xs font-bold text-[#b8b8ea]">
+                  {totalDone}/{allNodes.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileSectionsOpen(false)}
+                aria-label="Zavřít výběr sekcí"
+                className="size-8 rounded-full bg-[#070042]/80 border border-[#7F7FF0]/40 text-[#EDEDFE] flex items-center justify-center cursor-pointer hover:bg-[#7F7FF0]/25"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <nav className="space-y-2" aria-label="Výběr sekce kurzu">
+              {units.map((unit) => {
+                const done = unit.nodes.filter((n) => n.completed).length
+                const total = Math.max(1, unit.nodes.length)
+                const pct = Math.round((done / total) * 100)
+                const isActive = activeUnitId === unit.id
+                return (
+                  <button
+                    key={`sheet-nav-${unit.id}`}
+                    type="button"
+                    onClick={() => {
+                      setMobileSectionsOpen(false)
+                      scrollToUnit(unit.id)
+                    }}
+                    className={`w-full text-left rounded-2xl p-3 border transition cursor-pointer space-y-1.5 ${
+                      isActive
+                        ? "bg-[#7F7FF0]/25 border-[#FFD621]/75 text-white shadow"
+                        : "bg-[#070042]/55 border-[#7F7FF0]/25 text-[#EDEDFE]/85 hover:bg-[#070042]/85 hover:border-[#7F7FF0]/55"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD621]">
+                        Jednotka {unit.number}
+                      </span>
+                      <span className="text-[11px] font-bold text-[#b8b8ea]">
+                        {done}/{unit.nodes.length}
+                      </span>
+                    </div>
+                    <div className="text-sm font-bold leading-snug">{unit.title}</div>
+                    {unit.subtitle && (
+                      <div className="text-[11px] text-[#b8b8ea] line-clamp-1">
+                        {unit.subtitle}
+                      </div>
+                    )}
+                    <div className="h-1.5 w-full rounded-full bg-[#070042] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#FFD621] transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </button>
+                )
+              })}
+            </nav>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
