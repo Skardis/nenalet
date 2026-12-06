@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   Brain,
   Check,
@@ -62,6 +62,31 @@ export function LearningPath({
   const [decorations, setDecorations] = useState<CmsDecoration[]>(DEFAULT_MAP_DECORATIONS)
   const [activeUnitId, setActiveUnitId] = useState<string>(() => units[0]?.id ?? "")
   const scrollLockUntilRef = useRef<number>(0)
+  const nodeButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const pendingAnchorRef = useRef<{ nodeId: string; beforeTop: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const anchor = pendingAnchorRef.current
+    if (!anchor) return
+    pendingAnchorRef.current = null
+    const btn = nodeButtonRefs.current[anchor.nodeId]
+    if (!btn) return
+    const delta = btn.getBoundingClientRect().top - anchor.beforeTop
+    if (Math.abs(delta) > 1) {
+      window.scrollBy(0, delta)
+    }
+  }, [selectedNodeId])
+
+  function handleSelectNode(nodeId: string) {
+    const btn = nodeButtonRefs.current[nodeId]
+    if (btn) {
+      pendingAnchorRef.current = {
+        nodeId,
+        beforeTop: btn.getBoundingClientRect().top,
+      }
+    }
+    setSelectedNodeId((prev) => (prev === nodeId ? null : nodeId))
+  }
 
   useEffect(() => {
     api
@@ -117,11 +142,14 @@ export function LearningPath({
   let globalIdx = 0
 
   return (
-    <div className="max-w-6xl mx-auto pb-24 lg:pb-12 overflow-x-clip px-1">
+    <div
+      className="max-w-6xl mx-auto pb-24 lg:pb-12 overflow-x-clip px-1"
+      style={{ overflowAnchor: "none" }}
+    >
 
       {/* Mobile / Tablet sticky quick section switcher */}
       {units.length > 0 && (
-        <div className="lg:hidden sticky top-16 z-20 -mx-1 px-2 py-2 mb-4 bg-[#070042]/92 backdrop-blur-md border-b border-[#7F7FF0]/25 flex items-center gap-1.5 overflow-x-auto">
+        <div className="lg:hidden sticky top-16 z-[25] -mx-1 px-2 py-2 mb-4 bg-[#070042]/92 backdrop-blur-md border-b border-[#7F7FF0]/25 flex items-center gap-1.5 overflow-x-auto">
           {units.map((unit) => {
             const done = unit.nodes.filter((n) => n.completed).length
             const isActive = activeUnitId === unit.id
@@ -359,7 +387,7 @@ export function LearningPath({
                 return (
                   <div
                     key={node.id}
-                    className={`relative flex flex-col items-center ${isSelected ? "z-20" : "z-[5]"}`}
+                    className={`relative flex flex-col items-center ${isSelected ? "z-[15]" : "z-[5]"}`}
                     style={{ transform: `translateX(${offset}px)` }}
                   >
                     {isCurrent && (
@@ -374,9 +402,12 @@ export function LearningPath({
                       )}
 
                       <button
+                        ref={(el) => {
+                          nodeButtonRefs.current[node.id] = el
+                        }}
                         type="button"
                         disabled={!isUnlocked}
-                        onClick={() => setSelectedNodeId(isSelected ? null : node.id)}
+                        onClick={() => handleSelectNode(node.id)}
                         className={`relative size-20 rounded-full border-b-[6px] flex items-center justify-center transition-all active:translate-y-1 active:border-b-2 ${circleClass} ${
                           isSelected ? "ring-4 ring-[#EDEDFE]/60 scale-105" : ""
                         }`}
