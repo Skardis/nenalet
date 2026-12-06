@@ -117,7 +117,7 @@ export function LearningPath({
   let globalIdx = 0
 
   return (
-    <div className="max-w-6xl mx-auto pb-12 overflow-x-clip px-1">
+    <div className="max-w-6xl mx-auto pb-24 lg:pb-12 overflow-x-clip px-1">
 
       {/* Mobile / Tablet sticky quick section switcher */}
       {units.length > 0 && (
@@ -440,6 +440,22 @@ export function LearningPath({
           })}
         </div>
       </div>
+
+      {/* Mobile / Tablet floating bottom-left Aiček showing equipped skin */}
+      <button
+        type="button"
+        onClick={onOpenWardrobe}
+        title="Aičkův šatník — klikni pro změnu skinu"
+        aria-label={`Otevřít šatník Aička (${unlockedSkinsCount}/${totalSkinsCount})`}
+        className="lg:hidden fixed bottom-4 left-3 z-30 group cursor-pointer focus:outline-none"
+      >
+        <div className="relative size-16 rounded-2xl bg-[#100956]/92 backdrop-blur-md border border-[#FFD621]/50 shadow-[0_10px_28px_rgba(7,0,66,0.75)] p-1 transition-transform active:scale-95 group-hover:scale-105">
+          <AicekSvg mood="happy" className="w-full h-full" />
+          <span className="absolute -top-1.5 -right-1.5 rounded-full bg-[#FFD621] text-[#070042] px-1.5 py-0.5 text-[9px] font-black shadow">
+            {unlockedSkinsCount}/{totalSkinsCount}
+          </span>
+        </div>
+      </button>
     </div>
   )
 }

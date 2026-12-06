@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
-import { CopyPhotoButton } from "@/components/PhotoTools"
+import { CopyPhotoButton, getGoogleLensUrl } from "@/components/PhotoTools"
 import { AicekSvg, GuideAvatar } from "@/components/GuideAvatar"
 import { GlossaryText } from "@/components/GlossaryText"
 import { getSkinUnlockedAtLevel } from "@/lib/aicekSkins"
@@ -644,7 +644,7 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                   <div className="flex flex-wrap gap-2">
                     <CopyPhotoButton photoUrl={slide.practice_image} />
                     <a
-                      href="https://lens.google.com/"
+                      href={getGoogleLensUrl(slide.practice_image)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 rounded-lg bg-[#7F7FF0]/25 border border-[#7F7FF0]/55 px-3 py-1.5 text-xs font-semibold text-[#EDEDFE] hover:bg-[#7F7FF0]/40"

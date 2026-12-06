@@ -2,6 +2,33 @@ import { useState } from "react"
 import { Check, Copy, Download, ExternalLink, Maximize2, X } from "lucide-react"
 import { resolveMediaUrl } from "@/lib/api"
 
+/**
+ * Returns a Google Lens URL that works reliably on both desktop and mobile browsers.
+ * On public HTTP(S) origins, passes the direct image URL to `uploadbyurl` so Google Lens
+ * scans the photo immediately instead of redirecting mobile users to a marketing landing page.
+ */
+export function getGoogleLensUrl(photoUrl?: string): string {
+  if (typeof window !== "undefined" && photoUrl) {
+    try {
+      const resolved = resolveMediaUrl(photoUrl)
+      const abs = new URL(resolved, window.location.origin)
+      const isPublicHost =
+        abs.hostname !== "localhost" &&
+        abs.hostname !== "127.0.0.1" &&
+        abs.hostname !== "::1"
+      if ((abs.protocol === "https:" || abs.protocol === "http:") && isPublicHost) {
+        return `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(abs.href)}`
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  const isMobile =
+    typeof navigator !== "undefined" &&
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+  return isMobile ? "https://www.google.com/imghp?hl=cs" : "https://lens.google.com/"
+}
+
 async function copyImageAsPngToClipboard(src: string): Promise<boolean> {
   try {
     const img = new Image()
@@ -133,7 +160,7 @@ export function PhotoLightboxModal({
 
             <div className="flex items-center gap-2">
               <a
-                href="https://lens.google.com/"
+                href={getGoogleLensUrl(photoUrl)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 rounded-lg bg-[#7F7FF0]/25 border border-[#7F7FF0]/55 px-2.5 py-1.5 text-xs font-semibold text-[#EDEDFE] hover:bg-[#7F7FF0]/40"
@@ -152,7 +179,7 @@ export function PhotoLightboxModal({
           </div>
 
           <p className="text-[11px] text-[#b8b8ea]">
-            Tip: Klikni na <strong>Zkopírovat obrázek</strong>, otevři <strong>Google Lens</strong> a zmáčkni <strong>Ctrl+V</strong> (na mobilu obrázek stáhni a nahraj). Funguje stejně i při reálném nakupování!
+            Tip: Tlačítko <strong>Google Lens</strong> na webu rovnou otevře vyhledání této fotky (na PC můžeš i kliknout <strong>Zkopírovat obrázek</strong> a vložit <strong>Ctrl+V</strong>, na mobilu fotku případně stáhni do <strong>TinEye</strong>).
           </p>
         </div>
       </div>
