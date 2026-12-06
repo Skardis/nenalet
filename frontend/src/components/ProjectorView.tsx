@@ -3,12 +3,14 @@ import {
   Clock,
   Maximize2,
   Minimize2,
+  QrCode,
   Scale,
   ShieldCheck,
   Sparkles,
   Trophy,
   Users,
 } from "lucide-react"
+import { JoinQrImage, JoinQrModal } from "@/components/JoinQrCode"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -51,6 +53,7 @@ export function ProjectorView({ mode, targetId }: Props) {
   const [remainingSec, setRemainingSec] = useState<number | null>(null)
   const [error, setError] = useState("")
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
 
   const token =
     typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null
@@ -215,6 +218,19 @@ export function ProjectorView({ mode, targetId }: Props) {
             </div>
           )}
 
+          {joinUrl && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setQrOpen(true)}
+              className="border-[#FFD621]/50 bg-[#100956] text-[#FFD621] hover:bg-[#FFD621]/15"
+            >
+              <QrCode className="size-4" />
+              <span className="hidden sm:inline">QR kód</span>
+            </Button>
+          )}
+
           <Button
             type="button"
             variant="outline"
@@ -242,21 +258,33 @@ export function ProjectorView({ mode, targetId }: Props) {
           </Card>
         ) : effectiveStatus === "waiting" ? (
           <div className="space-y-6">
-            <Card className="border-2 border-[#FFD621]/55 bg-[#100956]/90 p-6 sm:p-8 text-center space-y-4 shadow-2xl">
-              <Badge variant="warning" className="text-xs sm:text-sm px-3 py-1">
-                Připojte se do hry
-              </Badge>
-              <div className="text-4xl sm:text-7xl font-black tracking-[0.22em] text-[#FFD621] drop-shadow">
-                {code || "------"}
+            <Card className="border-2 border-[#FFD621]/55 bg-[#100956]/90 p-6 sm:p-8 shadow-2xl">
+              <div className="flex flex-col md:flex-row items-center justify-center gap-6 sm:gap-10">
+                {joinUrl && (
+                  <div className="shrink-0 flex flex-col items-center gap-2">
+                    <JoinQrImage url={joinUrl} size={196} />
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#FFD621]">
+                      Naskenuj mobilem
+                    </span>
+                  </div>
+                )}
+                <div className="text-center md:text-left space-y-3">
+                  <Badge variant="warning" className="text-xs sm:text-sm px-3 py-1">
+                    Připojte se do hry
+                  </Badge>
+                  <div className="text-4xl sm:text-7xl font-black tracking-[0.22em] text-[#FFD621] drop-shadow">
+                    {code || "------"}
+                  </div>
+                  {joinUrl && (
+                    <p className="text-xs sm:text-base text-[#b8b8ea] break-all m-0">
+                      Otevřete <strong className="text-white">{joinUrl.split("?")[0]}</strong> nebo naskenujte QR kód
+                    </p>
+                  )}
+                  <p className="text-sm text-[#EDEDFE]/80 m-0">
+                    Hra začne hned, jak ji učitel spustí. Vyberte si zatím svoji postavičku a skin Aička!
+                  </p>
+                </div>
               </div>
-              {joinUrl && (
-                <p className="text-xs sm:text-base text-[#b8b8ea] break-all">
-                  Otevřete <strong className="text-white">{joinUrl.split("?")[0]}</strong> a zadejte kód místnosti
-                </p>
-              )}
-              <p className="text-sm text-[#EDEDFE]/80">
-                Hra začne hned, jak ji učitel spustí. Vyberte si zatím svoji postavičku a skin Aička!
-              </p>
             </Card>
 
             <div className="space-y-3">
@@ -343,6 +371,14 @@ export function ProjectorView({ mode, targetId }: Props) {
           </div>
         </div>
       </footer>
+      <JoinQrModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        title={title}
+        code={code}
+        url={joinUrl}
+        kind={mode}
+      />
     </div>
   )
 }

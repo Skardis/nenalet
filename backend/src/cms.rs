@@ -494,24 +494,28 @@ pub async fn build_cms_run_context(
             ctx.platform_display = row.platform_display.clone();
             ctx.base_xp = row.base_xp.max(10);
 
+            let mut scam_prompt_customized = false;
+            let mut legit_prompt_customized = false;
             if is_scam && !row.scam_prompt.trim().is_empty() {
                 // Keep randomized variant when CMS still has exact default seed, OR use admin's edited prompt!
                 let default_scam = build_run_context(meta, true, 0, 0, 0).system_prompt;
                 if row.scam_prompt.trim() != default_scam.trim() {
                     ctx.system_prompt = row.scam_prompt.clone();
+                    scam_prompt_customized = true;
                 }
             } else if !is_scam && !row.legit_prompt.trim().is_empty() {
                 let default_legit = build_run_context(meta, false, 0, 0, 0).system_prompt;
                 if row.legit_prompt.trim() != default_legit.trim() {
                     ctx.system_prompt = row.legit_prompt.clone();
+                    legit_prompt_customized = true;
                 }
             }
-            if is_scam && !row.opening_scam.trim().is_empty() {
+            if is_scam && scam_prompt_customized && !row.opening_scam.trim().is_empty() {
                 let def_open = build_run_context(meta, true, 0, 0, 0).opening_message;
                 if row.opening_scam.trim() != def_open.trim() {
                     ctx.opening_message = row.opening_scam.clone();
                 }
-            } else if !is_scam && !row.opening_legit.trim().is_empty() {
+            } else if !is_scam && legit_prompt_customized && !row.opening_legit.trim().is_empty() {
                 let def_open = build_run_context(meta, false, 0, 0, 0).opening_message;
                 if row.opening_legit.trim() != def_open.trim() {
                     ctx.opening_message = row.opening_legit.clone();

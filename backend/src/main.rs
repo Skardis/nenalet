@@ -2223,14 +2223,16 @@ async fn start_run(
     .await
     .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
+    let opening = ai::generate_opening_reply(&state.http, &state.ai, &ctx, is_scam, &player_name).await;
+
     sqlx::query(
         "INSERT INTO messages (id, seq, run_id, role, content, tactic, danger_note, created_at) VALUES ($1, 1, $2, 'assistant', $3, $4, $5, $6)",
     )
     .bind(&msg_id)
     .bind(&run_id)
-    .bind(&ctx.opening_message)
-    .bind(&ctx.opening_tactic)
-    .bind(&ctx.opening_danger_note)
+    .bind(&opening.reply)
+    .bind(&opening.tactic)
+    .bind(&opening.danger_note)
     .bind(&now)
     .execute(&state.db)
     .await
@@ -2256,8 +2258,7 @@ async fn start_run(
             quick_replies: sc.quick_replies.clone(),
         })
         .collect();
-    let initial_quick_replies =
-        ai::contextual_quick_replies(&ctx, &ctx.opening_message, &player_name, &[], false);
+    let initial_quick_replies = opening.quick_replies;
 
     Ok(Json(serde_json::json!({
         "run_id": run_id,

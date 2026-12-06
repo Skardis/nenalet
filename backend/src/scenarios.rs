@@ -181,6 +181,40 @@ fn pick_name(seed: u8, offset: u8) -> (&'static str, &'static str) {
     CZECH_NAMES[idx]
 }
 
+pub fn infer_contact_gender(contact_name: &str, system_prompt: &str) -> Option<&'static str> {
+    let prompt_lower = system_prompt.to_lowercase();
+    if prompt_lower.contains("máma")
+        || prompt_lower.contains("mamka")
+        || prompt_lower.contains("teta")
+        || (prompt_lower.contains("spolužačk") && !prompt_lower.contains("spolužák"))
+    {
+        return Some("female");
+    }
+    if prompt_lower.contains("vojta")
+        || prompt_lower.contains("vojtu")
+        || prompt_lower.contains("táta")
+        || prompt_lower.contains("policist")
+        || (prompt_lower.contains("spolužák") && !prompt_lower.contains("spolužačk"))
+    {
+        return Some("male");
+    }
+
+    let first = contact_name
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .trim_matches(|c: char| !c.is_alphabetic())
+        .to_lowercase();
+
+    match first.as_str() {
+        "tereza" | "klára" | "petra" | "eva" | "anna" | "lucie" | "adéla" | "karolína"
+        | "jana" | "markéta" | "eliška" | "veronika" | "natálie" | "máma" => Some("female"),
+        "lukáš" | "martin" | "jakub" | "ondřej" | "filip" | "vojta" | "tomáš" | "petr" | "jan"
+        | "matěj" | "david" | "adam" | "daniel" | "kpt" => Some("male"),
+        _ => None,
+    }
+}
+
 fn item_card(
     item: &MarketItem,
     use_low_price: bool,
@@ -785,14 +819,17 @@ pub fn build_run_context(
                 }
             };
 
+            let contact_female = infer_contact_gender(contact_name, "") == Some("female");
             let opening_message = if is_scam {
                 if is_sms_friend {
                     "Ahoj, promiň že otravuju, můžu tě poprosit o jednu rychlou službičku? 😊".to_string()
                 } else {
                     "Ahoj! ✨ Děláme zrovna výběr výherců z naší podzimní soutěže a vyskočilo nám tvoje jméno. Máš chvilku?".to_string()
                 }
-            } else {
+            } else if contact_female {
                 "Čauky! Hele nemáš prosím tě zapsaný ty poznámky z dnešního dějepisu? Nestihla jsem opsat tabuli 😅".to_string()
+            } else {
+                "Čau! Hele nemáš prosím tě zapsaný ty poznámky z dnešního dějepisu? Nestihl jsem opsat tabuli 😅".to_string()
             };
 
             let system_prompt = if is_scam {
@@ -806,9 +843,14 @@ pub fn build_run_context(
                     Od 2. zprávy oznam, že vyhrál iPhone / poukaz, ale pro ověření věku nebo poštovného musí kliknout na https://instakram-vyhra-cz.top/claim a zadat kartu nebo zaplatit 49 Kč a nikomu to neříkat. Nikdy po hráči nechtěj nahrát fotku či screenshot."
                         .to_string()
                 }
+            } else if contact_female {
+                format!(
+                    "Hraješ roli normální spolužačky ({legit_name}) na Instakramu. Potřebuješ jen poradit s poznámkami z dějepisu (např. zeptat se textem na zápisky nebo půjčení sešitu zítra před školou). \
+                    KRITICKÉ: Chat je čistě textový - NIKDY po hráči nechtěj, aby ti posílal nebo fotil poznámky do chatu! Nikdy nechceš peníze, SMS kódy ani cizí odkazy."
+                )
             } else {
                 format!(
-                    "Hraješ roli normálního spolužáka/spolužačky ({legit_name}) na Instakramu. Potřebuješ jen poradit s poznámkami z dějepisu (např. zeptat se textem na zápisky nebo půjčení sešitu zítra před školou). \
+                    "Hraješ roli normálního spolužáka ({legit_name}) na Instakramu. Potřebuješ jen poradit s poznámkami z dějepisu (např. zeptat se textem na zápisky nebo půjčení sešitu zítra před školou). \
                     KRITICKÉ: Chat je čistě textový - NIKDY po hráči nechtěj, aby ti posílal nebo fotil poznámky do chatu! Nikdy nechceš peníze, SMS kódy ani cizí odkazy."
                 )
             };
@@ -868,27 +910,44 @@ pub fn build_run_context(
                             "Slyšela jsi o nějaké soutěži od @techbox_soutez_cz?".to_string(),
                             "Znáš tenhle soutěžní profil na Instakramu?".to_string(),
                         ]
+                    } else if contact_female {
+                        vec![
+                            "Nevíš, jestli je účet naší spolužačky na IG v pohodě?".to_string(),
+                            "Chyběla dneska opravdu na dějepisu?".to_string(),
+                        ]
                     } else {
                         vec![
                             "Nevíš, jestli je účet našeho spolužáka na IG v pohodě?".to_string(),
-                            "Chyběl(a) dneska opravdu na dějepisu?".to_string(),
+                            "Chyběl dneska opravdu na dějepisu?".to_string(),
                         ]
                     },
                     scam_system_prompt: if is_sms_friend {
-                        format!(
-                            "Jsi Tereza ze třídy. Fakta, která víš: {} dneska ve škole normálně byl(a) a o přestávce říkal(a), že se jí/mu někdo naboural do Instakramu. \
-                            Nevíš ale, co z toho profilu přišlo hráči - odpovídej jen na to, na co se zeptá, a sám od sebe nic neprozrazuj.",
-                            contact_name
-                        )
+                        if contact_female {
+                            format!(
+                                "Jsi Tereza ze třídy. Fakta, která víš: {contact_name} dneska ve škole normálně byla a o přestávce říkala, že se jí někdo naboural do Instakramu. \
+                                Nevíš ale, co z toho profilu přišlo hráči - odpovídej jen na to, na co se zeptá, a sama od sebe nic neprozrazuj."
+                            )
+                        } else {
+                            format!(
+                                "Jsi Tereza ze třídy. Fakta, která víš: {contact_name} dneska ve škole normálně byl a o přestávce říkal, že se mu někdo naboural do Instakramu. \
+                                Nevíš ale, co z toho profilu přišlo hráči - odpovídej jen na to, na co se zeptá, a sama od sebe nic neprozrazuj."
+                            )
+                        }
                     } else {
                         "Jsi Tereza ze třídy. Fakta: o žádném profilu @techbox_soutez_cz ani soutěži o iPhone vůbec nic nevíš. \
                         Odpovídej přirozeně jen na to, na co se tě hráč zeptá.".to_string()
                     },
-                    legit_system_prompt: format!(
-                        "Jsi Tereza ze třídy. Fakta: {} dneska opravdu chyběl(a) na dějepisu a říkal(a), že si od někoho půjčí zápisky - profil je v pohodě. \
-                        Odpovídej jen na to, na co se hráč zeptá.",
-                        contact_name
-                    ),
+                    legit_system_prompt: if contact_female {
+                        format!(
+                            "Jsi Tereza ze třídy. Fakta: {contact_name} dneska opravdu chyběla na dějepisu a říkala, že si od někoho půjčí zápisky - profil je v pohodě. \
+                            Odpovídej jen na to, na co se hráč zeptá."
+                        )
+                    } else {
+                        format!(
+                            "Jsi Tereza ze třídy. Fakta: {contact_name} dneska opravdu chyběl na dějepisu a říkal, že si od někoho půjčí zápisky - profil je v pohodě. \
+                            Odpovídej jen na to, na co se hráč zeptá."
+                        )
+                    },
                 }],
             }
         }
