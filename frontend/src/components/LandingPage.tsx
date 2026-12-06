@@ -205,7 +205,7 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
 
           <div className="rounded-xl bg-[#070042]/65 border border-[#7F7FF0]/35 p-3 flex items-center gap-3">
             <div className="size-12 shrink-0">
-              <AicekSvg mood={foundClues.length === 3 ? "cheer" : "hint"} animateFloat={false} className="w-full h-full" />
+              <AicekSvg mood={foundClues.length === 3 ? "cheer" : "thinking"} animateFloat={false} className="w-full h-full" />
             </div>
             <div className="min-w-0 text-xs text-[#EDEDFE]/90 leading-relaxed">
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#FFD621] mb-0.5">
@@ -1258,7 +1258,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
                     <span>WhatZapp · Cizí číslo</span>
                   </div>
                   <p className="text-[11px] sm:text-xs text-[#EDEDFE] leading-snug m-0">
-                    „Tady máma ❤️ Rozbil se mi mobil! Jinak odpojí internet — hned pošli{" "}
+                    „Tady máma ❤️ Rozbil se mi mobil! Musím rychle potvrdit platbu — pošli mi hned{" "}
                     <span className="relative inline-block whitespace-nowrap px-1 rounded bg-[#FFD621]/25 text-[#FFD621] font-bold">
                       SMS kód
                       <span className="pointer-events-none absolute top-full mt-1.5 right-0 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-20 inline-flex items-center rounded-full bg-[#FFD621] text-[#070042] px-2.5 py-0.5 text-[10px] font-black shadow-md whitespace-nowrap">

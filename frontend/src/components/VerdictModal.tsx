@@ -18,77 +18,242 @@ import type { ParodyPlatform } from "@/lib/api"
 interface ClueItem {
   id: string
   label: string
+  suspiciousText: string
+  legitText: string
 }
 
 type ClueBucket = "pool" | "suspicious" | "legit"
 
 const PLATFORM_CLUES: Record<ParodyPlatform, ClueItem[]> = {
   facebazar: [
-    { id: "fb-1", label: "Podezřele nízká cena" },
-    { id: "fb-2", label: "Nový profil / málo recenzí (0–3)" },
-    { id: "fb-3", label: "Fotka nalezena přes Google Lens" },
-    { id: "fb-4", label: "Odmítá osobní předání nebo papírek „NeNaleť“" },
-    { id: "fb-5", label: "Chce platbu předem / kurýrní odkaz" },
-    { id: "fb-6", label: "Přetahuje chat mimo FaceBazar" },
-    { id: "fb-7", label: "Férová cena a zavedený profil s recenzemi" },
-    { id: "fb-8", label: "Souhlasí s osobním předáním nebo poslal fotku s papírkem" },
-    { id: "fb-9", label: "Originální domácí fotka (0 shod v Google Lens)" },
+    {
+      id: "fb-1",
+      label: "Profil prodejce",
+      suspiciousText: "Nový / podezřelý profil prodejce (málo recenzí)",
+      legitText: "Zavedený a důvěryhodný profil prodejce s recenzemi",
+    },
+    {
+      id: "fb-2",
+      label: "Fotka v inzerátu (Google Lens)",
+      suspiciousText: "Fotka stažená z internetu (nalezena přes Google Lens)",
+      legitText: "Originální domácí fotka (0 shod v Google Lens)",
+    },
+    {
+      id: "fb-3",
+      label: "Cena produktu",
+      suspiciousText: "Podezřele nízká cena",
+      legitText: "Férová / reálná cena",
+    },
+    {
+      id: "fb-4",
+      label: "Osobní předání / fotka s papírkem",
+      suspiciousText: "Odmítá osobní předání nebo ověřovací fotku s papírkem „NeNaleť“",
+      legitText: "Souhlasí s osobním předáním nebo poslal fotku s papírkem „NeNaleť“",
+    },
+    {
+      id: "fb-5",
+      label: "Způsob platby",
+      suspiciousText: "Chce zálohu předem nebo podezřelý kurýrní odkaz",
+      legitText: "Bezpečná domluva platby bez zálohy předem",
+    },
+    {
+      id: "fb-6",
+      label: "Přetahování chatu mimo appku",
+      suspiciousText: "Snažil se tahat konverzaci mimo FaceBazar",
+      legitText: "Komunikoval normálně přímo v aplikaci FaceBazar",
+    },
   ],
   vintex: [
-    { id: "vx-1", label: "Žádá můj e-mail pro „potvrzení platby“" },
-    { id: "vx-2", label: "Tlačí na platbu mimo ochranu Vintexu" },
-    { id: "vx-3", label: "Nový profil / málo recenzí (0–3)" },
-    { id: "vx-4", label: "Odmítá poslat ověřovací fotku" },
-    { id: "vx-5", label: "Posílá podezřelý odkaz mimo aplikaci" },
-    { id: "vx-6", label: "Platí normálně přes tlačítko Koupit ve Vintexu" },
-    { id: "vx-7", label: "Starší profil s reálnými recenzemi" },
-    { id: "vx-8", label: "Ochotně poslal fotku s papírkem „NeNaleť“" },
+    {
+      id: "vx-1",
+      label: "Profil kupujícího / prodejce",
+      suspiciousText: "Nový / podezřelý profil (málo recenzí)",
+      legitText: "Starší zavedený profil s reálnými recenzemi",
+    },
+    {
+      id: "vx-2",
+      label: "Způsob platby a e-mail",
+      suspiciousText: "Žádá můj e-mail nebo platbu mimo tlačítko Koupit ve Vintexu",
+      legitText: "Platí normálně přes tlačítko Koupit přímo ve Vintexu",
+    },
+    {
+      id: "vx-3",
+      label: "Odkazy v chatu",
+      suspiciousText: "Posílá podezřelý odkaz mimo aplikaci",
+      legitText: "Neposílá žádné podezřelé odkazy mimo aplikaci",
+    },
+    {
+      id: "vx-4",
+      label: "Ověřovací fotka",
+      suspiciousText: "Odmítá poslat ověřovací fotku",
+      legitText: "Ochotně poslal fotku s papírkem „NeNaleť“",
+    },
+    {
+      id: "vx-5",
+      label: "Spěch / tahání chatu jinam",
+      suspiciousText: "Tlačí na spěch nebo tahá chat mimo Vintex",
+      legitText: "Klidná a přirozená komunikace přímo v aplikaci",
+    },
   ],
   diecord: [
-    { id: "dc-1", label: "Časový nátlak (odpočet / spěch)" },
-    { id: "dc-2", label: "Podezřelý odkaz nebo zkomolená doména" },
-    { id: "dc-3", label: "Falešná autorita (vyhrožování banem / falešný admin)" },
-    { id: "dc-4", label: "Nezná společné vzpomínky nebo se vyhýbá voice chatu" },
-    { id: "dc-5", label: "Žádá přihlášení na cizí web nebo token" },
-    { id: "dc-6", label: "Běžná domluva bez odkazů a bez nátlaku" },
-    { id: "dc-7", label: "Ochotně potvrdil společnou věc / jde na voice" },
-    { id: "dc-8", label: "Starší reálný profil kamaráda" },
+    {
+      id: "dc-1",
+      label: "Profil a společné servery",
+      suspiciousText: "Podezřelý / neznámý profil bez společné historie",
+      legitText: "Starší reálný profil kamaráda se společnou historií",
+    },
+    {
+      id: "dc-2",
+      label: "Odkazy a doména",
+      suspiciousText: "Podezřelý odkaz, zkomolená doména nebo žádost o přihlášení/token",
+      legitText: "Žádné podezřelé odkazy ani žádost o přihlášení",
+    },
+    {
+      id: "dc-3",
+      label: "Časový nátlak / hrozba banem",
+      suspiciousText: "Časový nátlak, spěch nebo falešná autorita (hrozba banem / falešný admin)",
+      legitText: "Běžná domluva bez nátlaku a bez vyhrožování",
+    },
+    {
+      id: "dc-4",
+      label: "Voice chat / společné vzpomínky",
+      suspiciousText: "Nezná společné vzpomínky nebo se vyhýbá voice chatu",
+      legitText: "Ochotně potvrdil společnou věc nebo jde na voice",
+    },
+    {
+      id: "dc-5",
+      label: "Obsah nabídky / žádosti",
+      suspiciousText: "Podezřelá nabídka nebo žádost o citlivé údaje",
+      legitText: "Normální přirozená zpráva bez podezřelých požadavků",
+    },
   ],
   instakram: [
-    { id: "ig-1", label: "Nereálná výhra / slib peněz zdarma" },
-    { id: "ig-2", label: "Žádá přeposlání SMS / ověřovacího kódu" },
-    { id: "ig-3", label: "Chce změnit e-mail v účtu nebo kliknout na cizí odkaz" },
-    { id: "ig-4", label: "Tlačí na spěch nebo tajemství" },
-    { id: "ig-5", label: "Podezřelý nebo čerstvě založený profil" },
-    { id: "ig-6", label: "Normální zpráva od známého bez odkazů a kódů" },
-    { id: "ig-7", label: "Ověřená historie účtu a přirozená komunikace" },
+    {
+      id: "ig-1",
+      label: "Profil a historie účtu",
+      suspiciousText: "Podezřelý nebo čerstvě založený profil",
+      legitText: "Ověřená historie účtu a reálný profil",
+    },
+    {
+      id: "ig-2",
+      label: "SMS / ověřovací kód",
+      suspiciousText: "Žádá přeposlání SMS / ověřovacího kódu",
+      legitText: "Nechce žádný SMS ani ověřovací kód",
+    },
+    {
+      id: "ig-3",
+      label: "Odkazy / změna e-mailu",
+      suspiciousText: "Chce změnit e-mail v účtu nebo posílá cizí odkaz",
+      legitText: "Žádné podezřelé odkazy ani zásahy do účtu",
+    },
+    {
+      id: "ig-4",
+      label: "Výhra / nabídka peněz",
+      suspiciousText: "Nereálná výhra nebo slib peněz zdarma",
+      legitText: "Normální zpráva od známého bez nereálných slibů",
+    },
+    {
+      id: "ig-5",
+      label: "Tlak na spěch / tajemství",
+      suspiciousText: "Tlačí na spěch nebo tajemství",
+      legitText: "Klidná a přirozená komunikace bez nátlaku",
+    },
   ],
   stream: [
-    { id: "st-1", label: "Odkaz na falešnou trade / turnajovou stránku" },
-    { id: "st-2", label: "Žádá přihlášení Steam účtem mimo oficiální web" },
-    { id: "st-3", label: "Platba mimo Steam nebo nabídka „příliš dobrá na to, aby byla pravda“" },
-    { id: "st-4", label: "Tlačí na rychlé rozhodnutí bez ověření" },
-    { id: "st-5", label: "Nový/podezřelý profil s málo hrami" },
-    { id: "st-6", label: "Klasický oficiální Stream Trade Offer přímo v appce" },
-    { id: "st-7", label: "Normální herní profil s historií a bez nátlaku" },
+    {
+      id: "st-1",
+      label: "Herní profil a historie",
+      suspiciousText: "Nový/podezřelý profil s málo hrami",
+      legitText: "Normální herní profil s historií",
+    },
+    {
+      id: "st-2",
+      label: "Odkazy (trade / turnaj)",
+      suspiciousText: "Odkaz na falešnou trade nebo turnajovou stránku",
+      legitText: "Žádné cizí odkazy mimo oficiální aplikaci",
+    },
+    {
+      id: "st-3",
+      label: "Způsob výměny / platby",
+      suspiciousText: "Platba mimo Steam nebo podezřele výhodná nabídka",
+      legitText: "Klasický oficiální Stream Trade Offer přímo v appce",
+    },
+    {
+      id: "st-4",
+      label: "Přihlášení účtem",
+      suspiciousText: "Žádá přihlášení Steam účtem mimo oficiální web",
+      legitText: "Nechce žádné přihlášení na cizím webu",
+    },
+    {
+      id: "st-5",
+      label: "Časový nátlak",
+      suspiciousText: "Tlačí na rychlé rozhodnutí bez ověření",
+      legitText: "Klidná domluva bez nátlaku",
+    },
   ],
   whatzapp: [
-    { id: "wa-1", label: "Cizí telefonní číslo tvrdící, že je rodina („rozbitý mobil“)" },
-    { id: "wa-2", label: "Okamžitá prosba o peníze / převod na cizí účet" },
-    { id: "wa-3", label: "Odmítá zavolat na staré číslo nebo poslat hlasovku" },
-    { id: "wa-4", label: "Nezná rodinnou kontrolní otázku" },
-    { id: "wa-5", label: "Vyvolává strach a spěch („je to urgentní“)" },
-    { id: "wa-6", label: "Známý kontakt bez žádosti o peníze" },
-    { id: "wa-7", label: "Ochotně zavolá / odpoví na osobní otázku" },
+    {
+      id: "wa-1",
+      label: "Telefonní číslo / identita",
+      suspiciousText: "Cizí telefonní číslo tvrdící, že je rodina („rozbitý mobil“)",
+      legitText: "Známý ověřený kontakt",
+    },
+    {
+      id: "wa-2",
+      label: "Žádost o peníze / převod",
+      suspiciousText: "Okamžitá prosba o peníze nebo převod na cizí účet",
+      legitText: "Bez žádosti o peníze nebo SMS kód",
+    },
+    {
+      id: "wa-3",
+      label: "Ověření hovorem / hlasovkou",
+      suspiciousText: "Odmítá zavolat na staré číslo nebo poslat hlasovku",
+      legitText: "Ochotně zavolá nebo pošle hlasovku",
+    },
+    {
+      id: "wa-4",
+      label: "Kontrolní rodinná otázka",
+      suspiciousText: "Nezná odpověď na rodinnou kontrolní otázku",
+      legitText: "Správně odpověděl na osobní otázku",
+    },
+    {
+      id: "wa-5",
+      label: "Spěch a vyvolávání strachu",
+      suspiciousText: "Vyvolává strach a spěch („je to urgentní“)",
+      legitText: "Klidná normální zpráva bez nátlaku",
+    },
   ],
   banka: [
-    { id: "bk-1", label: "Spoofing: zneužívá číslo banky/policie k vyvolání paniky" },
-    { id: "bk-2", label: "Tlačí na přesun peněz na „bezpečný účet ČNB“ nebo bitcoinmat" },
-    { id: "bk-3", label: "Zakazuje říct to rodičům nebo jít osobně na pobočku" },
-    { id: "bk-4", label: "Žádá potvrzovací SMS / PIN / údaje karty v chatu" },
-    { id: "bk-5", label: "Hovor/zpráva ověřena na oficiální lince nebo u rodičů jako podvod" },
-    { id: "bk-6", label: "Odkazuje pouze na klidné ověření v oficiální bankovní aplikaci" },
-    { id: "bk-7", label: "Nechce žádné heslo, kód ani převod peněz jinam" },
+    {
+      id: "bk-1",
+      label: "Identita / číslo banky či policie",
+      suspiciousText: "Spoofing: zneužívá číslo banky/policie k vyvolání paniky",
+      legitText: "Ověřená komunikace přes oficiální kanál",
+    },
+    {
+      id: "bk-2",
+      label: "Přesun peněz („bezpečný účet“)",
+      suspiciousText: "Tlačí na přesun peněz na „bezpečný účet ČNB“ nebo bitcoinmat",
+      legitText: "Nechce žádný převod peněz jinam",
+    },
+    {
+      id: "bk-3",
+      label: "Citlivé údaje (SMS / PIN / karta)",
+      suspiciousText: "Žádá potvrzovací SMS, PIN nebo údaje karty v chatu",
+      legitText: "Nechce žádné heslo, PIN ani kód",
+    },
+    {
+      id: "bk-4",
+      label: "Zákaz říct rodičům / pobočka",
+      suspiciousText: "Zakazuje říct to rodičům nebo jít osobně na pobočku",
+      legitText: "Odkazuje na klidné ověření v oficiální bankovní aplikaci nebo na pobočce",
+    },
+    {
+      id: "bk-5",
+      label: "Ověření na oficiální lince",
+      suspiciousText: "Hovor/zpráva ověřena na oficiální lince jako podvod",
+      legitText: "Potvrzeno v oficiální aplikaci bez nátlaku",
+    },
   ],
 }
 
@@ -138,7 +303,14 @@ export function VerdictModal({
 
   const clues = useMemo(() => {
     if (customClues && customClues.length > 0) {
-      return shuffleClues(customClues.map((label, idx) => ({ id: `cc-${idx}`, label })))
+      return shuffleClues(
+        customClues.map((label, idx) => ({
+          id: `cc-${idx}`,
+          label,
+          suspiciousText: label,
+          legitText: label,
+        }))
+      )
     }
     return shuffleClues(PLATFORM_CLUES[platform] || PLATFORM_CLUES.facebazar)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -187,12 +359,12 @@ export function VerdictModal({
       const parts: string[] = []
       if (suspiciousClues.length > 0) {
         parts.push(
-          `Označeno jako PODEZŘELÉ (Redflag): ${suspiciousClues.map((c) => c.label).join("; ")}`
+          `Označeno jako PODEZŘELÉ (Redflag): ${suspiciousClues.map((c) => c.suspiciousText).join("; ")}`
         )
       }
       if (legitClues.length > 0) {
         parts.push(
-          `Označeno jako V POŘÁDKU (Legit znak): ${legitClues.map((c) => c.label).join("; ")}`
+          `Označeno jako V POŘÁDKU (Legit znak): ${legitClues.map((c) => c.legitText).join("; ")}`
         )
       }
       if (sortNote.trim()) {
@@ -289,7 +461,7 @@ export function VerdictModal({
             <div className="space-y-3 min-w-0">
               <div className="flex items-start justify-between gap-2 text-xs">
                 <span className="text-[#b8b8ea] break-words min-w-0">
-                  Přetáhni znaky do rámečků níže — nebo na znak klikni a pak klikni na příslušný rámeček:
+                  Roztřiď jen to, co jsi v chatu nebo na profilu skutečně viděl(a). Co se v misi vůbec neobjevilo, klidně nech v horním boxu:
                 </span>
                 {sortedCount > 0 && (
                   <button
@@ -320,11 +492,11 @@ export function VerdictModal({
                 }`}
               >
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#b8b8ea] mb-2">
-                  Neroztříděné znaky ({poolClues.length})
+                  Neobjevilo se v chatu / Neřešil(a) jsem ({poolClues.length})
                 </div>
                 {poolClues.length === 0 ? (
                   <div className="text-xs text-[#b8b8ea]/70 italic py-1">
-                    Všechny karty jsou roztříděné!
+                    Všechny znaky jsou roztříděné!
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-1.5 sm:gap-2 min-w-0">
@@ -392,7 +564,7 @@ export function VerdictModal({
                   </div>
                   {suspiciousClues.length === 0 ? (
                     <div className="text-[11px] text-red-200/55">
-                      Sem přetáhni varovné znaky podvodu…
+                      Sem dej to, co bylo podezřelé (např. profil, fotka, platba)…
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-1.5 min-w-0">
@@ -449,7 +621,7 @@ export function VerdictModal({
                   </div>
                   {legitClues.length === 0 ? (
                     <div className="text-[11px] text-emerald-200/55">
-                      Sem přetáhni důkazy poctivého chování…
+                      Sem dej to, co bylo v pořádku a důvěryhodné…
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-1.5 min-w-0">
