@@ -3,6 +3,7 @@ import {
   Brain,
   Check,
   Lock,
+  Palette,
   Play,
   ScanSearch,
   ShieldAlert,
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { PlatformLogo } from "@/components/PlatformLogos"
 import { AicekMapScene } from "@/components/AicekMapScene"
+import { AicekSvg } from "@/components/GuideAvatar"
 import {
   api,
   DEFAULT_MAP_DECORATIONS,
@@ -26,6 +28,9 @@ interface Props {
   onStartLesson: (node: PathNode) => void
   onStartScenario: (node: PathNode) => void
   startingNodeId: string | null
+  unlockedSkinsCount: number
+  totalSkinsCount: number
+  onOpenWardrobe: () => void
 }
 
 // Horizontal wave offsets (in px) to create a winding S-curve path
@@ -50,6 +55,9 @@ export function LearningPath({
   onStartLesson,
   onStartScenario,
   startingNodeId,
+  unlockedSkinsCount,
+  totalSkinsCount,
+  onOpenWardrobe,
 }: Props) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [decorations, setDecorations] = useState<CmsDecoration[]>(DEFAULT_MAP_DECORATIONS)
@@ -141,18 +149,19 @@ export function LearningPath({
       )}
 
       <div className="flex flex-col lg:flex-row items-start gap-6">
-        {/* Desktop sticky left sidebar for fast section navigation */}
-        <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-20 z-10 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/90 backdrop-blur-md p-3.5 space-y-3 shadow-xl">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD621]">
-              Sekce kurzu
-            </span>
-            <span className="text-[11px] font-bold text-[#b8b8ea]">
-              {totalDone}/{allNodes.length}
-            </span>
-          </div>
+        {/* Desktop sticky left sidebar for fast section navigation + Aičkův koutek */}
+        <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-20 z-10 space-y-3">
+          <div className="rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/90 backdrop-blur-md p-3.5 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD621]">
+                Sekce kurzu
+              </span>
+              <span className="text-[11px] font-bold text-[#b8b8ea]">
+                {totalDone}/{allNodes.length}
+              </span>
+            </div>
 
-          <nav className="space-y-1.5" aria-label="Navigace sekcí mapy">
+            <nav className="space-y-1.5" aria-label="Navigace sekcí mapy">
             {units.map((unit) => {
               const done = unit.nodes.filter((n) => n.completed).length
               const total = Math.max(1, unit.nodes.length)
@@ -187,7 +196,36 @@ export function LearningPath({
                 </button>
               )
             })}
-          </nav>
+            </nav>
+          </div>
+
+          <div className="rounded-2xl border border-[#FFD621]/35 bg-[#100956]/90 backdrop-blur-md p-3.5 space-y-2.5 shadow-xl text-center">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD621]">
+                Aičkův koutek
+              </span>
+              <span className="text-[10px] font-bold text-[#b8b8ea]">
+                {unlockedSkinsCount}/{totalSkinsCount}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenWardrobe}
+              title="Otevřít šatník Aička"
+              className="w-full py-2 rounded-xl bg-[#070042]/70 border border-[#7F7FF0]/25 hover:border-[#FFD621]/60 transition cursor-pointer group"
+            >
+              <AicekSvg mood="happy" className="size-24 mx-auto group-hover:scale-105 transition-transform" />
+            </button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={onOpenWardrobe}
+              className="w-full rounded-xl bg-[#191170] hover:bg-[#23188f] text-[#FFD621] border border-[#FFD621]/40 font-bold text-xs gap-1.5 cursor-pointer"
+            >
+              <Palette className="size-3.5" />
+              Skiny Aička ({unlockedSkinsCount}/{totalSkinsCount})
+            </Button>
+          </div>
         </aside>
 
         {/* Main Path Column */}
