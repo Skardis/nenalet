@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Shuffle, Sparkles, UserCheck } from "lucide-react"
+import { Shuffle, Sparkles, UserCheck, X } from "lucide-react"
 
 export const PLAYER_AVATAR_IDS = [
   "fox",
@@ -557,6 +557,153 @@ export function AvatarBuilder({
           })}
         </div>
       )}
+    </div>
+  )
+}
+
+export function AvatarPickerModal({
+  open,
+  value,
+  onChange,
+  onClose,
+}: {
+  open: boolean
+  value: string
+  onChange: (nextAvatar: string) => void
+  onClose: () => void
+}) {
+  const [tab, setTab] = useState<"char" | "acc">("char")
+  const { character, accessory } = parsePlayerAvatar(value)
+
+  if (!open) return null
+
+  return (
+    <div
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-[#FFD621]/55 bg-[#100956] text-[#EDEDFE] shadow-2xl p-4 sm:p-5 space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-[#7F7FF0]/25 pb-2.5">
+          <h3 className="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+            <Sparkles className="size-4 text-[#FFD621]" /> Vyber si svého avatara
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="size-8 rounded-full bg-[#070042]/80 border border-[#7F7FF0]/40 text-[#EDEDFE] hover:bg-[#7F7FF0]/30 flex items-center justify-center cursor-pointer"
+            aria-label="Zavřít výběr avatara"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {/* Large Live Preview */}
+        <div className="rounded-2xl bg-[#070042]/75 border border-[#7F7FF0]/35 p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <PlayerAvatar avatar={value} className="size-20 sm:size-24 shrink-0 shadow-lg" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#FFD621]">
+                Aktuální vzhled
+              </div>
+              <div className="text-sm sm:text-base font-extrabold text-white truncate">
+                {formatPlayerAvatarLabel(value)}
+              </div>
+              <div className="text-[11px] text-[#b8b8ea] mt-0.5">
+                Nakombinuj postavu a doplněk
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onChange(randomPlayerAvatar(value))}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-[#7F7FF0]/45 bg-[#100956] hover:border-[#FFD621] px-3 py-2 text-xs font-bold text-[#EDEDFE] cursor-pointer transition"
+          >
+            <Shuffle className="size-3.5 text-[#FFD621]" /> Náhodný
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#070042]/85 border border-[#7F7FF0]/30 text-xs font-extrabold">
+          <button
+            type="button"
+            onClick={() => setTab("char")}
+            className={`py-2 rounded-lg cursor-pointer inline-flex items-center justify-center gap-1.5 transition ${
+              tab === "char" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/80 hover:text-white"
+            }`}
+          >
+            <UserCheck className="size-3.5" /> Postava ({PLAYER_AVATAR_IDS.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("acc")}
+            className={`py-2 rounded-lg cursor-pointer inline-flex items-center justify-center gap-1.5 transition ${
+              tab === "acc" ? "bg-[#FFD621] text-[#070042]" : "text-[#EDEDFE]/80 hover:text-white"
+            }`}
+          >
+            <Sparkles className="size-3.5" /> Doplněk ({PLAYER_ACCESSORY_IDS.length})
+          </button>
+        </div>
+
+        {/* Spacious Selection Grid */}
+        {tab === "char" ? (
+          <div className="grid grid-cols-4 gap-2">
+            {PLAYER_AVATAR_IDS.map((charId) => {
+              const active = character === charId
+              return (
+                <button
+                  key={charId}
+                  type="button"
+                  onClick={() => onChange(buildPlayerAvatar(charId, accessory))}
+                  className={`p-2 rounded-2xl flex flex-col items-center justify-center gap-1 border cursor-pointer transition ${
+                    active
+                      ? "bg-[#7F7FF0]/35 border-[#FFD621] scale-[1.03] shadow-lg"
+                      : "bg-[#070042]/55 border-[#7F7FF0]/25 hover:border-[#7F7FF0]/70"
+                  }`}
+                >
+                  <PlayerAvatar avatar={buildPlayerAvatar(charId, accessory)} className="size-12 sm:size-14" />
+                  <span className="text-[11px] font-bold text-[#EDEDFE] truncate max-w-full">
+                    {PLAYER_AVATAR_LABELS[charId]}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-4 gap-2">
+            {PLAYER_ACCESSORY_IDS.map((accId) => {
+              const active = accessory === accId
+              return (
+                <button
+                  key={accId}
+                  type="button"
+                  onClick={() => onChange(buildPlayerAvatar(character, accId))}
+                  className={`p-2 rounded-2xl flex flex-col items-center justify-center gap-1 border cursor-pointer transition ${
+                    active
+                      ? "bg-[#FFD621]/20 border-[#FFD621] scale-[1.03] shadow-lg"
+                      : "bg-[#070042]/55 border-[#7F7FF0]/25 hover:border-[#7F7FF0]/70"
+                  }`}
+                >
+                  <PlayerAvatar avatar={buildPlayerAvatar(character, accId)} className="size-12 sm:size-14" />
+                  <span className="text-[11px] font-bold text-[#EDEDFE] truncate max-w-full">
+                    {PLAYER_ACCESSORY_LABELS[accId]}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full py-2.5 rounded-xl bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold text-sm cursor-pointer shadow-lg transition"
+        >
+          Použít avatara
+        </button>
+      </div>
     </div>
   )
 }

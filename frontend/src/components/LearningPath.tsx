@@ -3,7 +3,6 @@ import {
   Brain,
   Check,
   Lock,
-  Palette,
   Play,
   ScanSearch,
   ShieldAlert,
@@ -12,10 +11,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { PlatformLogo } from "@/components/PlatformLogos"
-import { GuideAvatar } from "@/components/GuideAvatar"
-import { AicekWardrobeModal } from "@/components/AicekWardrobeModal"
 import { AicekMapScene } from "@/components/AicekMapScene"
-import { AICEK_SKINS } from "@/lib/aicekSkins"
 import {
   api,
   DEFAULT_MAP_DECORATIONS,
@@ -26,7 +22,6 @@ import {
 
 interface Props {
   units: PathUnit[]
-  userLevel: number
   demoUnlockAll: boolean
   onStartLesson: (node: PathNode) => void
   onStartScenario: (node: PathNode) => void
@@ -51,14 +46,12 @@ function LessonNodeIcon({ icon }: { icon: string }) {
 
 export function LearningPath({
   units,
-  userLevel,
   demoUnlockAll,
   onStartLesson,
   onStartScenario,
   startingNodeId,
 }: Props) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
-  const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [decorations, setDecorations] = useState<CmsDecoration[]>(DEFAULT_MAP_DECORATIONS)
   const [activeUnitId, setActiveUnitId] = useState<string>(() => units[0]?.id ?? "")
   const scrollLockUntilRef = useRef<number>(0)
@@ -109,10 +102,6 @@ export function LearningPath({
     }
   }
 
-  const unlockedSkinsCount = demoUnlockAll
-    ? AICEK_SKINS.length
-    : AICEK_SKINS.filter((s) => userLevel >= s.unlockLevel).length
-
   const allNodes = units.flatMap((u) => u.nodes)
   const totalDone = allNodes.filter((n) => n.completed).length
   const currentTargetId =
@@ -122,12 +111,6 @@ export function LearningPath({
 
   return (
     <div className="max-w-6xl mx-auto pb-12 overflow-x-clip px-1">
-      <AicekWardrobeModal
-        open={wardrobeOpen}
-        userLevel={userLevel}
-        demoUnlockAll={demoUnlockAll}
-        onClose={() => setWardrobeOpen(false)}
-      />
 
       {/* Mobile / Tablet sticky quick section switcher */}
       {units.length > 0 && (
@@ -205,42 +188,10 @@ export function LearningPath({
               )
             })}
           </nav>
-
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setWardrobeOpen(true)}
-            className="w-full text-xs border-[#FFD621]/50 bg-[#070042]/70 text-[#FFD621] hover:bg-[#FFD621]/15 font-bold"
-          >
-            <Palette className="size-3.5" /> Skiny Aička ({unlockedSkinsCount}/{AICEK_SKINS.length})
-          </Button>
         </aside>
 
         {/* Main Path Column */}
         <div className="flex-1 min-w-0 w-full space-y-7">
-          {/* Compact Aiček intro + Wardrobe Bar */}
-          <div className="max-w-2xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/80 p-3.5 shadow-lg">
-            <GuideAvatar
-              mood="idle"
-              compact
-              speech="Ahoj! Já jsem Aiček. Postupuj po cestě a odhal manipulace i podvody na každé platformě!"
-              onAvatarClick={() => setWardrobeOpen(true)}
-              className="flex-1"
-            />
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setWardrobeOpen(true)}
-                className="shrink-0 text-xs border-[#FFD621]/55 bg-[#070042]/60 text-[#FFD621] hover:bg-[#FFD621]/15 font-bold"
-              >
-                <Palette className="size-3.5" /> Skiny ({unlockedSkinsCount}/{AICEK_SKINS.length})
-              </Button>
-            </div>
-          </div>
-
           {units.map((unit) => {
             const doneCount = unit.nodes.filter((n) => n.completed).length
             const isFirst = unit.theme === "indigo"

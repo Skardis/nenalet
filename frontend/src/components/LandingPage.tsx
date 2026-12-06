@@ -3,16 +3,18 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  ChevronDown,
   Eye,
   EyeOff,
   Gamepad2,
   HelpCircle,
   Lock,
+  Pencil,
+  Play,
   Scale,
   ScanSearch,
   School,
   ShieldAlert,
+  ShieldCheck,
   Shuffle,
   Sparkles,
   Trophy,
@@ -20,14 +22,15 @@ import {
 } from "lucide-react"
 import { NenaletTypewriterLogo } from "@/components/NenaletBrand"
 import { AicekSvg } from "@/components/GuideAvatar"
+import { BuiltinFullBodyScene } from "@/components/AicekMapScene"
 import { PlatformLogo } from "@/components/PlatformLogos"
 import {
-  AvatarBuilder,
+  AvatarPickerModal,
   formatPlayerAvatarLabel,
   PlayerAvatar,
   randomPlayerAvatar,
 } from "@/components/PlayerAvatar"
-import { api, type UserProfile } from "@/lib/api"
+import { api, type ParodyPlatform, type UserProfile } from "@/lib/api"
 import "@/landing.css"
 
 const TEAM = [
@@ -47,6 +50,61 @@ const TEAM = [
     name: "Martin Škarda",
     info: "Jsem student z VOŠ a SPŠE Plzeň a jsem z okolí Plzně. Programoval jsem backend, propojení s AI, vytvořil logo.",
   },
+]
+
+const SHOWCASE_DEMOS: Array<{
+  id: string
+  platform: ParodyPlatform
+  label: string
+  sender: string
+  meta: string
+  message: string
+  xrayTag: string
+  scene: "ball" | "shield" | "book" | "detective"
+  aicekLine: string
+}> = [
+  {
+    id: "whatzapp",
+    platform: "whatzapp",
+    label: "WhatZapp",
+    sender: "Neznámé číslo (+420 739 ...)",
+    meta: "0 společných skupin · Neuložený kontakt",
+    message: "„Ahoj zlato, tady máma ❤️ Rozbil se mi mobil! Pošli mi rychle SMS kód, nebo nám odpojí internet!“",
+    xrayTag: "Falešná identita + časový nátlak",
+    scene: "shield",
+    aicekLine: "Zkontroluj číslo a zavolej raději na starý uložený kontakt!",
+  },
+  {
+    id: "facebazar",
+    platform: "facebazar",
+    label: "FaceBazar",
+    sender: "Lukáš Novotný",
+    meta: "Účet 3 dny · 1 recenze · 1 490 Kč",
+    message: "„Osobní předání bohužel nestíhám. Pošli zálohu 500 Kč předem nebo klikni na odkaz pro kurýra!“",
+    xrayTag: "Odmítání předání + záloha předem",
+    scene: "detective",
+    aicekLine: "Prověř fotku v Google Lens a žádej fotku s papírkem „NeNaleť“!",
+  },
+  {
+    id: "vintex",
+    platform: "vintex",
+    label: "Vintex",
+    sender: "Ondřej Marek",
+    meta: "Kupující · „Chyba tlačítka Koupit“",
+    message: "„Hlásí mi to chybu systému — pošli mi prosím svůj e-mail, ať ti pošlu štítek na vyzvednutí peněz!“",
+    xrayTag: "Phishing mimo tlačítko Koupit",
+    scene: "book",
+    aicekLine: "Na Vintexu platbu i štítek řeš vždy jen přes oficiální tlačítko!",
+  },
+]
+
+const LANDING_PLATFORMS: Array<{ id: ParodyPlatform; name: string }> = [
+  { id: "facebazar", name: "FaceBazar" },
+  { id: "vintex", name: "Vintex" },
+  { id: "whatzapp", name: "WhatZapp" },
+  { id: "diecord", name: "Diecord" },
+  { id: "instakram", name: "Instakram" },
+  { id: "stream", name: "Stream" },
 ]
 
 interface Props {
@@ -123,7 +181,6 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
 
   return (
     <div className="space-y-4">
-      {/* Progress dots */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {[0, 1, 2].map((idx) => (
@@ -230,7 +287,7 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
                 className="inline-flex items-center gap-1 rounded-xl bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer shrink-0 transition"
               >
                 <ScanSearch className="size-3.5" />
-                {lensChecked ? "Skryto" : "Ověřit"}
+                {lensChecked ? "Skrýt" : "Ověřit"}
               </button>
             </div>
 
@@ -253,7 +310,7 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
       {step === 2 && (
         <div className="space-y-3">
           <div>
-            <div className="text-sm font-extrabold text-white">3. Obhaj verdikt před AI soudcem & sbírej XP</div>
+            <div className="text-sm font-extrabold text-white">3. Obhaj verdikt před AI soudcem &amp; sbírej XP</div>
             <p className="text-xs text-[#c2c2f0] mt-0.5">
               Jak bys rozhodl(a) u téhle falešné zprávy? Zkus si kliknout:
             </p>
@@ -308,7 +365,6 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
         </div>
       )}
 
-      {/* Footer Nav */}
       <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#7F7FF0]/25">
         <button
           type="button"
@@ -343,6 +399,7 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
 
 export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated }: Props) {
   const [roleSwitchTeacher, setRoleSwitchTeacher] = useState(false)
+  const [activePreviewIdx, setActivePreviewIdx] = useState(0)
   const [overlay, setOverlay] = useState<"none" | "about" | "rules" | "play" | "teacher">("none")
   const [zoomModal, setZoomModal] = useState<"play" | "teacher" | null>(null)
   const [zoomClosing, setZoomClosing] = useState(false)
@@ -357,7 +414,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
   const [teacherMode, setTeacherMode] = useState<"quick" | "account">("quick")
   const [teacherAuthTab, setTeacherAuthTab] = useState<"login" | "register">("login")
 
-  // Modular character:accessory avatar state
+  // Modular character:accessory avatar state + separate AvatarPickerModal
   const [avatar, setAvatar] = useState<string>(() => randomPlayerAvatar())
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false)
   const [guestUsername, setGuestUsername] = useState("")
@@ -417,7 +474,13 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeOverlay()
+      if (e.key === "Escape") {
+        if (avatarPickerOpen) {
+          setAvatarPickerOpen(false)
+        } else {
+          closeOverlay()
+        }
+      }
     }
     window.addEventListener("keydown", onKey)
     return () => {
@@ -426,7 +489,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         window.clearTimeout(closeTimerRef.current)
       }
     }
-  }, [])
+  }, [avatarPickerOpen])
 
   function openStart() {
     setError("")
@@ -543,11 +606,20 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
   }
 
   const isCameraZoomed = overlay === "play" || overlay === "teacher"
+  const activePreview = SHOWCASE_DEMOS[activePreviewIdx]
 
   return (
     <div
       className={`landing-root ${roleSwitchTeacher ? "teacher-theme" : ""} ${isCameraZoomed ? "is-camera-zoomed" : ""}`}
     >
+      {/* Separate Spacious Avatar Picker Modal */}
+      <AvatarPickerModal
+        open={avatarPickerOpen}
+        value={avatar}
+        onChange={setAvatar}
+        onClose={() => setAvatarPickerOpen(false)}
+      />
+
       {(overlay === "about" || overlay === "rules") && (
         <div className="backdrop-overlay" onClick={closeOverlay} />
       )}
@@ -690,50 +762,44 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
             </div>
           )}
 
-          {/* Compact Modular Avatar Bar */}
+          {/* Compact Trigger Row -> Opens Spacious AvatarPickerModal */}
           {(playTab === "guest" || playTab === "room" || authSubTab === "register") && (
-            <div className="mb-3 rounded-xl bg-[#070042]/55 border border-[#7F7FF0]/30 p-2 space-y-2">
-              <div className="flex items-center justify-between gap-2">
+            <div className="mb-3 rounded-xl bg-[#070042]/60 border border-[#7F7FF0]/30 p-2.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setAvatarPickerOpen(true)}
+                className="flex items-center gap-2.5 text-left cursor-pointer group min-w-0"
+              >
+                <div className="relative shrink-0">
+                  <PlayerAvatar avatar={avatar} className="size-10 transition-transform group-hover:scale-105 group-hover:ring-2 group-hover:ring-[#FFD621] rounded-xl" />
+                  <span className="absolute -bottom-1 -right-1 size-4 rounded-full bg-[#FFD621] text-[#070042] flex items-center justify-center shadow">
+                    <Pencil className="size-2.5" />
+                  </span>
+                </div>
+                <div className="leading-tight min-w-0">
+                  <div className="text-[10px] text-[#b8b8ea]">Tvůj avatar (klikni pro výběr)</div>
+                  <div className="text-xs font-bold text-[#EDEDFE] truncate">
+                    {formatPlayerAvatarLabel(avatar)}
+                  </div>
+                </div>
+              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setAvatarPickerOpen((v) => !v)}
-                  className="flex items-center gap-2.5 text-left cursor-pointer group min-w-0"
+                  onClick={() => setAvatar(randomPlayerAvatar(avatar))}
+                  title="Náhodná kombinace"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#7F7FF0]/35 bg-[#100956] hover:border-[#FFD621]/70 px-2 py-1 text-[11px] font-semibold text-[#EDEDFE] cursor-pointer transition"
                 >
-                  <PlayerAvatar avatar={avatar} className="size-9 shrink-0 transition-transform group-hover:scale-105" />
-                  <div className="leading-tight min-w-0">
-                    <div className="text-[10px] text-[#b8b8ea]">Tvůj avatar</div>
-                    <div className="text-xs font-bold text-[#EDEDFE] truncate">
-                      {formatPlayerAvatarLabel(avatar)}
-                    </div>
-                  </div>
+                  <Shuffle className="size-3 text-[#FFD621]" /> Jiný
                 </button>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setAvatar(randomPlayerAvatar(avatar))}
-                    title="Náhodná kombinace"
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#7F7FF0]/35 bg-[#100956] hover:border-[#FFD621]/70 px-2 py-1 text-[11px] font-semibold text-[#EDEDFE] cursor-pointer transition"
-                  >
-                    <Shuffle className="size-3 text-[#FFD621]" /> Jiný
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAvatarPickerOpen((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#7F7FF0]/35 bg-[#100956] hover:border-[#7F7FF0] px-2 py-1 text-[11px] font-semibold text-[#EDEDFE] cursor-pointer transition"
-                  >
-                    <span>Upravit</span>
-                    <ChevronDown className={`size-3 transition-transform ${avatarPickerOpen ? "rotate-180" : ""}`} />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setAvatarPickerOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#FFD621]/15 border border-[#FFD621]/50 hover:bg-[#FFD621]/25 px-2.5 py-1 text-[11px] font-bold text-[#FFD621] cursor-pointer transition"
+                >
+                  Vybrat
+                </button>
               </div>
-
-              {avatarPickerOpen && (
-                <AvatarBuilder
-                  value={avatar}
-                  onChange={setAvatar}
-                  onDone={() => setAvatarPickerOpen(false)}
-                />
-              )}
             </div>
           )}
 
@@ -1070,125 +1136,228 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         </div>
       )}
 
-      {/* Kid-Friendly Playful Illustrated Stage (matches game Deep Twilight + Periwinkle + Gold palette) */}
-      <div className="landing-stage bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.28),_#070042_62%)]">
-        {/* Soft glowing orbs & decorative SVG sparkles */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden z-[1]" aria-hidden="true">
-          <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[620px] h-[340px] rounded-full bg-[#7F7FF0]/20 blur-[90px]" />
-          <div className="absolute bottom-[-80px] left-[15%] w-[360px] h-[260px] rounded-full bg-[#FFD621]/10 blur-[95px]" />
-          <div className="absolute top-[30%] right-[10%] w-[280px] h-[240px] rounded-full bg-[#7F7FF0]/15 blur-[80px]" />
-
-          {/* Floating Parody Platform Badges around sides */}
-          <div className="hidden md:flex items-center gap-2 rounded-2xl border border-[#7F7FF0]/40 bg-[#100956]/80 px-3 py-2 shadow-xl hero-float-slow absolute top-[22%] left-[7%]">
-            <PlatformLogo platform="facebazar" className="size-8 rounded-lg" />
-            <span className="text-xs font-bold text-[#EDEDFE]">FaceBazar</span>
-          </div>
-          <div className="hidden md:flex items-center gap-2 rounded-2xl border border-[#7F7FF0]/40 bg-[#100956]/80 px-3 py-2 shadow-xl hero-float-alt absolute top-[56%] left-[9%]">
-            <PlatformLogo platform="whatzapp" className="size-8 rounded-lg" />
-            <span className="text-xs font-bold text-emerald-200">WhatZapp</span>
-          </div>
-          <div className="hidden md:flex items-center gap-2 rounded-2xl border border-[#7F7FF0]/40 bg-[#100956]/80 px-3 py-2 shadow-xl hero-float-alt absolute top-[24%] right-[7%]">
-            <PlatformLogo platform="diecord" className="size-8 rounded-lg" />
-            <span className="text-xs font-bold text-indigo-200">Diecord</span>
-          </div>
-          <div className="hidden md:flex items-center gap-2 rounded-2xl border border-[#7F7FF0]/40 bg-[#100956]/80 px-3 py-2 shadow-xl hero-float-slow absolute top-[58%] right-[9%]">
-            <PlatformLogo platform="stream" className="size-8 rounded-lg" />
-            <span className="text-xs font-bold text-sky-200">Stream</span>
-          </div>
-        </div>
-
-        {/* Top-right O nás / Jak hrát */}
-        <div className="top-right-bar flex items-center gap-1.5 sm:gap-2">
-          <button type="button" onClick={() => setOverlay("about")} className="top-corner-btn">
-            <Users className="size-3.5 sm:size-4 text-[#FFD621]" /> O nás
-          </button>
-          <button
-            type="button"
-            onClick={() => setOverlay("rules")}
-            className="top-corner-btn rules-trigger-btn"
-          >
-            <HelpCircle className="size-3.5 sm:size-4 text-[#FFD621]" /> Jak hrát
-          </button>
-        </div>
-
-        {/* Centered Typewriter Hero + Friendly Aiček */}
-        <div className="hero-stage-center relative z-10 flex-1 flex flex-col items-center justify-center px-4 pt-12 pb-2 text-center">
-          {/* Mascot + Speech Pill */}
-          <div className="flex flex-col items-center gap-2.5 mb-4">
-            <div className="rounded-full border border-[#FFD621]/55 bg-[#100956]/85 px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-[#EDEDFE] shadow-lg">
-              {roleSwitchTeacher
-                ? "🎓 Připravte třídu za 10 sekund a sledujte výsledky živě!"
-                : "🐾 Ahoj! Jsem Aiček — pomůžu ti prohlédnout každý trik!"}
-            </div>
-            <div className="size-24 sm:size-28 rounded-3xl border-2 border-[#7F7FF0]/55 bg-[#100956]/85 p-2 shadow-[0_14px_40px_rgba(7,0,66,0.85)]">
-              <AicekSvg
-                mood={roleSwitchTeacher ? "pointing" : "happy"}
-                skin="default"
-                className="w-full h-full"
-              />
-            </div>
-          </div>
-
-          {/* Big Centered Typewriter Logo */}
-          <NenaletTypewriterLogo className="text-4xl sm:text-6xl md:text-7xl font-bold" />
-
-          <h1 className="mt-3 text-lg sm:text-2xl font-extrabold text-[#EDEDFE] tracking-tight">
-            Manipulace a podvodné zprávy
-          </h1>
-          <p className="mt-1.5 max-w-xl text-xs sm:text-sm text-[#c2c2f0] leading-relaxed">
-            Hravý detektivní simulátor digitální bezpečnosti — chatuj v parodiích známých aplikací, prověřuj profily i fotky a nenech se napálit!
-          </p>
-
-          {/* 3 cute playful feature pills */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7F7FF0]/40 bg-[#100956]/85 px-3 py-1 text-[11px] font-bold text-[#EDEDFE]">
-              <ShieldAlert className="size-3.5 text-[#FFD621]" /> Bezpečný trénink proti scamům
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7F7FF0]/40 bg-[#100956]/85 px-3 py-1 text-[11px] font-bold text-[#EDEDFE]">
-              <ScanSearch className="size-3.5 text-sky-300" /> Google Lens &amp; profily
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7F7FF0]/40 bg-[#100956]/85 px-3 py-1 text-[11px] font-bold text-[#EDEDFE]">
-              <Scale className="size-3.5 text-emerald-300" /> Zpětná vazba od AI soudce
-            </span>
-          </div>
-        </div>
-
-        {/* Bottom CTA & Hrát / Učitel switch */}
-        <div className="bottom-controls">
-          <button type="button" onClick={openStart} className="start-btn">
-            <span className="relative z-10">
-              {roleSwitchTeacher ? "Otevřít učitelský režim" : "Začít hrát"}
-            </span>
-          </button>
-
-          <p className="status-hint">
-            {roleSwitchTeacher
-              ? "Režim Učitel: Živá místnost na 1 kliknutí nebo správa tříd"
-              : "Režim Hrát: Rychlá hra bez registrace, místnost nebo třída"}
-          </p>
-
+      {/* Choreographed Studio-Grade Landing Stage */}
+      <div className="min-h-screen relative overflow-hidden flex flex-col bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.28),_#070042_62%)]">
+        {/* Ambient atmosphere glow */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute -top-32 left-1/3 w-[680px] h-[360px] rounded-full bg-[#7F7FF0]/20 blur-[100px]" />
+          <div className="absolute bottom-[-120px] right-[12%] w-[460px] h-[300px] rounded-full bg-[#FFD621]/10 blur-[110px]" />
           <div
-            role="switch"
-            aria-checked={roleSwitchTeacher}
-            tabIndex={0}
-            onClick={() => setRoleSwitchTeacher((v) => !v)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault()
-                setRoleSwitchTeacher((v) => !v)
-              }
+            className="absolute inset-0 opacity-[0.045]"
+            style={{
+              backgroundImage: "radial-gradient(#EDEDFE 1px, transparent 1px)",
+              backgroundSize: "28px 28px",
             }}
-            className={`role-switch ${roleSwitchTeacher ? "is-ucitel" : ""}`}
-          >
-            <span className="role-switch-slider" />
-            <span className={`role-option ${!roleSwitchTeacher ? "text-[#EDEDFE]" : "text-[#b8b8ea]"}`}>
-              Hrát
-            </span>
-            <span className={`role-option ${roleSwitchTeacher ? "text-[#070042]" : "text-[#EDEDFE]"}`}>
-              Učitel
-            </span>
-          </div>
+          />
         </div>
+
+        {/* Step 1 Reveal: Minimal Top Navigation */}
+        <header className="reveal-step-1 relative z-20 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-5 flex items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#7F7FF0]/35 bg-[#100956]/75 backdrop-blur-md px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-[#EDEDFE] shadow">
+            <Sparkles className="size-3.5 text-[#FFD621]" />
+            <span>Simulátor kyberbezpečnosti pro školy i hráče</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setOverlay("about")} className="top-corner-btn">
+              <Users className="size-3.5 sm:size-4 text-[#FFD621]" /> O nás
+            </button>
+            <button
+              type="button"
+              onClick={() => setOverlay("rules")}
+              className="top-corner-btn rules-trigger-btn"
+            >
+              <HelpCircle className="size-3.5 sm:size-4 text-[#FFD621]" /> Jak hrát
+            </button>
+          </div>
+        </header>
+
+        {/* Main 2-Column Asymmetric Hero Stage */}
+        <main className="hero-stage-center relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 flex flex-col justify-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            {/* LEFT COLUMN: Centered-Mobile / Left-Desktop Typography + CTA */}
+            <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-5">
+              {/* Step 2 Reveal: Animated Typewriter Logo */}
+              <div className="reveal-step-2">
+                <NenaletTypewriterLogo className="text-4xl sm:text-6xl font-bold" />
+              </div>
+
+              {/* Step 3 Reveal: Headline + Subtitle */}
+              <div className="reveal-step-3 space-y-3">
+                <h1 className="text-2xl sm:text-4xl lg:text-[42px] font-black tracking-tight text-white leading-[1.15]">
+                  {roleSwitchTeacher ? (
+                    <>
+                      Kyberbezpečnost do třídy{" "}
+                      <span className="text-[#FFD621]">na jedno kliknutí.</span>
+                    </>
+                  ) : (
+                    <>
+                      Prokoukni podvod dřív,{" "}
+                      <span className="text-[#FFD621]">než klikneš.</span>
+                    </>
+                  )}
+                </h1>
+                <p className="text-sm sm:text-base text-[#c2c2f0] leading-relaxed max-w-xl">
+                  {roleSwitchTeacher
+                    ? "Vytvořte živou místnost bez registrace nebo dlouhodobou třídu s přehledem výsledků, nápověd i zdůvodnění žáků."
+                    : "Zábavná detektivní hra v parodiích známých aplikací. Chatuj s AI postavami, prověřuj profily i fotky a obhaj své rozhodnutí před AI soudcem."}
+                </p>
+              </div>
+
+              {/* Step 4 Reveal: Primary CTA + Interactive Demo + Mode Toggle */}
+              <div className="reveal-step-4 w-full flex flex-col items-center lg:items-start gap-4">
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
+                  <button
+                    type="button"
+                    onClick={openStart}
+                    className="inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-b from-[#FFD621] to-[#f0be00] hover:brightness-105 active:translate-y-0.5 text-[#070042] font-black text-sm sm:text-base px-7 py-3.5 border-b-4 border-[#9c7900] shadow-[0_12px_32px_rgba(255,214,33,0.32)] cursor-pointer transition"
+                  >
+                    <Play className="size-4 fill-[#070042]" />
+                    <span>{roleSwitchTeacher ? "Otevřít učitelský režim" : "Začít hrát"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setOverlay("rules")}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-[#7F7FF0]/50 bg-[#100956]/85 hover:bg-[#1a1275] hover:border-[#7F7FF0] text-[#EDEDFE] font-bold text-sm px-5 py-3.5 cursor-pointer transition"
+                  >
+                    <HelpCircle className="size-4 text-[#FFD621]" />
+                    <span>Vyzkoušet ukázku</span>
+                  </button>
+                </div>
+
+                {/* Tactile Role Switch */}
+                <div className="flex items-center gap-3 flex-wrap justify-center lg:justify-start">
+                  <div
+                    role="switch"
+                    aria-checked={roleSwitchTeacher}
+                    tabIndex={0}
+                    onClick={() => setRoleSwitchTeacher((v) => !v)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        setRoleSwitchTeacher((v) => !v)
+                      }
+                    }}
+                    className={`role-switch ${roleSwitchTeacher ? "is-ucitel" : ""}`}
+                  >
+                    <span className="role-switch-slider" />
+                    <span className={`role-option ${!roleSwitchTeacher ? "text-[#EDEDFE]" : "text-[#b8b8ea]"}`}>
+                      Hrát
+                    </span>
+                    <span className={`role-option ${roleSwitchTeacher ? "text-[#070042]" : "text-[#EDEDFE]"}`}>
+                      Učitel
+                    </span>
+                  </div>
+                  <span className="text-xs text-[#b8b8ea]">
+                    {roleSwitchTeacher
+                      ? "Živá místnost nebo dlouhodobá třída"
+                      : "Rychlá hra bez registrace i účet"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Step 6 Reveal: 3 Value Pills */}
+              <div className="reveal-step-6 flex flex-wrap items-center justify-center lg:justify-start gap-2 pt-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7F7FF0]/35 bg-[#100956]/80 px-3 py-1.5 text-xs font-bold text-[#EDEDFE]">
+                  <ShieldCheck className="size-3.5 text-[#FFD621]" /> Bezpečný trénink proti podvodům
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7F7FF0]/35 bg-[#100956]/80 px-3 py-1.5 text-xs font-bold text-[#EDEDFE]">
+                  <ScanSearch className="size-3.5 text-sky-300" /> Ověřování profilů a fotek
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7F7FF0]/35 bg-[#100956]/80 px-3 py-1.5 text-xs font-bold text-[#EDEDFE]">
+                  <Scale className="size-3.5 text-emerald-300" /> Hodnocení AI soudce
+                </span>
+              </div>
+            </div>
+
+            {/* RIGHT COLUMN: Step 5 Reveal — Live Interactive Preview + Grounded Full-Body Aiček */}
+            <div className="reveal-step-5 lg:col-span-6 flex flex-col items-center space-y-4">
+              <div className="w-full max-w-md rounded-3xl border border-[#7F7FF0]/45 bg-gradient-to-b from-[#130b66]/95 to-[#09033f]/98 p-4 sm:p-5 shadow-[0_24px_64px_rgba(3,0,28,0.85)] relative overflow-hidden">
+                {/* Preview Platform Tabs */}
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#7F7FF0]/25">
+                  <div className="flex items-center gap-1.5">
+                    {SHOWCASE_DEMOS.map((demo, idx) => (
+                      <button
+                        key={demo.id}
+                        type="button"
+                        onClick={() => setActivePreviewIdx(idx)}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition ${
+                          activePreviewIdx === idx
+                            ? "bg-[#7F7FF0] text-[#070042] border-[#9d9df8]"
+                            : "bg-[#070042]/70 text-[#EDEDFE]/80 border-[#7F7FF0]/30 hover:border-[#7F7FF0]"
+                        }`}
+                      >
+                        <PlatformLogo platform={demo.platform} className="size-3.5 rounded" />
+                        <span>{demo.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#FFD621] hidden sm:inline">
+                    Ukázka mise
+                  </span>
+                </div>
+
+                {/* Live Chat Trap Card */}
+                <div className="mt-3 rounded-2xl bg-[#070042]/80 border border-[#7F7FF0]/30 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <PlatformLogo platform={activePreview.platform} className="size-7 rounded-lg shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-white truncate">
+                          {activePreview.sender}
+                        </div>
+                        <div className="text-[10px] text-[#b8b8ea] truncate">
+                          {activePreview.meta}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 text-[10px] font-bold text-rose-200">
+                      Past!
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-[#EDEDFE] leading-relaxed bg-[#120b63] rounded-xl px-3 py-2 border border-white/10">
+                    {activePreview.message}
+                  </p>
+
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#FFD621]">
+                    <ShieldAlert className="size-3.5 shrink-0" />
+                    <span>Rentgen: {activePreview.xrayTag}</span>
+                  </div>
+                </div>
+
+                {/* Grounded Full-Body Aiček Pedestal */}
+                <div className="mt-4 pt-3 border-t border-[#7F7FF0]/20 flex flex-col items-center">
+                  <div className="rounded-2xl bg-[#070042]/90 border border-[#FFD621]/40 px-3 py-1.5 text-[11px] font-bold text-[#EDEDFE] text-center max-w-xs shadow">
+                    {roleSwitchTeacher
+                      ? "🎓 Připravím žákům mise a vyhodnotím jejich zdůvodnění!"
+                      : `🐾 ${activePreview.aicekLine}`}
+                  </div>
+                  <div className="w-56 sm:w-64 mt-1">
+                    <BuiltinFullBodyScene
+                      presetId={roleSwitchTeacher ? "detective" : activePreview.scene}
+                      skinOverride="default"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean Aligned Dock of Parody Platforms */}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {LANDING_PLATFORMS.map((plat) => (
+                  <div
+                    key={plat.id}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#7F7FF0]/25 bg-[#100956]/75 px-2.5 py-1 text-[11px] font-semibold text-[#c2c2f0]"
+                  >
+                    <PlatformLogo platform={plat.id} className="size-4 rounded" />
+                    <span>{plat.name}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </main>
       </div>
     </div>
   )
