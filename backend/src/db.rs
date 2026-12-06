@@ -63,6 +63,7 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
             password_hash TEXT,
             role TEXT NOT NULL DEFAULT 'student',
             avatar TEXT NOT NULL DEFAULT '🦊',
+            aicek_skin TEXT NOT NULL DEFAULT 'default',
             room_id TEXT,
             class_id TEXT,
             xp BIGINT NOT NULL DEFAULT 0,
@@ -89,6 +90,9 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
             teacher_id TEXT NOT NULL,
             active BIGINT NOT NULL DEFAULT 1,
             enabled_scenarios_json TEXT NOT NULL DEFAULT '',
+            session_status TEXT NOT NULL DEFAULT 'waiting',
+            time_limit_sec BIGINT NOT NULL DEFAULT 900,
+            started_at TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         )
         "#,
@@ -261,7 +265,11 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
         "ALTER TABLE messages ADD COLUMN seq BIGINT NOT NULL DEFAULT 0",
         "ALTER TABLE messages ADD COLUMN contact_id TEXT",
         "ALTER TABLE rooms ADD COLUMN enabled_scenarios_json TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE rooms ADD COLUMN session_status TEXT NOT NULL DEFAULT 'waiting'",
+        "ALTER TABLE rooms ADD COLUMN time_limit_sec BIGINT NOT NULL DEFAULT 900",
+        "ALTER TABLE rooms ADD COLUMN started_at TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE classes ADD COLUMN enabled_scenarios_json TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN aicek_skin TEXT NOT NULL DEFAULT 'default'",
     ];
     for sql in alters {
         let stmt = if is_postgres {

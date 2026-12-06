@@ -40,6 +40,7 @@ export interface UserProfile {
   email?: string | null
   role: "student" | "teacher"
   avatar: string
+  aicek_skin?: string
   room_id?: string | null
   class_id?: string | null
   room_name?: string | null
@@ -75,7 +76,31 @@ export interface RoomInfo {
   teacher_id: string
   active: number
   enabled_scenarios_json?: string
+  session_status?: "waiting" | "running" | "ended" | string
+  time_limit_sec?: number
+  started_at?: string
   created_at: string
+}
+
+export interface RoomParticipantPreview {
+  id: string
+  username: string
+  avatar: string
+  aicek_skin?: string
+}
+
+export interface RoomSessionState {
+  room_id: string
+  room_name: string
+  room_code: string
+  status: "waiting" | "running" | "ended"
+  time_limit_sec: number
+  started_at?: string | null
+  ends_at?: string | null
+  remaining_sec?: number | null
+  server_now: string
+  participant_count: number
+  participants: RoomParticipantPreview[]
 }
 
 export interface ClassInfo {
@@ -104,6 +129,7 @@ export interface TeacherStudentRow {
   username: string
   email?: string | null
   avatar: string
+  aicek_skin?: string
   xp: number
   level: number
   rank_title: string
@@ -416,6 +442,7 @@ export interface LeaderboardEntry {
   id: string
   username: string
   avatar: string
+  aicek_skin?: string
   xp: number
   level: number
   rank_title: string
@@ -546,6 +573,7 @@ export const api = {
     payload: {
       username?: string
       avatar?: string
+      aicek_skin?: string
       email?: string
       current_password?: string
       new_password?: string
@@ -590,7 +618,9 @@ export const api = {
   getPath: (userId?: string) =>
     USE_STATIC
       ? staticEngine.getPath(userId)
-      : request<{ units: PathUnit[] }>(`/path${userId ? `?user_id=${userId}` : ""}`),
+      : request<{ units: PathUnit[]; room_state?: RoomSessionState | null }>(
+          `/path${userId ? `?user_id=${userId}` : ""}`
+        ),
 
   completeLesson: (lessonId: string, userId: string, score: number) =>
     USE_STATIC
@@ -657,7 +687,7 @@ export const api = {
   updateRoom: (
     token: string,
     roomId: string,
-    payload: { name?: string; enabled_scenarios_json?: string }
+    payload: { name?: string; enabled_scenarios_json?: string; time_limit_sec?: number }
   ) =>
     request<RoomInfo>(
       `/teacher/rooms/${roomId}`,
@@ -665,8 +695,23 @@ export const api = {
       token
     ),
 
+  controlRoom: (
+    token: string,
+    roomId: string,
+    payload: {
+      action: "start" | "end" | "reset" | "extend"
+      time_limit_sec?: number
+      add_seconds?: number
+    }
+  ) =>
+    request<{ room: RoomInfo; room_state: RoomSessionState }>(
+      `/teacher/rooms/${roomId}/control`,
+      { method: "POST", body: JSON.stringify(payload) },
+      token
+    ),
+
   getRoomDetail: (token: string, roomId: string) =>
-    request<{ room: RoomInfo; students: TeacherStudentRow[] }>(
+    request<{ room: RoomInfo; students: TeacherStudentRow[]; room_state?: RoomSessionState | null }>(
       `/teacher/rooms/${roomId}`,
       undefined,
       token

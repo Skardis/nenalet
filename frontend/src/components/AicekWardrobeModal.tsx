@@ -11,6 +11,7 @@ interface Props {
   open: boolean
   userLevel: number
   demoUnlockAll: boolean
+  onSkinSelected?: (id: AicekSkinId) => void
   onClose: () => void
 }
 
@@ -18,6 +19,7 @@ export function AicekWardrobeModal({
   open,
   userLevel,
   demoUnlockAll,
+  onSkinSelected,
   onClose,
 }: Props) {
   const equipped = useEquippedAicekSkin()
@@ -31,6 +33,7 @@ export function AicekWardrobeModal({
   function handleSelect(id: AicekSkinId, unlocked: boolean) {
     if (!unlocked) return
     setEquippedAicekSkin(id)
+    onSkinSelected?.(id)
   }
 
   return (

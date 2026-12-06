@@ -952,6 +952,7 @@ export const staticEngine = {
   async updateProfile(payload: {
     username?: string
     avatar?: string
+    aicek_skin?: string
     email?: string
     current_password?: string
     new_password?: string
@@ -962,6 +963,9 @@ export const staticEngine = {
     }
     if (payload.avatar && payload.avatar.trim()) {
       g.user.avatar = payload.avatar.trim()
+    }
+    if (payload.aicek_skin && payload.aicek_skin.trim()) {
+      g.user.aicek_skin = payload.aicek_skin.trim()
     }
     saveGuest(g)
     return { user: g.user }
@@ -976,14 +980,14 @@ export const staticEngine = {
   async getLeaderboard(): Promise<LeaderboardEntry[]> {
     const g = loadGuest()
     const list: LeaderboardEntry[] = [
-      { id: "b1", username: "KyberEliška", avatar: "🦉", xp: 420, level: 3, rank_title: "Kyber-Detektiv", runs_won: 3, streak: 3 },
-      { id: "b2", username: "DetektivKuba", avatar: "🐺", xp: 260, level: 2, rank_title: "Pozorovatel", runs_won: 2, streak: 2 },
-      { id: g.user.id, username: g.user.username, avatar: g.user.avatar, xp: g.user.xp, level: g.user.level, rank_title: g.user.rank_title, runs_won: g.user.runs_won, streak: g.user.streak },
+      { id: "b1", username: "KyberEliška", avatar: "owl:crown", aicek_skin: "detective", xp: 420, level: 3, rank_title: "Kyber-Detektiv", runs_won: 3, streak: 3 },
+      { id: "b2", username: "DetektivKuba", avatar: "wolf:headphones", aicek_skin: "headphones", xp: 260, level: 2, rank_title: "Pozorovatel", runs_won: 2, streak: 2 },
+      { id: g.user.id, username: g.user.username, avatar: g.user.avatar, aicek_skin: g.user.aicek_skin || "default", xp: g.user.xp, level: g.user.level, rank_title: g.user.rank_title, runs_won: g.user.runs_won, streak: g.user.streak },
     ]
     return list.sort((a, b) => b.xp - a.xp).slice(0, 3)
   },
 
-  async getPath(userId?: string): Promise<{ units: PathUnit[] }> {
+  async getPath(userId?: string): Promise<{ units: PathUnit[]; room_state?: null }> {
     const g = loadGuest(userId)
     let prevDone = true
     const toLessonNode = (l: Lesson): PathNode => {

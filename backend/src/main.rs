@@ -47,6 +47,7 @@ struct UserRow {
     password_hash: Option<String>,
     role: String,
     avatar: String,
+    aicek_skin: String,
     room_id: Option<String>,
     class_id: Option<String>,
     xp: i64,
@@ -65,6 +66,7 @@ struct UserProfile {
     email: Option<String>,
     role: String,
     avatar: String,
+    aicek_skin: String,
     room_id: Option<String>,
     class_id: Option<String>,
     room_name: Option<String>,
@@ -90,6 +92,9 @@ struct RoomRow {
     teacher_id: String,
     active: i64,
     enabled_scenarios_json: String,
+    session_status: String,
+    time_limit_sec: i64,
+    started_at: String,
     created_at: String,
 }
 
@@ -203,6 +208,7 @@ struct LeaderboardEntry {
     id: String,
     username: String,
     avatar: String,
+    aicek_skin: String,
     xp: i64,
     level: i64,
     rank_title: String,
@@ -216,6 +222,7 @@ struct TeacherStudentRow {
     username: String,
     email: Option<String>,
     avatar: String,
+    aicek_skin: String,
     xp: i64,
     level: i64,
     rank_title: String,
@@ -223,6 +230,29 @@ struct TeacherStudentRow {
     runs_won: i64,
     runs_total: i64,
     avg_reasoning_score: i64,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct RoomParticipantPreview {
+    id: String,
+    username: String,
+    avatar: String,
+    aicek_skin: String,
+}
+
+#[derive(Debug, Serialize)]
+struct RoomSessionStateDto {
+    room_id: String,
+    room_name: String,
+    room_code: String,
+    status: String,
+    time_limit_sec: i64,
+    started_at: Option<String>,
+    ends_at: Option<String>,
+    remaining_sec: Option<i64>,
+    server_now: String,
+    participant_count: usize,
+    participants: Vec<RoomParticipantPreview>,
 }
 
 #[derive(Debug, Serialize)]
@@ -272,6 +302,7 @@ struct LoginReq {
 struct UpdateProfileReq {
     username: Option<String>,
     avatar: Option<String>,
+    aicek_skin: Option<String>,
     email: Option<String>,
     current_password: Option<String>,
     new_password: Option<String>,
@@ -318,6 +349,14 @@ struct QuickRoomReq {
 struct UpdateRoomReq {
     name: Option<String>,
     enabled_scenarios_json: Option<String>,
+    time_limit_sec: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ControlRoomReq {
+    action: String,
+    time_limit_sec: Option<i64>,
+    add_seconds: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -444,6 +483,7 @@ async fn build_user_profile(pool: &AnyPool, user: UserRow) -> Result<UserProfile
         email: user.email,
         role: user.role,
         avatar: user.avatar,
+        aicek_skin: user.aicek_skin,
         room_id: user.room_id,
         class_id: user.class_id,
         room_name: room_info.as_ref().map(|r| r.0.clone()),
@@ -832,6 +872,20 @@ async fn update_profile(
         user.avatar.clone()
     };
 
+    let next_aicek_skin = if let Some(raw_skin) = req.aicek_skin {
+        let trimmed = raw_skin.trim().to_lowercase();
+        if !trimmed.is_empty()
+            && trimmed.len() <= 24
+            && trimmed.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        {
+            trimmed
+        } else {
+            "default".to_string()
+        }
+    } else {
+        user.aicek_skin.clone()
+    };
+
     let mut next_email = user.email.clone();
     let mut next_password_hash = user.password_hash.clone();
 
@@ -886,10 +940,11 @@ async fn update_profile(
     }
 
     sqlx::query(
-        "UPDATE users SET username = $1, avatar = $2, email = $3, password_hash = $4 WHERE id = $5",
+        "UPDATE users SET username = $1, avatar = $2, aicek_skin = $3, email = $4, password_hash = $5 WHERE id = $6",
     )
     .bind(&next_username)
     .bind(&next_avatar)
+    .bind(&next_aicek_skin)
     .bind(&next_email)
     .bind(&next_password_hash)
     .bind(&user.id)
@@ -1064,6 +1119,7 @@ async fn get_leaderboard(
             id: u.id,
             username: u.username,
             avatar: u.avatar,
+            aicek_skin: u.aicek_skin,
             xp: u.xp,
             level: u.level,
             rank_title: rank_title(u.level).to_string(),
@@ -1262,6 +1318,7 @@ async fn build_teacher_student_rows(
             username: u.username,
             email: u.email,
             avatar: u.avatar,
+            aicek_skin: u.aicek_skin,
             xp: u.xp,
             level: u.level,
             rank_title: rank_title(u.level).to_string(),
@@ -1272,6 +1329,97 @@ async fn build_teacher_student_rows(
         });
     }
     Ok(out)
+}
+
+fn compute_room_state(room: &RoomRow) -> (String, Option<String>, Option<i64>) {
+    let now = Utc::now();
+    if room.session_status == "running" {
+        if room.time_limit_sec > 0 {
+            if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(room.started_at.trim()) {
+                let started_utc = parsed.with_timezone(&Utc);
+                let ends_utc = started_utc + chrono::Duration::seconds(room.time_limit_sec);
+                let rem = (ends_utc - now).num_seconds();
+                if rem <= 0 {
+                    return ("ended".to_string(), Some(ends_utc.to_rfc3339()), Some(0));
+                }
+                return ("running".to_string(), Some(ends_utc.to_rfc3339()), Some(rem));
+            }
+        }
+        return ("running".to_string(), None, None);
+    }
+    let status = if room.session_status == "ended" {
+        "ended".to_string()
+    } else {
+        "waiting".to_string()
+    };
+    (status, None, None)
+}
+
+async fn build_room_session_state_dto(
+    pool: &AnyPool,
+    room: &RoomRow,
+) -> Result<RoomSessionStateDto, sqlx::Error> {
+    let all_participants: Vec<RoomParticipantPreview> = sqlx::query_as(
+        "SELECT id, username, avatar, aicek_skin FROM users WHERE room_id = $1 ORDER BY created_at ASC",
+    )
+    .bind(&room.id)
+    .fetch_all(pool)
+    .await?;
+
+    let participant_count = all_participants.len();
+    let participants = all_participants.into_iter().take(40).collect();
+    let (status, ends_at, remaining_sec) = compute_room_state(room);
+
+    Ok(RoomSessionStateDto {
+        room_id: room.id.clone(),
+        room_name: room.name.clone(),
+        room_code: room.code.clone(),
+        status,
+        time_limit_sec: room.time_limit_sec,
+        started_at: if room.started_at.trim().is_empty() {
+            None
+        } else {
+            Some(room.started_at.clone())
+        },
+        ends_at,
+        remaining_sec,
+        server_now: Utc::now().to_rfc3339(),
+        participant_count,
+        participants,
+    })
+}
+
+async fn check_student_room_gate(
+    pool: &AnyPool,
+    room_id: Option<&str>,
+) -> Result<(), (StatusCode, Json<ApiError>)> {
+    let Some(rid) = room_id else {
+        return Ok(());
+    };
+    let room_opt: Option<RoomRow> = sqlx::query_as("SELECT * FROM rooms WHERE id = $1")
+        .bind(rid)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let Some(room) = room_opt else {
+        return Ok(());
+    };
+
+    let (status, _, _) = compute_room_state(&room);
+    if status == "waiting" {
+        return Err(err_resp(
+            StatusCode::FORBIDDEN,
+            "Hra ještě nezačala. Počkej, až učitel místnost spustí!",
+        ));
+    }
+    if status == "ended" {
+        return Err(err_resp(
+            StatusCode::FORBIDDEN,
+            "Časový limit místnosti vypršel.",
+        ));
+    }
+    Ok(())
 }
 
 async fn get_room_detail(
@@ -1297,6 +1445,10 @@ async fn get_room_detail(
     .await
     .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
+    let room_state = build_room_session_state_dto(&state.db, &room)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
     let students = build_teacher_student_rows(&state.db, users)
         .await
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
@@ -1304,6 +1456,7 @@ async fn get_room_detail(
     Ok(Json(serde_json::json!({
         "room": room,
         "students": students,
+        "room_state": room_state,
     })))
 }
 
@@ -1337,14 +1490,21 @@ async fn update_room(
         Some(raw) => sanitize_enabled_scenarios_json(&raw)?,
         None => existing.enabled_scenarios_json,
     };
+    let new_time_limit = req
+        .time_limit_sec
+        .map(|s| s.clamp(0, 14400))
+        .unwrap_or(existing.time_limit_sec);
 
-    sqlx::query("UPDATE rooms SET name = $1, enabled_scenarios_json = $2 WHERE id = $3")
-        .bind(&new_name)
-        .bind(&new_scenarios_json)
-        .bind(&room_id)
-        .execute(&state.db)
-        .await
-        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    sqlx::query(
+        "UPDATE rooms SET name = $1, enabled_scenarios_json = $2, time_limit_sec = $3 WHERE id = $4",
+    )
+    .bind(&new_name)
+    .bind(&new_scenarios_json)
+    .bind(new_time_limit)
+    .bind(&room_id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let updated: RoomRow = sqlx::query_as("SELECT * FROM rooms WHERE id = $1")
         .bind(&room_id)
@@ -1352,6 +1512,96 @@ async fn update_room(
         .await
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(updated))
+}
+
+async fn control_room(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(room_id): Path<String>,
+    Json(req): Json<ControlRoomReq>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
+    let teacher = require_teacher(&state.db, &headers).await?;
+    let existing: RoomRow =
+        sqlx::query_as("SELECT * FROM rooms WHERE id = $1 AND teacher_id = $2")
+            .bind(&room_id)
+            .bind(&teacher.id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Místnost nenalezena."))?;
+
+    let (next_status, next_started_at, next_limit) = match req.action.trim() {
+        "start" => {
+            let limit = req
+                .time_limit_sec
+                .map(|s| s.clamp(0, 7200))
+                .unwrap_or(existing.time_limit_sec);
+            ("running".to_string(), Utc::now().to_rfc3339(), limit)
+        }
+        "end" => ("ended".to_string(), existing.started_at.clone(), existing.time_limit_sec),
+        "reset" => {
+            let limit = req
+                .time_limit_sec
+                .map(|s| s.clamp(0, 7200))
+                .unwrap_or(existing.time_limit_sec);
+            ("waiting".to_string(), String::new(), limit)
+        }
+        "extend" => {
+            let add = req.add_seconds.unwrap_or(300).clamp(30, 3600);
+            if existing.started_at.trim().is_empty() {
+                (
+                    existing.session_status.clone(),
+                    existing.started_at.clone(),
+                    (existing.time_limit_sec + add).clamp(0, 14400),
+                )
+            } else {
+                let (eff_status, _, rem_opt) = compute_room_state(&existing);
+                let new_limit = if eff_status == "ended" || rem_opt == Some(0) {
+                    if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(existing.started_at.trim()) {
+                        let elapsed = (Utc::now() - parsed.with_timezone(&Utc)).num_seconds().max(0);
+                        (elapsed + add).clamp(0, 14400)
+                    } else {
+                        add
+                    }
+                } else {
+                    (existing.time_limit_sec + add).clamp(0, 14400)
+                };
+                ("running".to_string(), existing.started_at.clone(), new_limit)
+            }
+        }
+        _ => {
+            return Err(err_resp(
+                StatusCode::BAD_REQUEST,
+                "Neznámá akce ovládání místnosti.",
+            ));
+        }
+    };
+
+    sqlx::query(
+        "UPDATE rooms SET session_status = $1, started_at = $2, time_limit_sec = $3 WHERE id = $4",
+    )
+    .bind(&next_status)
+    .bind(&next_started_at)
+    .bind(next_limit)
+    .bind(&room_id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let updated: RoomRow = sqlx::query_as("SELECT * FROM rooms WHERE id = $1")
+        .bind(&room_id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let room_state = build_room_session_state_dto(&state.db, &updated)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(serde_json::json!({
+        "room": updated,
+        "room_state": room_state,
+    })))
 }
 
 async fn delete_room(
@@ -1635,6 +1885,7 @@ async fn get_path(
     let mut completed_lessons = HashMap::<String, i64>::new();
     let mut completed_scenarios = HashMap::<String, (bool, i64)>::new();
     let mut enabled_filter: Option<HashSet<String>> = None;
+    let mut room_state: Option<RoomSessionStateDto> = None;
 
     if let Some(uid) = query.user_id {
         let l_rows: Vec<(String, i64)> = sqlx::query_as(
@@ -1673,23 +1924,36 @@ async fn get_path(
                 .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
         if let Some((room_id_opt, class_id_opt)) = scope {
-            let raw_filter: Option<(String,)> = if let Some(rid) = room_id_opt {
-                sqlx::query_as("SELECT enabled_scenarios_json FROM rooms WHERE id = $1")
+            let raw_filter: Option<String> = if let Some(rid) = room_id_opt {
+                let room_opt: Option<RoomRow> = sqlx::query_as("SELECT * FROM rooms WHERE id = $1")
                     .bind(&rid)
                     .fetch_optional(&state.db)
                     .await
-                    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+                    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+                if let Some(room) = room_opt {
+                    let filter_val = room.enabled_scenarios_json.clone();
+                    room_state = Some(
+                        build_room_session_state_dto(&state.db, &room)
+                            .await
+                            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+                    );
+                    Some(filter_val)
+                } else {
+                    None
+                }
             } else if let Some(cid) = class_id_opt {
-                sqlx::query_as("SELECT enabled_scenarios_json FROM classes WHERE id = $1")
-                    .bind(&cid)
-                    .fetch_optional(&state.db)
-                    .await
-                    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+                let row_opt: Option<(String,)> =
+                    sqlx::query_as("SELECT enabled_scenarios_json FROM classes WHERE id = $1")
+                        .bind(&cid)
+                        .fetch_optional(&state.db)
+                        .await
+                        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+                row_opt.map(|r| r.0)
             } else {
                 None
             };
 
-            if let Some((json_str,)) = raw_filter {
+            if let Some(json_str) = raw_filter {
                 let trimmed = json_str.trim();
                 if !trimmed.is_empty() {
                     if let Ok(ids) = serde_json::from_str::<Vec<String>>(trimmed) {
@@ -1816,7 +2080,10 @@ async fn get_path(
         }
     }
 
-    Ok(Json(serde_json::json!({ "units": units })))
+    Ok(Json(serde_json::json!({
+        "units": units,
+        "room_state": room_state,
+    })))
 }
 
 async fn complete_lesson(
@@ -1833,6 +2100,8 @@ async fn complete_lesson(
         .await
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Uživatel nenalezen."))?;
+
+    check_student_room_gate(&state.db, user_before.room_id.as_deref()).await?;
 
     let already: Option<(i64,)> = sqlx::query_as(
         "SELECT score FROM lesson_completions WHERE user_id = $1 AND lesson_id = $2",
@@ -1915,14 +2184,17 @@ async fn start_run(
     State(state): State<AppState>,
     Json(req): Json<StartRunReq>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
-    let user_row: Option<(String, String)> = sqlx::query_as("SELECT id, username FROM users WHERE id = $1")
-        .bind(&req.user_id)
-        .fetch_optional(&state.db)
-        .await
-        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let Some((_, player_name)) = user_row else {
+    let user_row: Option<(String, String, Option<String>)> =
+        sqlx::query_as("SELECT id, username, room_id FROM users WHERE id = $1")
+            .bind(&req.user_id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let Some((_, player_name, room_id_opt)) = user_row else {
         return Err(err_resp(StatusCode::NOT_FOUND, "Uživatel nenalezen."));
     };
+
+    check_student_room_gate(&state.db, room_id_opt.as_deref()).await?;
 
     let rand_uuid = Uuid::new_v4();
     let bytes = rand_uuid.as_bytes();
@@ -2657,6 +2929,7 @@ async fn main() {
         .route("/api/teacher/overview", get(teacher_overview))
         .route("/api/teacher/rooms", post(create_room))
         .route("/api/teacher/rooms/:id", get(get_room_detail).patch(update_room).delete(delete_room))
+        .route("/api/teacher/rooms/:id/control", post(control_room))
         .route("/api/teacher/classes", post(create_class))
         .route("/api/teacher/classes/:id", get(get_class_detail).patch(update_class))
         .route("/api/teacher/classes/:id/students/:student_id", delete(remove_student_from_class))
