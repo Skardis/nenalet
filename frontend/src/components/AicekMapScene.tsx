@@ -1,7 +1,31 @@
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { AicekSkinOverlay } from "@/components/GuideAvatar"
 import { useEquippedAicekSkin, type AicekSkinId } from "@/lib/aicekSkins"
 import { resolveMediaUrl, type CmsDecoration } from "@/lib/api"
+
+function useSceneClock(periodMs: number): number {
+  const [phase, setPhase] = useState(0.18)
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (reduced) return
+
+    let rafId = 0
+    const t0 = performance.now()
+    const tick = (now: number) => {
+      const elapsed = (now - t0) % periodMs
+      setPhase(elapsed / periodMs)
+      rafId = window.requestAnimationFrame(tick)
+    }
+    rafId = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [periodMs])
+
+  return phase
+}
 
 export const BUILTIN_SCENE_PRESETS = [
   { id: "ball", label: "Celé tělo · Hraje si s míčkem" },
@@ -29,10 +53,12 @@ function PuppyHead({
   skin,
   eyeMode,
   filterId,
+  eyeOffsetY = 0,
 }: {
   skin: AicekSkinId
   eyeMode: EyeMode
   filterId: string
+  eyeOffsetY?: number
 }) {
   const uid = useId().replace(/:/g, "")
   const idHead = `${uid}-mh`
@@ -149,7 +175,7 @@ function PuppyHead({
       />
 
       {/* Glowing Yellow LED Eyes */}
-      <g filter={`url(#${filterId})`}>
+      <g filter={`url(#${filterId})`} transform={eyeOffsetY ? `translate(0, ${eyeOffsetY})` : undefined}>
         {eyeMode === "sleep" ? (
           /* Pixelated Yellow Z Z Eyes matching user's reference art! */
           <g fill="none" stroke="#ffd835" strokeWidth="3.2" strokeLinecap="square" strokeLinejoin="miter">
@@ -252,6 +278,409 @@ function SceneGroundShadow({
       <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="#030021" opacity="0.28" />
       <ellipse cx={cx} cy={cy - 1} rx={rx * 0.72} ry={ry * 0.65} fill="#030021" opacity="0.42" />
     </g>
+  )
+}
+
+function BallBackJuggleScene({
+  skin,
+  filterId,
+}: {
+  skin: AicekSkinId
+  filterId: string
+}) {
+  const uid = useId().replace(/:/g, "")
+  const phase = useSceneClock(1350)
+  const flight = Math.sin(phase * Math.PI) // 0 at paws, 1 at apex
+  const impact = Math.max(0, 1 - flight * 4.5)
+  const pawDip = impact * 6.5
+  const squashX = 1 + impact * 0.14
+  const squashY = 1 - impact * 0.14
+  const ballX = 152 + Math.sin(phase * Math.PI * 2) * 3
+  const ballY = 66 - flight * 44
+  const ballSpin = phase * 360
+  const hindKick = Math.sin(phase * Math.PI * 2) * 14
+  const tailWag = Math.sin(phase * Math.PI * 4) * 10
+  const eyeTrackY = -flight * 4.2
+
+  const clipId = `${uid}-ballClip`
+  const ballGradId = `${uid}-ballGrad`
+  const bodyGradId = `${uid}-backBodyGrad`
+
+  return (
+    <svg viewBox="0 0 265 180" className="w-full h-auto overflow-visible select-none">
+      <defs>
+        <filter id={filterId} x="-35%" y="-35%" width="170%" height="170%">
+          <feGaussianBlur stdDeviation="2.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <linearGradient id={bodyGradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="65%" stopColor="#f1f5f9" />
+          <stop offset="100%" stopColor="#cbd5e1" />
+        </linearGradient>
+        <radialGradient id={ballGradId} cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#fff7ae" />
+          <stop offset="45%" stopColor="#FFD621" />
+          <stop offset="100%" stopColor="#c48a00" />
+        </radialGradient>
+        <clipPath id={clipId}>
+          <circle cx="0" cy="0" r="19" />
+        </clipPath>
+      </defs>
+
+      {/* Wide grounded shadow under back-lying puppy */}
+      <SceneGroundShadow cx={136} cy={159} rx={94} ry={13} />
+
+      {/* Sparkle near apex */}
+      <path
+        d="M214 26 L217 31 L222 34 L217 37 L214 42 L211 37 L206 34 L211 31 Z"
+        fill="#FFD621"
+        opacity={0.35 + flight * 0.65}
+      />
+
+      {/* Tail wagging behind hip on right */}
+      <g transform={`rotate(${tailWag} 198 134)`}>
+        <path
+          d="M196 134 C220 126, 228 96, 208 82 C202 78, 196 84, 201 90 C213 102, 208 118, 192 124 Z"
+          fill="#f8fafc"
+          stroke="#2b2126"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+      </g>
+
+      {/* Far Hind Leg kicking happily in the air */}
+      <g transform={`rotate(${-hindKick * 0.8} 194 126)`}>
+        <path
+          d="M188 124 L214 96 C222 88, 232 96, 224 106 L198 134 Z"
+          fill="#dce5f0"
+          stroke="#2b2126"
+          strokeWidth="3.3"
+          strokeLinejoin="round"
+        />
+        <line x1="201" y1="112" x2="210" y2="120" stroke="#525a62" strokeWidth="4" strokeLinecap="round" />
+      </g>
+
+      {/* Rounded 3D Back-Lying Body */}
+      <path
+        d="M84 114 C104 94, 174 96, 200 116 C214 128, 208 152, 178 154 H102 C82 154, 72 132, 84 114 Z"
+        fill={`url(#${bodyGradId})`}
+        stroke="#2b2126"
+        strokeWidth="3.8"
+      />
+      {/* Belly light sheen */}
+      <path
+        d="M108 106 C134 100, 166 102, 186 112"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        opacity="0.85"
+      />
+
+      {/* Near Hind Leg + Hip Joint */}
+      <g transform={`rotate(${hindKick} 188 132)`}>
+        <path
+          d="M182 132 C194 116, 212 106, 224 110 C234 114, 230 130, 216 136 L190 144 Z"
+          fill="#f8fafc"
+          stroke="#2b2126"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+        <ellipse cx="190" cy="134" rx="7.5" ry="9" fill="#525a62" stroke="#2b2126" strokeWidth="2.3" />
+      </g>
+
+      {/* Dynamic shadow of the bouncing ball cast on belly */}
+      <ellipse
+        cx={148}
+        cy={118}
+        rx={16 - flight * 8}
+        ry={4.5 - flight * 2}
+        fill="#030021"
+        opacity={0.32 - flight * 0.2}
+      />
+
+      {/* Far Raised Front Paw tossing the ball */}
+      <g transform={`translate(0, ${pawDip * 0.8})`}>
+        <path
+          d="M132 106 L128 82 C126 72, 142 70, 144 82 L148 106 Z"
+          fill="#dce5f0"
+          stroke="#2b2126"
+          strokeWidth="3.3"
+          strokeLinejoin="round"
+        />
+        <line x1="130" y1="90" x2="145" y2="90" stroke="#525a62" strokeWidth="4" strokeLinecap="round" />
+      </g>
+
+      {/* Near Raised Front Paw tossing the ball */}
+      <g transform={`translate(0, ${pawDip})`}>
+        <path
+          d="M148 108 L154 80 C156 70, 172 72, 170 84 L162 112 Z"
+          fill="#f8fafc"
+          stroke="#2b2126"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+        <line x1="152" y1="92" x2="167" y2="94" stroke="#525a62" strokeWidth="4.4" strokeLinecap="round" />
+      </g>
+
+      {/* Teal Collar + Hanging Aiček Tag */}
+      <path
+        d="M84 106 C96 120, 108 134, 102 150 L93 148 C98 132, 88 120, 76 110 Z"
+        fill="#3c7a89"
+        stroke="#2b2126"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <CollarTag x={105} y={138} />
+
+      {/* Head Tilted Upward Watching the Ball */}
+      <g transform="translate(10, 42) rotate(-20 70 72) scale(0.95)">
+        <PuppyHead skin={skin} eyeMode="happy" filterId={filterId} eyeOffsetY={eyeTrackY} />
+      </g>
+
+      {/* 3D Shaded Spinning & Squashing Striped Ball */}
+      <g transform={`translate(${ballX}, ${ballY}) scale(${squashX}, ${squashY})`}>
+        <circle r="19" fill={`url(#${ballGradId})`} stroke="#2b2126" strokeWidth="3" />
+        <g clipPath={`url(#${clipId})`}>
+          <g transform={`rotate(${ballSpin})`}>
+            <path
+              d="M-20 -7 Q0 5 20 -7 M-20 8 Q0 -3 20 8"
+              fill="none"
+              stroke="#4f46e5"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+            <polygon points="0,-9 7,-2 4,7 -4,7 -7,-2" fill="#1e1b4b" opacity="0.82" />
+          </g>
+        </g>
+        {/* Fixed top-left specular highlight stays anchored to light source for 3D depth */}
+        <circle cx="-6" cy="-7" r="4.2" fill="#ffffff" opacity="0.58" />
+        <circle r="19" fill="none" stroke="#2b2126" strokeWidth="3" />
+      </g>
+    </svg>
+  )
+}
+
+function Chase3DScene({
+  skin,
+  filterId,
+}: {
+  skin: AicekSkinId
+  filterId: string
+}) {
+  const uid = useId().replace(/:/g, "")
+  const phase = useSceneClock(2500)
+  const theta = phase * Math.PI * 2
+  const sinT = Math.sin(theta)
+  const cosT = Math.cos(theta)
+
+  // 3/4 angled top-down elliptical orbit
+  const x = 132 + 54 * cosT
+  const y = 104 + 23 * sinT
+  const depth = (sinT + 1) / 2 // 0 = far back, 1 = front foreground
+  const scale = 0.74 + 0.32 * depth
+  const bob = -Math.abs(Math.sin(theta * 4)) * 6.5
+
+  // Velocity along x: d/dtheta(cosT) = -sinT
+  const flipX = -sinT < 0 ? -1 : 1
+  const isBackView = sinT < -0.12
+  const stride = Math.sin(theta * 6) * 8
+  const tailWag = Math.sin(theta * 5) * 14
+
+  // Trailing dust puff behind paws along ellipse
+  const dustTheta = theta - 0.55
+  const dustX = 132 + 54 * Math.cos(dustTheta)
+  const dustY = 114 + 23 * Math.sin(dustTheta)
+  const dustTheta2 = theta - 0.85
+  const dustX2 = 132 + 54 * Math.cos(dustTheta2)
+  const dustY2 = 114 + 23 * Math.sin(dustTheta2)
+
+  return (
+    <svg viewBox="0 0 265 180" className="w-full h-auto overflow-visible select-none">
+      <defs>
+        <filter id={filterId} x="-35%" y="-35%" width="170%" height="170%">
+          <feGaussianBlur stdDeviation="2.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <radialGradient id={`${uid}-pad`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#1e156e" stopOpacity="0.65" />
+          <stop offset="100%" stopColor="#070042" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* Angled 3/4 Perspective Ground Pad & Circular Track */}
+      <ellipse cx="132" cy="116" rx="108" ry="38" fill={`url(#${uid}-pad)`} />
+      <ellipse
+        cx="132"
+        cy="115"
+        rx="74"
+        ry="27"
+        fill="none"
+        stroke="#7F7FF0"
+        strokeWidth="3.5"
+        strokeDasharray="16 12"
+        strokeLinecap="round"
+        strokeOpacity="0.45"
+      />
+
+      {/* Twinkling Depth Sparkles */}
+      <path
+        d="M44 46 L46.5 51 L52 53.5 L46.5 56 L44 61 L41.5 56 L36 53.5 L41.5 51 Z"
+        fill="#FFD621"
+        opacity={0.4 + 0.5 * depth}
+      />
+      <path
+        d="M222 44 L224 48 L228 50 L224 52 L222 56 L220 52 L216 50 L220 48 Z"
+        fill="#7F7FF0"
+        opacity={0.4 + 0.5 * (1 - depth)}
+      />
+
+      {/* Animated Dust Puffs Trailing Behind Paws */}
+      <circle cx={dustX} cy={dustY} r={5.5 * scale} fill="#c4c4f7" opacity="0.34" />
+      <circle cx={dustX2} cy={dustY2} r={3.8 * scale} fill="#c4c4f7" opacity="0.2" />
+
+      {/* Perspective Ground Shadow Directly Under Aiček */}
+      <ellipse
+        cx={x}
+        cy={y + 16 * scale}
+        rx={(34 + bob * 0.7) * scale}
+        ry={10 * scale}
+        fill="#030021"
+        opacity={0.34 + 0.2 * depth}
+      />
+
+      {/* 3D Running Puppy Positioned in Orbit */}
+      <g transform={`translate(${x}, ${y + bob}) scale(${flipX * scale}, ${scale})`}>
+        {isBackView ? (
+          /* 3/4 Back-Top View when running across the far side of the circle */
+          <g transform="translate(-44, -56)">
+            {/* Running Hind Legs kicking backward */}
+            <path
+              d={`M${18 + stride * 0.5} 48 L${8 + stride} 68 C6 72, 16 74, 20 68 L28 50 Z`}
+              fill="#dce5f0"
+              stroke="#2b2126"
+              strokeWidth="3.2"
+            />
+            <path
+              d={`M${54 - stride * 0.5} 48 L${62 - stride} 68 C64 72, 54 74, 50 68 L44 50 Z`}
+              fill="#f8fafc"
+              stroke="#2b2126"
+              strokeWidth="3.2"
+            />
+
+            {/* Back Torso */}
+            <ellipse cx="44" cy="40" rx="28" ry="20" fill="#f8fafc" stroke="#2b2126" strokeWidth="3.6" />
+            <path d="M24 30 Q44 22 64 30" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
+
+            {/* Back of White Head & Dark Ears */}
+            <g transform="translate(18, -14) scale(0.76)">
+              <path
+                d="M16 42 C2 48, -2 72, 6 88 C10 94, 20 90, 24 80 Z"
+                fill="#43474f"
+                stroke="#2b2126"
+                strokeWidth="3.4"
+              />
+              <path
+                d="M124 42 C138 48, 142 72, 134 88 C130 94, 120 90, 116 80 Z"
+                fill="#43474f"
+                stroke="#2b2126"
+                strokeWidth="3.4"
+              />
+              <circle cx="70" cy="60" r="38" fill="#f1f5f9" stroke="#2b2126" strokeWidth="3.8" />
+              <path
+                d="M42 94 Q70 104 98 94 L95 103 Q70 112 45 103 Z"
+                fill="#3c8d94"
+                stroke="#2b2126"
+                strokeWidth="3"
+              />
+              <AicekSkinOverlay skin={skin} />
+            </g>
+
+            {/* Wagging White Tail in Foreground */}
+            <g transform={`rotate(${tailWag} 20 40)`}>
+              <path
+                d="M22 42 C4 36, 0 12, 16 4 C22 2, 26 8, 21 14 C12 22, 15 32, 26 36 Z"
+                fill="#ffffff"
+                stroke="#2b2126"
+                strokeWidth="3.4"
+                strokeLinejoin="round"
+              />
+            </g>
+          </g>
+        ) : (
+          /* 3/4 Front-Side Running Pose when bounding across the foreground */
+          <g transform="translate(-48, -62)">
+            {/* Wagging Tail behind rump */}
+            <g transform={`rotate(${tailWag} 16 44)`}>
+              <path
+                d="M18 44 C-2 36, -4 10, 14 4 C20 2, 22 8, 17 14 C8 22, 11 34, 24 38 Z"
+                fill="#f8fafc"
+                stroke="#2b2126"
+                strokeWidth="3.4"
+                strokeLinejoin="round"
+              />
+            </g>
+
+            {/* Back/Far Running Paws */}
+            <path
+              d={`M${24 - stride * 0.6} 50 L${16 - stride} 70 C14 75, 24 76, 28 70 L34 52 Z`}
+              fill="#dce5f0"
+              stroke="#2b2126"
+              strokeWidth="3.2"
+            />
+            <path
+              d={`M${62 + stride * 0.6} 50 L${70 + stride} 70 C72 75, 62 76, 58 70 L52 52 Z`}
+              fill="#dce5f0"
+              stroke="#2b2126"
+              strokeWidth="3.2"
+            />
+
+            {/* Compact Running Torso */}
+            <path
+              d="M18 42 C24 22, 68 22, 78 42 C82 54, 72 62, 52 62 H30 C16 62, 12 52, 18 42 Z"
+              fill="#f8fafc"
+              stroke="#2b2126"
+              strokeWidth="3.6"
+            />
+
+            {/* Near Running Hind & Front Paws */}
+            <path
+              d={`M${26 + stride * 0.7} 48 L${20 + stride} 72 C18 77, 29 78, 32 71 L36 52 Z`}
+              fill="#f8fafc"
+              stroke="#2b2126"
+              strokeWidth="3.4"
+            />
+            <path
+              d={`M${60 - stride * 0.7} 48 L${68 - stride} 72 C70 77, 59 78, 56 71 L50 52 Z`}
+              fill="#f8fafc"
+              stroke="#2b2126"
+              strokeWidth="3.4"
+            />
+
+            {/* Teal Collar + Tag */}
+            <path
+              d="M52 28 C64 38, 74 44, 80 38 L78 46 C70 52, 58 46, 48 34 Z"
+              fill="#3c7a89"
+              stroke="#2b2126"
+              strokeWidth="2.8"
+            />
+            <CollarTag x={74} y={50} />
+
+            {/* Joyful Head Looking Toward Tail */}
+            <g transform="translate(36, -24) scale(0.76) rotate(8 70 72)">
+              <PuppyHead skin={skin} eyeMode="happy" filterId={filterId} />
+            </g>
+          </g>
+        )}
+      </g>
+    </svg>
   )
 }
 
@@ -592,130 +1021,7 @@ export function BuiltinFullBodyScene({
       )
 
     case "ball":
-      /* Playful play-bow pose with wagging tail & spinning bouncing ball! */
-      return (
-        <svg viewBox="0 0 265 175" className="w-full h-auto overflow-visible select-none">
-          <defs>
-            <filter id={filterId} x="-35%" y="-35%" width="170%" height="170%">
-              <feGaussianBlur stdDeviation="2.2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          <SceneGroundShadow cx={102} cy={158} rx={74} ry={10} />
-          {/* Shadow under bouncing ball */}
-          <ellipse cx="220" cy="156" rx="18" ry="5.5" fill="#030021" opacity="0.52">
-            <animate attributeName="rx" values="19;9;19" dur="1.35s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0.55;0.2;0.55" dur="1.35s" repeatCount="indefinite" />
-          </ellipse>
-
-          {/* Twinkling sparkles */}
-          <path d="M22 30 L25 36 L31 39 L25 42 L22 48 L19 42 L13 39 L19 36 Z" fill="#FFD621">
-            <animate attributeName="opacity" values="0.3;1;0.3" dur="2s" repeatCount="indefinite" />
-          </path>
-
-          {/* Wagging tail (rapid happy wag!) */}
-          <g>
-            <animateTransform
-              attributeName="transform"
-              type="rotate"
-              values="-10 38 78; 16 38 78; -10 38 78"
-              dur="0.65s"
-              repeatCount="indefinite"
-            />
-            <path
-              d="M42 82 C20 68, 16 32, 42 20 C48 18, 51 24, 46 29 C31 42, 34 62, 48 74 Z"
-              fill="#f8fafc"
-              stroke="#2b2126"
-              strokeWidth="3.6"
-              strokeLinejoin="round"
-            />
-          </g>
-
-          {/* Play-bow full body */}
-          <path
-            d="M44 74 C66 56, 114 74, 146 98 C156 106, 152 138, 126 144 H76 C54 144, 34 114, 44 74 Z"
-            fill="#f8fafc"
-            stroke="#2b2126"
-            strokeWidth="3.8"
-          />
-          {/* Hind standing leg & joint disc */}
-          <path
-            d="M44 86 C64 80, 82 98, 76 128 L72 152 H44 L48 124 C40 112, 36 96, 44 86 Z"
-            fill="#f8fafc"
-            stroke="#2b2126"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-          />
-          <ellipse cx="58" cy="103" rx="7.5" ry="9" fill="#525a62" stroke="#2b2126" strokeWidth="2.3" />
-          <path d="M52 144 V151 M62 144 V151" stroke="#2b2126" strokeWidth="2.3" strokeLinecap="round" />
-
-          {/* Left crouched front paw */}
-          <path
-            d="M110 132 H152 C162 132, 164 148, 150 150 H112 Z"
-            fill="#dce5f0"
-            stroke="#2b2126"
-            strokeWidth="3.4"
-          />
-          {/* Playful reaching paw */}
-          <g>
-            <animateTransform
-              attributeName="transform"
-              type="rotate"
-              values="0 132 134; -12 132 134; 0 132 134"
-              dur="1.35s"
-              repeatCount="indefinite"
-            />
-            <path
-              d="M126 124 L164 118 C176 116, 180 132, 168 136 L128 140 Z"
-              fill="#f8fafc"
-              stroke="#2b2126"
-              strokeWidth="3.5"
-              strokeLinejoin="round"
-            />
-            <line x1="146" y1="121" x2="148" y2="137" stroke="#525a62" strokeWidth="4.5" strokeLinecap="round" />
-          </g>
-
-          {/* Collar & Tag */}
-          <path d="M104 88 C118 106, 138 112, 154 102 L150 112 C132 122, 112 114, 98 96 Z" fill="#3c7a89" stroke="#2b2126" strokeWidth="3" />
-          <CollarTag x={144} y={118} />
-
-          {/* Happy head leaning toward the ball */}
-          <g transform="translate(88, 12) scale(1.02)">
-            <PuppyHead skin={skin} eyeMode="happy" filterId={filterId} />
-          </g>
-
-          {/* Bouncing Spinning Striped Ball */}
-          <g>
-            <animateTransform
-              attributeName="transform"
-              type="translate"
-              values="0 0; 0 -56; 0 0"
-              dur="1.35s"
-              calcMode="spline"
-              keySplines="0.25 0.65 0.35 1; 0.65 0 0.8 0.45"
-              repeatCount="indefinite"
-            />
-            <g transform="translate(220, 134)">
-              <animateTransform
-                attributeName="transform"
-                type="rotate"
-                additive="sum"
-                values="0 0 0; 360 0 0"
-                dur="2.7s"
-                repeatCount="indefinite"
-              />
-              <circle r="21" fill="#FFD621" stroke="#2b2126" strokeWidth="3" />
-              <path d="M-15 -6 Q0 5 15 -6 M-14 8 Q0 -2 14 8" fill="none" stroke="#5454cc" strokeWidth="2.8" strokeLinecap="round" />
-              <polygon points="0,-8 7,-2 4,6 -4,6 -7,-2" fill="#2b2126" opacity="0.82" />
-              <circle cx="-6" cy="-9" r="3.5" fill="#ffffff" opacity="0.55" />
-            </g>
-          </g>
-        </svg>
-      )
+      return <BallBackJuggleScene skin={skin} filterId={filterId} />
 
     case "book":
       /* Lying puppy reading an animated cyber-handbook */
@@ -778,9 +1084,14 @@ export function BuiltinFullBodyScene({
           <ellipse cx="48" cy="144" rx="16" ry="9" fill="#f8fafc" stroke="#2b2126" strokeWidth="3.4" />
           <ellipse cx="144" cy="144" rx="16" ry="9" fill="#f8fafc" stroke="#2b2126" strokeWidth="3.4" />
 
-          {/* Open Animated Book */}
+          {/* Open 3D Book with Stacked Page Depth & Smooth Turning Sheet */}
           <g transform="translate(26, 110)">
+            {/* Thick stacked pages base */}
+            <path d="M3 13 L68 5 L135 13 L131 52 L68 46 L7 52 Z" fill="#1e1b4b" stroke="#0f0c2e" strokeWidth="2.2" />
             <path d="M0 10 L68 2 L138 10 L132 48 L68 42 L6 48 Z" fill="#3730a3" stroke="#2b2126" strokeWidth="2.8" />
+            {/* Side page stack striations */}
+            <path d="M6 45 L68 40 L130 45" fill="none" stroke="#cbd5e1" strokeWidth="2.4" />
+            <path d="M8 42 L68 37 L128 42" fill="none" stroke="#e2e8f0" strokeWidth="1.8" />
             <path d="M6 8 Q37 2 68 8 V41 Q37 36 8 42 Z" fill="#EDEDFE" stroke="#6366f1" strokeWidth="1.6" />
             <path d="M68 8 Q100 2 132 8 L130 42 Q100 36 68 41 Z" fill="#ffffff" stroke="#6366f1" strokeWidth="1.6" />
             <path d="M16 17 H56 M16 24 H52 M16 31 H46" stroke="#7F7FF0" strokeWidth="2.2" strokeLinecap="round" />
@@ -788,11 +1099,11 @@ export function BuiltinFullBodyScene({
             <path d="M68 8 Q100 2 128 8 L126 40 Q100 35 68 41 Z" fill="#FFD621" opacity="0.28">
               <animate
                 attributeName="d"
-                values="M68 8 Q100 2 128 8 L126 40 Q100 35 68 41 Z; M68 8 Q66 -6 60 6 L62 38 Q66 30 68 41 Z; M68 8 Q37 2 10 8 L12 40 Q37 35 68 41 Z; M68 8 Q100 2 128 8 L126 40 Q100 35 68 41 Z"
+                values="M68 8 Q100 2 128 8 L126 40 Q100 35 68 41 Z; M68 8 Q66 -8 58 6 L60 38 Q66 30 68 41 Z; M68 8 Q37 2 10 8 L12 40 Q37 35 68 41 Z; M68 8 Q100 2 128 8 L126 40 Q100 35 68 41 Z"
                 dur="3.6s"
                 repeatCount="indefinite"
               />
-              <animate attributeName="opacity" values="0;0.55;0.55;0" dur="3.6s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0;0.6;0.6;0" dur="3.6s" repeatCount="indefinite" />
             </path>
           </g>
         </svg>
@@ -814,10 +1125,10 @@ export function BuiltinFullBodyScene({
 
           <SceneGroundShadow cx={118} cy={158} rx={82} ry={11} />
 
-          {/* Digital footprint trail on the ground */}
-          <circle cx="176" cy="150" r="4.5" fill="#7F7FF0" opacity="0.7" />
-          <circle cx="196" cy="142" r="4.5" fill="#7F7FF0" opacity="0.85" />
-          <circle cx="218" cy="148" r="5" fill="#FFD621" opacity="0.9" />
+          {/* Perspective 3D footprint trail on the ground */}
+          <ellipse cx="168" cy="142" rx="4.5" ry="2.6" fill="#7F7FF0" opacity="0.55" />
+          <ellipse cx="190" cy="147" rx="5.5" ry="3.1" fill="#7F7FF0" opacity="0.75" />
+          <ellipse cx="216" cy="154" rx="7" ry="3.8" fill="#FFD621" opacity="0.92" />
 
           {/* Tail wag */}
           <g>
@@ -865,17 +1176,20 @@ export function BuiltinFullBodyScene({
             <PuppyHead skin={skin} eyeMode="focus" filterId={filterId} />
           </g>
 
-          {/* Extended paw holding sweeping magnifying glass */}
+          {/* Extended paw holding 3D sweeping magnifying glass + light cone on floor */}
           <g>
             <animateTransform
               attributeName="transform"
               type="translate"
-              values="0 0; 16 -8; -6 6; 0 0"
+              values="0 0; 14 -6; -6 5; 0 0"
               dur="3.2s"
               calcMode="spline"
               keySplines="0.45 0 0.55 1; 0.45 0 0.55 1; 0.45 0 0.55 1"
               repeatCount="indefinite"
             />
+            {/* Scan beam spotlight on ground under lens */}
+            <polygon points="184,96 220,96 232,158 176,158" fill="#38bdf8" opacity="0.09" />
+            <ellipse cx="204" cy="156" rx="22" ry="6" fill="#38bdf8" opacity="0.18" />
             <path d="M126 112 L176 102 C185 100, 187 115, 176 118 L130 126 Z" fill="#f8fafc" stroke="#2b2126" strokeWidth="3.4" />
             <line x1="150" y1="108" x2="152" y2="122" stroke="#525a62" strokeWidth="4.5" />
             <g transform="translate(202, 82) rotate(-22)">
@@ -888,115 +1202,7 @@ export function BuiltinFullBodyScene({
       )
 
     case "chase":
-      /* Full-body puppy joyfully spinning in circles chasing its own tail */
-      return (
-        <svg viewBox="0 0 265 175" className="w-full h-auto overflow-visible select-none">
-          <defs>
-            <filter id={filterId} x="-35%" y="-35%" width="170%" height="170%">
-              <feGaussianBlur stdDeviation="2.2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          <g transform="translate(36 0)">
-            {/* Soft Ground Shadow */}
-            <ellipse cx="98" cy="156" rx="78" ry="10" fill="#030021" opacity="0.46">
-              <animate attributeName="rx" values="78;70;78" dur="2s" repeatCount="indefinite" />
-            </ellipse>
-
-            {/* Motion ring trail flowing with the spin */}
-            <ellipse
-              cx="98"
-              cy="84"
-              rx="84"
-              ry="70"
-              fill="none"
-              stroke="#7F7FF0"
-              strokeWidth="4.5"
-              strokeDasharray="22 16"
-              strokeLinecap="round"
-              strokeOpacity="0.5"
-            >
-              <animate attributeName="stroke-dashoffset" values="0;-76" dur="0.8s" repeatCount="indefinite" />
-            </ellipse>
-
-            {/* Twinkling sparkles on the ring */}
-            <g transform="translate(150 29) scale(0.8)">
-              <path d="M0 -8 L2.4 -2.4 L8 0 L2.4 2.4 L0 8 L-2.4 2.4 L-8 0 L-2.4 -2.4 Z" fill="#FFD621">
-                <animate attributeName="opacity" values="0.3;1;0.3" dur="1.4s" repeatCount="indefinite" />
-              </path>
-            </g>
-            <g transform="translate(45 138) scale(0.8)">
-              <path d="M0 -8 L2.4 -2.4 L8 0 L2.4 2.4 L0 8 L-2.4 2.4 L-8 0 L-2.4 -2.4 Z" fill="#FFD621" opacity="0.3">
-                <animate attributeName="opacity" values="0.3;1;0.3" dur="1.4s" begin="0.5s" repeatCount="indefinite" />
-              </path>
-            </g>
-
-            {/* Spinning puppy (constant angular speed) */}
-            <g>
-              <animateTransform
-                attributeName="transform"
-                type="rotate"
-                values="0 98 84; 360 98 84"
-                dur="2s"
-                repeatCount="indefinite"
-              />
-
-              {/* Rapid tail wag */}
-              <g>
-                <animateTransform
-                  attributeName="transform"
-                  type="rotate"
-                  values="0 52 128; 28 52 128; 0 52 128"
-                  dur="0.55s"
-                  calcMode="spline"
-                  keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
-                  repeatCount="indefinite"
-                />
-                <path
-                  d="M52 132 C24 128, 16 96, 36 80 C42 76, 46 82, 41 87 C30 98, 34 118, 54 122 Z"
-                  fill="#f8fafc"
-                  stroke="#2b2126"
-                  strokeWidth="3.5"
-                  strokeLinejoin="round"
-                />
-              </g>
-
-              {/* Sitting puppy body */}
-              <path
-                d="M54 98 C54 74, 136 74, 138 104 L144 148 H56 Z"
-                fill="#f8fafc"
-                stroke="#2b2126"
-                strokeWidth="3.8"
-              />
-              {/* Sitting hind leg + hip joint */}
-              <path
-                d="M52 114 C40 120, 42 150, 62 152 H90 C94 142, 86 128, 72 126 Z"
-                fill="#f8fafc"
-                stroke="#2b2126"
-                strokeWidth="3.5"
-              />
-              <ellipse cx="64" cy="129" rx="7" ry="8.5" fill="#525a62" stroke="#2b2126" strokeWidth="2.2" />
-
-              {/* Left standing paw */}
-              <path d="M90 112 L94 152 H118 L114 112" fill="#f8fafc" stroke="#2b2126" strokeWidth="3.4" strokeLinecap="round" />
-              <line x1="92" y1="130" x2="115" y2="130" stroke="#525a62" strokeWidth="4.2" />
-
-              {/* Collar & Tag */}
-              <path d="M68 94 C88 106, 114 106, 132 94 L134 103 C114 116, 86 116, 66 103 Z" fill="#3c7a89" stroke="#2b2126" strokeWidth="3.2" />
-              <CollarTag x={100} y={114} />
-
-              {/* Tilted joyful head */}
-              <g transform="translate(26, -2) scale(1.03) rotate(-8 70 72)">
-                <PuppyHead skin={skin} eyeMode="happy" filterId={filterId} />
-              </g>
-            </g>
-          </g>
-        </svg>
-      )
+      return <Chase3DScene skin={skin} filterId={filterId} />
 
     default:
       /* "shield": Heroic sitting robot-puppy projecting a holographic cyber-shield */
@@ -1061,18 +1267,27 @@ export function BuiltinFullBodyScene({
             <PuppyHead skin={skin} eyeMode="proud" filterId={filterId} />
           </g>
 
-          {/* Holographic Cyber-Shield + Deflected Spam Spark */}
-          <g transform="translate(206, 94)">
-            <circle r="38" fill="#38bdf8" opacity="0.14">
-              <animate attributeName="r" values="32;42;32" dur="2.4s" repeatCount="indefinite" />
-              <animate attributeName="opacity" values="0.24;0.08;0.24" dur="2.4s" repeatCount="indefinite" />
+          {/* 3D Tilted Holographic Cyber-Shield + Deflected Scam Packets */}
+          <g transform="translate(206, 94) skewY(-8)">
+            <circle r="38" fill="#38bdf8" opacity="0.16">
+              <animate attributeName="r" values="32;44;32" dur="2.2s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0.26;0.08;0.26" dur="2.2s" repeatCount="indefinite" />
             </circle>
+            {/* 3D Depth edge */}
+            <path
+              d="M4 -34 L32 -20 V2 C32 22 19 35 4 42 C-11 35 -24 22 -24 2 V-20 Z"
+              fill="#0a2552"
+              stroke="#1e3a8a"
+              strokeWidth="2"
+            />
             <path
               d="M0 -34 L28 -20 V2 C28 22 15 35 0 42 C-15 35 -28 22 -28 2 V-20 Z"
               fill="#0f3d7a"
               stroke="#38bdf8"
               strokeWidth="3.4"
             />
+            {/* Hex grid sheen */}
+            <path d="M-18 -14 H18 M-20 0 H20 M-14 14 H14" stroke="#38bdf8" strokeOpacity="0.22" strokeWidth="1.5" />
             <path
               d="M-10 3 L-2 11 L12 -7"
               fill="none"
@@ -1082,9 +1297,23 @@ export function BuiltinFullBodyScene({
               strokeLinejoin="round"
             />
           </g>
-          <circle cx="246" cy="52" r="4.5" fill="#fb7185">
-            <animate attributeName="cx" values="254;228;254" dur="1.8s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0.15;1;0.15" dur="1.8s" repeatCount="indefinite" />
+          {/* Flying red phishing packet bouncing off the 3D shield */}
+          <g>
+            <animateTransform
+              attributeName="transform"
+              type="translate"
+              values="258 46; 226 76; 256 106"
+              keyTimes="0; 0.45; 1"
+              dur="1.9s"
+              repeatCount="indefinite"
+            />
+            <animate attributeName="opacity" values="0; 1; 1; 0" keyTimes="0; 0.15; 0.7; 1" dur="1.9s" repeatCount="indefinite" />
+            <rect x="-8" y="-6" width="16" height="11" rx="2" fill="#fb7185" stroke="#881337" strokeWidth="1.5" />
+            <path d="M-7 -5 L0 1 L7 -5" fill="none" stroke="#fff1f2" strokeWidth="1.5" />
+          </g>
+          <circle cx="226" cy="76" r="6" fill="none" stroke="#FFD621" strokeWidth="2">
+            <animate attributeName="r" values="4;14" dur="1.9s" begin="0.82s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.9;0" dur="1.9s" begin="0.82s" repeatCount="indefinite" />
           </circle>
         </svg>
       )

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { BookOpen, Lightbulb, Music, Sparkles } from "lucide-react"
+import { BookOpen, Lightbulb, Music, Sparkles, X } from "lucide-react"
 import { AicekSvg, type AicekActivity, type GuideMood } from "@/components/GuideAvatar"
 
 const CYBER_TIPS: string[] = [
@@ -211,6 +211,12 @@ export function useAliveAicek() {
     if (tipText) setTypedLen(tipText.length)
   }, [tipText])
 
+  const dismissTip = useCallback(() => {
+    setTipText(null)
+    setActivity("idle")
+    scheduleNext("idle", 5500)
+  }, [scheduleNext])
+
   const isTypingTip = Boolean(tipText && typedLen < tipText.length)
   const mood: GuideMood =
     activity === "alert_tip"
@@ -227,6 +233,7 @@ export function useAliveAicek() {
     isTypingTip,
     finishTyping,
     askTipNow,
+    dismissTip,
   }
 }
 
@@ -258,7 +265,7 @@ export function AliveAicekCorner({
       : "Klikni pro změnu skinu"
 
   return (
-    <div className="rounded-2xl border border-[#FFD621]/35 bg-[#100956]/90 backdrop-blur-md p-3.5 space-y-2.5 shadow-xl text-center">
+    <div className="relative rounded-2xl border border-[#FFD621]/35 bg-[#100956]/90 backdrop-blur-md p-3.5 space-y-2.5 shadow-xl text-center">
       <div className="flex items-center justify-between gap-2 px-1">
         <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD621] flex items-center gap-1.5">
           <Sparkles className="size-3 text-[#FFD621]" />
@@ -300,21 +307,40 @@ export function AliveAicekCorner({
         </div>
       </button>
 
+      {/* Floating Comic Chat Bubble extending to the right straight from Aiček */}
       {state.tipText && state.shownTip !== null && (
         <div
           onClick={() => {
             if (state.isTypingTip) state.finishTyping()
           }}
           title={state.isTypingTip ? "Klikni pro zobrazení celého tipu" : undefined}
-          className={`rounded-xl border border-[#7F7FF0]/45 bg-[#070042]/85 px-3 py-2 text-left text-[11px] leading-relaxed text-[#EDEDFE] shadow-inner ${
+          className={`absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 w-64 z-40 rounded-2xl border-2 border-[#7F7FF0]/75 bg-[#100956]/95 backdrop-blur-md px-3.5 py-2.5 text-left text-xs leading-relaxed text-[#EDEDFE] shadow-[0_14px_36px_rgba(3,0,33,0.8)] animate-in fade-in zoom-in-95 duration-200 ${
             state.isTypingTip ? "cursor-pointer" : ""
           }`}
         >
-          <span className="font-bold text-[#FFD621] mr-1">Tip:</span>
-          {state.shownTip}
-          {state.isTypingTip && (
-            <span className="inline-block w-1 h-3 ml-0.5 bg-[#FFD621] animate-pulse align-middle" />
-          )}
+          <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 size-4 rotate-45 border-l-2 border-b-2 border-[#7F7FF0]/75 bg-[#100956]" />
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#FFD621] flex items-center gap-1">
+              <Lightbulb className="size-3 shrink-0" /> Aičkův tip
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                state.dismissTip()
+              }}
+              aria-label="Zavřít tip"
+              className="size-5 rounded-md hover:bg-white/10 text-[#b8b8ea] hover:text-white inline-flex items-center justify-center cursor-pointer"
+            >
+              <X className="size-3" />
+            </button>
+          </div>
+          <div className="break-words">
+            {state.shownTip}
+            {state.isTypingTip && (
+              <span className="inline-block w-1.5 h-3.5 ml-0.5 bg-[#FFD621] animate-pulse align-middle" />
+            )}
+          </div>
         </div>
       )}
     </div>
