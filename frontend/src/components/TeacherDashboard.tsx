@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   Copy,
   Check,
@@ -8,7 +8,14 @@ import {
   Users,
   Sparkles,
   ShieldCheck,
-  Eye,
+  Monitor,
+  ExternalLink,
+  Clock,
+  Play,
+  Square,
+  RotateCcw,
+  PlusCircle,
+  AlertTriangle,
   ChevronDown,
   ChevronRight,
   Loader2,
@@ -22,6 +29,8 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PlayerAvatar } from "@/components/PlayerAvatar"
+import { AicekSvg } from "@/components/GuideAvatar"
+import { AICEK_SKINS, type AicekSkinId } from "@/lib/aicekSkins"
 import {
   FALLBACK_TEACHER_SCENARIOS,
   ScenarioFilterCard,
@@ -30,10 +39,68 @@ import {
   api,
   type ClassInfo,
   type RoomInfo,
+  type RoomSessionState,
   type TeacherScenarioOption,
   type TeacherStudentRow,
   type TeacherStudentRunAnalysis,
 } from "@/lib/api"
+
+type StudentSortMode = "xp" | "help" | "name"
+
+const TIME_LIMIT_OPTIONS: { sec: number; label: string }[] = [
+  { sec: 300, label: "5 min" },
+  { sec: 600, label: "10 min" },
+  { sec: 900, label: "15 min" },
+  { sec: 1200, label: "20 min" },
+  { sec: 1800, label: "30 min" },
+  { sec: 0, label: "Bez limitu" },
+]
+
+function formatDuration(sec: number | null | undefined): string {
+  if (sec === null || sec === undefined) return "Bez limitu"
+  const s = Math.max(0, Math.floor(sec))
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`
+}
+
+function safeSkin(raw?: string | null): AicekSkinId {
+  const clean = (raw || "default").trim() as AicekSkinId
+  return AICEK_SKINS.some((s) => s.id === clean) ? clean : "default"
+}
+
+function studentNeedsHelp(s: TeacherStudentRow, isLiveRunning: boolean): boolean {
+  if (s.runs_total > 0 && (s.runs_won === 0 || s.avg_reasoning_score < 50)) {
+    return true
+  }
+  if (isLiveRunning && s.runs_total === 0 && s.xp === 0) {
+    return true
+  }
+  return false
+}
+
+function sortStudents(
+  list: TeacherStudentRow[],
+  mode: StudentSortMode,
+  isLiveRunning: boolean
+): TeacherStudentRow[] {
+  const copy = [...list]
+  if (mode === "name") {
+    return copy.sort((a, b) => a.username.localeCompare(b.username, "cs"))
+  }
+  if (mode === "help") {
+    return copy.sort((a, b) => {
+      const ha = studentNeedsHelp(a, isLiveRunning) ? 0 : 1
+      const hb = studentNeedsHelp(b, isLiveRunning) ? 0 : 1
+      if (ha !== hb) return ha - hb
+      if (a.avg_reasoning_score !== b.avg_reasoning_score) {
+        return a.avg_reasoning_score - b.avg_reasoning_score
+      }
+      return a.xp - b.xp
+    })
+  }
+  return copy.sort((a, b) => b.xp - a.xp || b.runs_won - a.runs_won)
+}
 
 interface Props {
   token: string
@@ -49,12 +116,16 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null)
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null)
   const [roomStudents, setRoomStudents] = useState<TeacherStudentRow[]>([])
+  const [roomState, setRoomState] = useState<RoomSessionState | null>(null)
+  const [roomRemainingSec, setRoomRemainingSec] = useState<number | null>(null)
+  const [roomSortMode, setRoomSortMode] = useState<StudentSortMode>("xp")
+  const [roomActionBusy, setRoomActionBusy] = useState(false)
   const [classStudents, setClassStudents] = useState<TeacherStudentRow[]>([])
+  const [classSortMode, setClassSortMode] = useState<StudentSortMode>("xp")
   const [whitelistDraft, setWhitelistDraft] = useState("")
   const [newRoomName, setNewRoomName] = useState("")
   const [newClassName, setNewClassName] = useState("")
   const [newClassWhitelist, setNewClassWhitelist] = useState("")
-  const [projectorTop3, setProjectorTop3] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [statusMsg, setStatusMsg] = useState("")
 
@@ -96,6 +167,11 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
   const loadRoomDetail = useCallback(async (rid: string) => {
     const res = await api.getRoomDetail(token, rid)
     setRoomStudents(res.students)
+    setRooms((prev) => prev.map((r) => (r.id === res.room.id ? res.room : r)))
+    if (res.room_state) {
+      setRoomState(res.room_state)
+      setRoomRemainingSec(res.room_state.remaining_sec ?? null)
+    }
   }, [token])
 
   const loadClassDetail = useCallback(async (cid: string) => {
@@ -111,9 +187,19 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
   useEffect(() => {
     if (!selectedRoomId) return
     loadRoomDetail(selectedRoomId)
-    const id = setInterval(() => loadRoomDetail(selectedRoomId), 5000)
+    const id = setInterval(() => loadRoomDetail(selectedRoomId), 3000)
     return () => clearInterval(id)
   }, [selectedRoomId, loadRoomDetail])
+
+  useEffect(() => {
+    if (roomState?.status !== "running" || roomRemainingSec === null || roomRemainingSec <= 0) {
+      return
+    }
+    const id = setInterval(() => {
+      setRoomRemainingSec((s) => (s !== null && s > 0 ? s - 1 : 0))
+    }, 1000)
+    return () => clearInterval(id)
+  }, [roomState?.status, roomRemainingSec])
 
   useEffect(() => {
     if (!selectedClassId) return
@@ -169,6 +255,40 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
     setClasses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
   }
 
+  async function handleControlRoom(
+    action: "start" | "end" | "reset" | "extend",
+    opts?: { time_limit_sec?: number; add_seconds?: number }
+  ) {
+    if (!activeRoom) return
+    setRoomActionBusy(true)
+    try {
+      const res = await api.controlRoom(token, activeRoom.id, {
+        action,
+        time_limit_sec: opts?.time_limit_sec ?? activeRoom.time_limit_sec ?? 900,
+        add_seconds: opts?.add_seconds,
+      })
+      setRooms((prev) => prev.map((r) => (r.id === res.room.id ? res.room : r)))
+      setRoomState(res.room_state)
+      setRoomRemainingSec(res.room_state.remaining_sec ?? null)
+    } finally {
+      setRoomActionBusy(false)
+    }
+  }
+
+  async function handleUpdateRoomTimeLimit(sec: number) {
+    if (!activeRoom) return
+    const updated = await api.updateRoom(token, activeRoom.id, {
+      time_limit_sec: sec,
+    })
+    setRooms((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+    await loadRoomDetail(activeRoom.id)
+  }
+
+  function openProjectorWindow(mode: "room" | "class", id: string) {
+    const url = `${baseUrl}?projector=${mode}&id=${encodeURIComponent(id)}`
+    window.open(url, "_blank", "noopener")
+  }
+
   async function handleRemoveStudent(studentId: string) {
     if (!selectedClassId) return
     await api.removeStudentFromClass(token, selectedClassId, studentId)
@@ -179,7 +299,27 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
   const activeClass = classes.find((c) => c.id === selectedClassId)
   const baseUrl = window.location.origin + import.meta.env.BASE_URL
 
-  const displayedRoomStudents = projectorTop3 ? roomStudents.slice(0, 3) : roomStudents
+  const effectiveRoomStatus: "waiting" | "running" | "ended" =
+    roomState && roomState.room_id === activeRoom?.id
+      ? roomState.status === "running" && roomRemainingSec === 0
+        ? "ended"
+        : roomState.status
+      : (activeRoom?.session_status as "waiting" | "running" | "ended") || "waiting"
+
+  const displayedRoomStudents = useMemo(
+    () =>
+      sortStudents(
+        roomStudents,
+        roomSortMode,
+        effectiveRoomStatus === "running"
+      ),
+    [roomStudents, roomSortMode, effectiveRoomStatus]
+  )
+
+  const displayedClassStudents = useMemo(
+    () => sortStudents(classStudents, classSortMode, false),
+    [classStudents, classSortMode]
+  )
 
   return (
     <div className="space-y-6">
@@ -253,14 +393,16 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <Button
                     size="sm"
-                    variant={projectorTop3 ? "default" : "outline"}
-                    onClick={() => setProjectorTop3((v) => !v)}
+                    variant="outline"
+                    onClick={() => openProjectorWindow("room", activeRoom.id)}
+                    className="border-[#FFD621]/50 text-[#FFD621] hover:bg-[#FFD621]/15"
                   >
-                    <Eye className="size-3.5" />
-                    {projectorTop3 ? "Zobrazit všechny" : "Projektor: Jen TOP 3"}
+                    <Monitor className="size-3.5" />
+                    Zobrazení pro projektor
+                    <ExternalLink className="size-3" />
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => loadRoomDetail(activeRoom.id)}>
                     <RefreshCw className="size-3.5" />
@@ -268,64 +410,214 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
                 </div>
               </CardHeader>
 
-              <CardContent>
+              <CardContent className="space-y-4">
+                {/* Room Game Control & Timer Bar */}
+                <div className="rounded-2xl border border-[#7F7FF0]/35 bg-[#070042]/60 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge
+                        variant={
+                          effectiveRoomStatus === "running"
+                            ? "default"
+                            : effectiveRoomStatus === "ended"
+                            ? "warning"
+                            : "secondary"
+                        }
+                        className="gap-1.5"
+                      >
+                        <Clock className="size-3" />
+                        {effectiveRoomStatus === "waiting"
+                          ? "Čekárna (žáci čekají na start)"
+                          : effectiveRoomStatus === "ended"
+                          ? "Čas vypršel"
+                          : `Hra běží · ${formatDuration(roomRemainingSec)}`}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        Připojeno žáků: <strong className="text-[#EDEDFE]">{roomStudents.length}</strong>
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-semibold text-muted-foreground mr-1">
+                        Časový limit:
+                      </span>
+                      {TIME_LIMIT_OPTIONS.map((opt) => {
+                        const isSelected = (activeRoom.time_limit_sec ?? 900) === opt.sec
+                        return (
+                          <button
+                            key={opt.sec}
+                            type="button"
+                            disabled={roomActionBusy || effectiveRoomStatus === "running"}
+                            onClick={() => handleUpdateRoomTimeLimit(opt.sec)}
+                            className={`rounded-lg px-2 py-1 text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                              isSelected
+                                ? "border-[#FFD621] bg-[#FFD621]/20 text-[#FFD621]"
+                                : "border-border bg-background/40 text-muted-foreground hover:text-[#EDEDFE]"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    {effectiveRoomStatus === "waiting" ? (
+                      <Button
+                        type="button"
+                        disabled={roomActionBusy}
+                        onClick={() =>
+                          handleControlRoom("start", {
+                            time_limit_sec: activeRoom.time_limit_sec ?? 900,
+                          })
+                        }
+                        className="bg-emerald-500 hover:bg-emerald-400 text-[#070042] font-extrabold"
+                      >
+                        <Play className="size-4" /> Spustit hru pro všechny
+                      </Button>
+                    ) : effectiveRoomStatus === "running" ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={roomActionBusy || (activeRoom.time_limit_sec ?? 900) <= 0}
+                          onClick={() => handleControlRoom("extend", { add_seconds: 300 })}
+                        >
+                          <PlusCircle className="size-3.5" /> +5 min
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          disabled={roomActionBusy}
+                          onClick={() => handleControlRoom("end")}
+                        >
+                          <Square className="size-3.5" /> Ukončit hru
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={roomActionBusy}
+                          onClick={() =>
+                            handleControlRoom("start", {
+                              time_limit_sec: activeRoom.time_limit_sec ?? 900,
+                            })
+                          }
+                          className="bg-emerald-500 hover:bg-emerald-400 text-[#070042] font-extrabold"
+                        >
+                          <RotateCcw className="size-3.5" /> Spustit nové kolo
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={roomActionBusy}
+                          onClick={() => handleControlRoom("reset")}
+                        >
+                          Vrátit do čekárny
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Teacher Full Roster + Help Triage Filter */}
+                {roomStudents.length > 0 && (
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-xs text-muted-foreground font-semibold">
+                      Všichni žáci ({roomStudents.length})
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {(
+                        [
+                          ["xp", "Podle XP"],
+                          ["help", "Potřebují pomoc"],
+                          ["name", "Podle jména"],
+                        ] as const
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setRoomSortMode(mode)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition ${
+                            roomSortMode === mode
+                              ? "border-[#7F7FF0] bg-[#7F7FF0]/25 text-[#EDEDFE]"
+                              : "border-border bg-secondary/25 text-muted-foreground hover:text-white"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {displayedRoomStudents.length === 0 ? (
                   <div className="text-center py-8 text-sm text-muted-foreground">
-                    Zatím se nikdo nepřipojil. Promítněte kód <strong>{activeRoom.code}</strong> třídě!
+                    Zatím se nikdo nepřipojil. Promítněte kód <strong>{activeRoom.code}</strong> nebo otevřete{" "}
+                    <strong>Zobrazení pro projektor</strong>!
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {displayedRoomStudents.map((s, idx) => (
-                      <div
-                        key={s.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => openStudentDetail(s)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault()
-                            openStudentDetail(s)
-                          }
-                        }}
-                        className="flex items-center justify-between rounded-xl border border-border bg-secondary/30 hover:bg-secondary/55 hover:border-[#7F7FF0]/60 px-4 py-3 cursor-pointer transition"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="w-6 flex items-center justify-center shrink-0">
-                            {idx < 3 ? (
-                              <span
-                                className={`size-5 rounded-full inline-flex items-center justify-center text-[11px] font-black border ${
-                                  idx === 0
-                                    ? "bg-[#FFD621]/20 text-[#FFD621] border-[#FFD621]/60"
-                                    : idx === 1
-                                    ? "bg-slate-200/15 text-slate-200 border-slate-300/45"
-                                    : "bg-amber-500/20 text-amber-400 border-amber-500/50"
-                                }`}
-                              >
-                                {idx + 1}
-                              </span>
-                            ) : (
+                    {displayedRoomStudents.map((s, idx) => {
+                      const needHelp = studentNeedsHelp(s, effectiveRoomStatus === "running")
+                      return (
+                        <div
+                          key={s.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => openStudentDetail(s)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault()
+                              openStudentDetail(s)
+                            }
+                          }}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3 cursor-pointer transition ${
+                            needHelp
+                              ? "border-amber-400/55 bg-amber-500/10 hover:bg-amber-500/15"
+                              : "border-border bg-secondary/30 hover:bg-secondary/55 hover:border-[#7F7FF0]/60"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-6 flex items-center justify-center shrink-0">
                               <span className="font-bold text-xs text-muted-foreground">#{idx + 1}</span>
-                            )}
-                          </span>
-                          <PlayerAvatar avatar={s.avatar} className="size-8 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="font-bold text-sm truncate">{s.username}</div>
-                            <div className="text-xs text-muted-foreground">
-                              Výhry: {s.runs_won}/{s.runs_total} · AI Soudce: {s.avg_reasoning_score} %
+                            </span>
+                            <PlayerAvatar avatar={s.avatar} className="size-8 shrink-0" />
+                            <div className="size-7 shrink-0 hidden sm:block">
+                              <AicekSvg skin={safeSkin(s.aicek_skin)} animateFloat={false} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-bold text-sm truncate flex items-center gap-2">
+                                <span className="truncate">{s.username}</span>
+                                {needHelp && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[10px] font-extrabold text-amber-300 shrink-0">
+                                    <AlertTriangle className="size-2.5" /> Potřebuje pomoc
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                Výhry: {s.runs_won}/{s.runs_total} · AI Soudce: {s.avg_reasoning_score} %
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#EDEDFE]">
+                              Rozbory <ChevronRight className="size-3" />
+                            </span>
+                            <div className="text-right">
+                              <div className="font-extrabold text-amber-300">{s.xp} XP</div>
+                              <div className="text-[11px] text-muted-foreground">Lv.{s.level}</div>
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-3 shrink-0">
-                          <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#EDEDFE]">
-                            Rozbory <ChevronRight className="size-3" />
-                          </span>
-                          <div className="text-right">
-                            <div className="font-extrabold text-amber-300">{s.xp} XP</div>
-                            <div className="text-[11px] text-muted-foreground">Lv.{s.level}</div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -442,69 +734,123 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
               </Card>
 
               <Card className="lg:col-span-2">
-                <CardHeader className="flex flex-row items-center justify-between">
+                <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <CardTitle className="text-base">
                       Žáci ve třídě ({classStudents.length})
                     </CardTitle>
-                    <CardDescription>Kompletní přehled všech žáků (žáci vidí jen TOP 3)</CardDescription>
+                    <CardDescription>Kompletní přehled všech žáků (žáci vidí jen TOP 3 Pódium)</CardDescription>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => loadClassDetail(activeClass.id)}>
-                    <RefreshCw className="size-3.5" />
-                  </Button>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openProjectorWindow("class", activeClass.id)}
+                      className="border-[#FFD621]/50 text-[#FFD621] hover:bg-[#FFD621]/15"
+                    >
+                      <Monitor className="size-3.5" />
+                      Zobrazení pro projektor
+                      <ExternalLink className="size-3" />
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => loadClassDetail(activeClass.id)}>
+                      <RefreshCw className="size-3.5" />
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  {classStudents.length === 0 ? (
+                  {classStudents.length > 0 && (
+                    <div className="flex items-center justify-end gap-1.5 flex-wrap pb-1">
+                      {(
+                        [
+                          ["xp", "Podle XP"],
+                          ["help", "Potřebují pomoc"],
+                          ["name", "Podle jména"],
+                        ] as const
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setClassSortMode(mode)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition ${
+                            classSortMode === mode
+                              ? "border-[#7F7FF0] bg-[#7F7FF0]/25 text-[#EDEDFE]"
+                              : "border-border bg-secondary/25 text-muted-foreground hover:text-white"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {displayedClassStudents.length === 0 ? (
                     <div className="text-center py-8 text-sm text-muted-foreground">
                       Ve třídě zatím nikdo není. Pošlete žákům pozvánkový odkaz!
                     </div>
                   ) : (
-                    classStudents.map((s, idx) => (
-                      <div
-                        key={s.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => openStudentDetail(s)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault()
-                            openStudentDetail(s)
-                          }
-                        }}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-border bg-secondary/30 hover:bg-secondary/55 hover:border-[#7F7FF0]/60 px-3.5 py-2.5 cursor-pointer transition"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="text-xs font-bold w-6 text-center text-muted-foreground">
-                            #{idx + 1}
-                          </span>
-                          <PlayerAvatar avatar={s.avatar} className="size-7 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="font-bold text-sm truncate">{s.username}</div>
-                            <div className="text-[11px] text-muted-foreground truncate">
-                              {s.email || "bez e-mailu"} · Výhry: {s.runs_won}/{s.runs_total} · AI: {s.avg_reasoning_score} %
+                    displayedClassStudents.map((s, idx) => {
+                      const needHelp = studentNeedsHelp(s, false)
+                      return (
+                        <div
+                          key={s.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => openStudentDetail(s)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault()
+                              openStudentDetail(s)
+                            }
+                          }}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 cursor-pointer transition ${
+                            needHelp
+                              ? "border-amber-400/55 bg-amber-500/10 hover:bg-amber-500/15"
+                              : "border-border bg-secondary/30 hover:bg-secondary/55 hover:border-[#7F7FF0]/60"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="text-xs font-bold w-6 text-center text-muted-foreground">
+                              #{idx + 1}
+                            </span>
+                            <PlayerAvatar avatar={s.avatar} className="size-7 shrink-0" />
+                            <div className="size-6 shrink-0 hidden sm:block">
+                              <AicekSvg skin={safeSkin(s.aicek_skin)} animateFloat={false} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-bold text-sm truncate flex items-center gap-2">
+                                <span className="truncate">{s.username}</span>
+                                {needHelp && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[10px] font-extrabold text-amber-300 shrink-0">
+                                    <AlertTriangle className="size-2.5" /> Potřebuje pomoc
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground truncate">
+                                {s.email || "bez e-mailu"} · Výhry: {s.runs_won}/{s.runs_total} · AI: {s.avg_reasoning_score} %
+                              </div>
                             </div>
                           </div>
+                          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                            <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#EDEDFE]">
+                              Rozbory <ChevronRight className="size-3" />
+                            </span>
+                            <Badge variant="warning">{s.xp} XP</Badge>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleRemoveStudent(s.id)
+                              }}
+                              title="Odebrat žáka ze třídy"
+                              className="text-red-400 hover:text-red-300 hover:bg-red-500/15"
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                          <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#7F7FF0]/20 border border-[#7F7FF0]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#EDEDFE]">
-                            Rozbory <ChevronRight className="size-3" />
-                          </span>
-                          <Badge variant="warning">{s.xp} XP</Badge>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleRemoveStudent(s.id)
-                            }}
-                            title="Odebrat žáka ze třídy"
-                            className="text-red-400 hover:text-red-300 hover:bg-red-500/15"
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))
+                      )
+                    })
                   )}
                 </CardContent>
               </Card>

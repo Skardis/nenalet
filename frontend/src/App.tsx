@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react"
-import { Trophy, Compass, LogOut, RefreshCw, Settings, Palette } from "lucide-react"
+import { Trophy, Compass, LogOut, RefreshCw, Settings, Palette, Clock, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { NenaletLogo } from "@/components/NenaletBrand"
 import { PlayerAvatar } from "@/components/PlayerAvatar"
+import { AicekSvg, GuideAvatar } from "@/components/GuideAvatar"
 import { LandingPage } from "@/components/LandingPage"
 import { LearningPath } from "@/components/LearningPath"
 import { LessonView } from "@/components/LessonView"
@@ -14,7 +14,14 @@ import { TeacherDashboard } from "@/components/TeacherDashboard"
 import { AdminPanel } from "@/components/AdminPanel"
 import { UserProfileModal } from "@/components/UserProfileModal"
 import { AicekWardrobeModal } from "@/components/AicekWardrobeModal"
-import { AICEK_SKINS, syncAicekSkinAccess } from "@/lib/aicekSkins"
+import { PodiumView } from "@/components/PodiumView"
+import { ProjectorView } from "@/components/ProjectorView"
+import {
+  AICEK_SKINS,
+  hydrateAicekSkinFromServer,
+  syncAicekSkinAccess,
+  type AicekSkinId,
+} from "@/lib/aicekSkins"
 import {
   api,
   type ActiveRunSession,
@@ -23,6 +30,7 @@ import {
   type LessonResult,
   type PathNode,
   type PathUnit,
+  type RoomSessionState,
   type RunResult,
   type UserProfile,
 } from "@/lib/api"
@@ -44,11 +52,25 @@ function isAdminUrlActive(): boolean {
   return path.endsWith("/admin") || hash.endsWith("/admin") || query.has("admin")
 }
 
+function formatTimerClock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec))
+  const m = Math.floor(s / 60)
+  const rem = s % 60
+  return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`
+}
+
+function safeSkinId(raw?: string | null): AicekSkinId {
+  const clean = (raw || "default").trim() as AicekSkinId
+  return AICEK_SKINS.some((s) => s.id === clean) ? clean : "default"
+}
+
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [token, setToken] = useState<string | null>(null)
   const [isGuest, setIsGuest] = useState(false)
   const [units, setUnits] = useState<PathUnit[]>([])
+  const [roomState, setRoomState] = useState<RoomSessionState | null>(null)
+  const [roomRemainingSec, setRoomRemainingSec] = useState<number | null>(null)
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
   const [demoUnlockAll, setDemoUnlockAll] = useState<boolean>(() => isUnlockUrlActive())
   const [adminOpen, setAdminOpen] = useState<boolean>(() => isAdminUrlActive())
@@ -56,7 +78,10 @@ export default function App() {
 
   useEffect(() => {
     syncAicekSkinAccess(user?.id ?? null, user?.level ?? 1, demoUnlockAll)
-  }, [user?.id, user?.level, demoUnlockAll])
+    if (user?.id && user?.aicek_skin) {
+      hydrateAicekSkinFromServer(user.id, user.aicek_skin, user.level, demoUnlockAll)
+    }
+  }, [user?.id, user?.level, user?.aicek_skin, demoUnlockAll])
 
   useEffect(() => {
     const syncUrls = () => {
@@ -85,6 +110,18 @@ export default function App() {
   const params = new URLSearchParams(window.location.search)
   const inviteRoom = params.get("room") || undefined
   const inviteClass = params.get("class") || undefined
+  const projectorType = params.get("projector")
+  const projectorTargetId = params.get("id")
+
+  const applyPathResponse = useCallback((pathRes: { units: PathUnit[]; room_state?: RoomSessionState | null }) => {
+    setUnits((prev) =>
+      JSON.stringify(prev) === JSON.stringify(pathRes.units) ? prev : pathRes.units
+    )
+    if (pathRes.room_state !== undefined) {
+      setRoomState(pathRes.room_state ?? null)
+      setRoomRemainingSec(pathRes.room_state?.remaining_sec ?? null)
+    }
+  }, [])
 
   const refreshData = useCallback(async (uid: string, authToken: string | null) => {
     try {
@@ -94,12 +131,77 @@ export default function App() {
         api.getLeaderboard(authToken),
       ])
       setUser(uRes.user)
-      setUnits(pathRes.units)
+      applyPathResponse(pathRes)
       setLeaderboard(lbRes.slice(0, 3))
     } catch {
       // ignore
     }
-  }, [])
+  }, [applyPathResponse])
+
+  // Real-time 3s sync for students in a room or class (courses changes + room start/timer/end)
+  useEffect(() => {
+    if (!user || user.role === "teacher" || (!user.room_id && !user.class_id)) return
+
+    const syncLive = async () => {
+      try {
+        const pathRes = await api.getPath(user.id)
+        applyPathResponse(pathRes)
+        if (user.room_id || navView === "leaderboard") {
+          const lbRes = await api.getLeaderboard(token)
+          setLeaderboard(lbRes.slice(0, 3))
+        }
+      } catch {
+        // ignore transient polling errors
+      }
+    }
+
+    const intervalId = window.setInterval(syncLive, 3000)
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        syncLive()
+      }
+    }
+    window.addEventListener("focus", syncLive)
+    document.addEventListener("visibilitychange", onVisible)
+    return () => {
+      window.clearInterval(intervalId)
+      window.removeEventListener("focus", syncLive)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [user, token, navView, applyPathResponse])
+
+  // Smooth 1s local countdown inside a running timed room
+  useEffect(() => {
+    if (
+      roomState?.status !== "running" ||
+      roomRemainingSec === null ||
+      roomRemainingSec <= 0
+    ) {
+      return
+    }
+    const id = window.setInterval(() => {
+      setRoomRemainingSec((s) => (s !== null && s > 0 ? s - 1 : 0))
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [roomState?.status, roomRemainingSec])
+
+  // If timed room ended while student was inside a lesson or chat, transition cleanly to Podium
+  const effectiveRoomStatus: "waiting" | "running" | "ended" | null =
+    user?.room_id && roomState
+      ? roomState.status === "running" && roomRemainingSec === 0
+        ? "ended"
+        : roomState.status
+      : null
+
+  useEffect(() => {
+    if (effectiveRoomStatus === "ended" && (activeLesson || activeRun)) {
+      setActiveLesson(null)
+      setActiveRun(null)
+      if (user) {
+        refreshData(user.id, token)
+      }
+    }
+  }, [effectiveRoomStatus, activeLesson, activeRun, user, token, refreshData])
 
   useEffect(() => {
     const savedToken = localStorage.getItem(TOKEN_KEY)
@@ -153,6 +255,9 @@ export default function App() {
     setUser(null)
     setToken(null)
     setIsGuest(false)
+    setUnits([])
+    setRoomState(null)
+    setRoomRemainingSec(null)
     setActiveLesson(null)
     setActiveRun(null)
     setLastResult(null)
@@ -197,6 +302,10 @@ export default function App() {
     refreshData(result.user.id, token)
   }
 
+  if ((projectorType === "room" || projectorType === "class") && projectorTargetId) {
+    return <ProjectorView mode={projectorType} targetId={projectorTargetId} />
+  }
+
   if (adminOpen) {
     return (
       <AdminPanel
@@ -234,7 +343,13 @@ export default function App() {
     ? AICEK_SKINS.length
     : AICEK_SKINS.filter((s) => user.level >= s.unlockLevel).length
   const showGroupNav =
-    inGroup && user.role !== "teacher" && !activeLesson && !activeRun && !lastResult
+    inGroup &&
+    user.role !== "teacher" &&
+    !activeLesson &&
+    !activeRun &&
+    !lastResult &&
+    effectiveRoomStatus !== "waiting" &&
+    effectiveRoomStatus !== "ended"
 
   const levelSpan = Math.max(1, user.xp_next_level - user.xp_current_level)
   const levelProgress = Math.min(
@@ -267,6 +382,12 @@ export default function App() {
         open={wardrobeOpen}
         userLevel={user.level}
         demoUnlockAll={demoUnlockAll}
+        onSkinSelected={(skinId) => {
+          setUser((prev) => (prev ? { ...prev, aicek_skin: skinId } : prev))
+          if (token) {
+            api.updateProfile(token, { aicek_skin: skinId }).catch(() => {})
+          }
+        }}
         onClose={() => setWardrobeOpen(false)}
       />
 
@@ -320,7 +441,7 @@ export default function App() {
                     : "text-[#EDEDFE]/80 hover:text-white"
                 }`}
               >
-                <Trophy className="size-3.5" /> TOP 3 Žebříček
+                <Trophy className="size-3.5" /> TOP 3 Pódium
               </button>
             </div>
           )}
@@ -410,15 +531,141 @@ export default function App() {
                   : "bg-[#100956] text-[#EDEDFE]/80"
               }`}
             >
-              <Trophy className="size-3.5" /> TOP 3 Žebříček
+              <Trophy className="size-3.5" /> TOP 3 Pódium
             </button>
           </div>
         )}
       </header>
 
       <main className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+        {/* Live Room Countdown Bar when game is running with a time limit */}
+        {user.role !== "teacher" &&
+          effectiveRoomStatus === "running" &&
+          roomRemainingSec !== null && (
+            <div
+              className={`mb-4 rounded-2xl border px-4 py-2 flex items-center justify-between gap-3 flex-wrap ${
+                roomRemainingSec <= 30
+                  ? "border-red-400/70 bg-red-500/15 text-red-200 animate-pulse"
+                  : roomRemainingSec <= 120
+                  ? "border-amber-400/60 bg-amber-500/15 text-amber-200"
+                  : "border-[#7F7FF0]/40 bg-[#100956]/85 text-[#EDEDFE]"
+              }`}
+            >
+              <span className="text-xs font-bold flex items-center gap-2">
+                <Clock className="size-4 text-[#FFD621] shrink-0" />
+                Místnost {roomState?.room_name || user.room_name}
+              </span>
+              <span className="text-sm sm:text-base font-black tracking-wider">
+                Zbývající čas: {formatTimerClock(roomRemainingSec)}
+              </span>
+            </div>
+          )}
+
         {user.role === "teacher" && token ? (
           <TeacherDashboard token={token} isQuickTeacher={!user.email} />
+        ) : effectiveRoomStatus === "waiting" ? (
+          <div className="max-w-3xl mx-auto py-4 sm:py-8 space-y-5">
+            <Card className="border-2 border-[#7F7FF0]/45 bg-[#100956]/90 shadow-2xl">
+              <CardHeader className="text-center space-y-2">
+                <div className="inline-flex items-center gap-2 mx-auto rounded-full bg-[#FFD621]/15 border border-[#FFD621]/45 px-3.5 py-1 text-xs font-extrabold text-[#FFD621]">
+                  <Clock className="size-3.5" /> Čekárna místnosti
+                </div>
+                <CardTitle className="text-2xl sm:text-3xl font-black text-[#EDEDFE]">
+                  {roomState?.room_name || user.room_name || "Živá místnost"}
+                </CardTitle>
+                <CardDescription className="text-sm text-[#b8b8ea]">
+                  Kód místnosti:{" "}
+                  <strong className="text-[#FFD621] tracking-widest">
+                    {roomState?.room_code || user.room_code}
+                  </strong>{" "}
+                  · Čekáme, až učitel hru spustí pro všechny najednou.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-5">
+                <GuideAvatar
+                  mood="happy"
+                  typewriter
+                  speech="Všichni začnete přesně ve stejnou chvíli! Mezitím si nahoře v profilu můžeš doladit postavičku nebo zkontrolovat skin."
+                />
+
+                <div className="flex items-center justify-center gap-2.5 flex-wrap">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setProfileModalOpen(true)}
+                    className="border-[#7F7FF0]/50 bg-[#070042]/70"
+                  >
+                    Upravit postavičku
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setWardrobeOpen(true)}
+                    className="border-[#FFD621]/50 text-[#FFD621] bg-[#070042]/70"
+                  >
+                    <Palette className="size-4" /> Skiny Aička
+                  </Button>
+                </div>
+
+                <div className="space-y-2.5 pt-2 border-t border-[#7F7FF0]/25">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#b8b8ea] flex items-center justify-center gap-1.5">
+                    <Users className="size-3.5 text-[#7F7FF0]" />
+                    Připojení hráči ({roomState?.participant_count ?? 1})
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                    {(roomState?.participants || []).map((p) => {
+                      const isMe = p.id === user.id
+                      return (
+                        <div
+                          key={p.id}
+                          className={`rounded-xl border p-2.5 flex flex-col items-center text-center gap-1 ${
+                            isMe
+                              ? "border-[#FFD621] bg-[#FFD621]/10"
+                              : "border-[#7F7FF0]/30 bg-[#070042]/65"
+                          }`}
+                        >
+                          <div className="flex items-end justify-center">
+                            <PlayerAvatar avatar={p.avatar} className="size-10" />
+                            <div className="size-8 -ml-1.5">
+                              <AicekSvg
+                                skin={safeSkinId(p.aicek_skin)}
+                                mood="happy"
+                                animateFloat={false}
+                              />
+                            </div>
+                          </div>
+                          <div className="text-xs font-bold text-[#EDEDFE] truncate w-full">
+                            {p.username}
+                            {isMe ? " (Ty)" : ""}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        ) : effectiveRoomStatus === "ended" && !lastResult ? (
+          <div className="max-w-3xl mx-auto py-4 sm:py-6 space-y-5">
+            <Card className="border-2 border-[#FFD621]/60 bg-[#100956]/90 shadow-2xl">
+              <CardHeader className="text-center space-y-1">
+                <div className="inline-flex items-center gap-2 mx-auto rounded-full bg-[#FFD621]/15 border border-[#FFD621]/45 px-3.5 py-1 text-xs font-extrabold text-[#FFD621]">
+                  <Trophy className="size-3.5" /> Konec kola
+                </div>
+                <CardTitle className="text-2xl sm:text-3xl font-black text-[#EDEDFE]">
+                  Čas vypršel! Tady je finální pódium
+                </CardTitle>
+                <CardDescription>
+                  Tvůj výsledek: <strong className="text-[#FFD621]">{user.xp} XP</strong> · Lv.{user.level} · {user.runs_won} výher
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <PodiumView entries={leaderboard.slice(0, 3)} currentUserId={user.id} />
+              </CardContent>
+            </Card>
+          </div>
         ) : activeLesson ? (
           <LessonView
             lesson={activeLesson}
@@ -448,14 +695,14 @@ export default function App() {
 
             {inGroup && navView === "leaderboard" ? (
               <Card className="max-w-3xl mx-auto">
-                <CardHeader className="flex flex-row items-center justify-between">
+                <CardHeader className="flex flex-row items-center justify-between gap-2 flex-wrap">
                   <div>
                     <CardTitle className="flex items-center gap-2">
                       <Trophy className="size-5 text-amber-400" />
-                      TOP 3 Žebříček
+                      TOP 3 Pódium
                     </CardTitle>
                     <CardDescription>
-                      Žáci vidí jen první 3 místa - kompletní přehled vidí pouze učitel.
+                      Žáci vidí jen první 3 místa na pódiu - kompletní přehled vidí pouze učitel.
                     </CardDescription>
                   </div>
                   <Button
@@ -466,53 +713,8 @@ export default function App() {
                     <RefreshCw className="size-3.5" /> Obnovit
                   </Button>
                 </CardHeader>
-                <CardContent className="space-y-2.5">
-                  {leaderboard.slice(0, 3).map((entry, idx) => {
-                    const isMe = entry.id === user.id
-                    return (
-                      <div
-                        key={entry.id}
-                        className={`flex items-center justify-between rounded-xl px-4 py-3 border ${
-                          isMe
-                            ? "bg-primary/15 border-primary/40"
-                            : "bg-secondary/30 border-border/60"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-7 flex items-center justify-center shrink-0">
-                            <span
-                              className={`size-6 rounded-full inline-flex items-center justify-center text-xs font-black border ${
-                                idx === 0
-                                  ? "bg-[#FFD621]/20 text-[#FFD621] border-[#FFD621]/60"
-                                  : idx === 1
-                                  ? "bg-slate-200/15 text-slate-200 border-slate-300/45"
-                                  : "bg-amber-500/20 text-amber-400 border-amber-500/50"
-                              }`}
-                            >
-                              {idx + 1}
-                            </span>
-                          </div>
-                          <PlayerAvatar avatar={entry.avatar} className="size-9 shrink-0" />
-                          <div>
-                            <div className="font-semibold text-sm flex items-center gap-2">
-                              {entry.username}
-                              {isMe && (
-                                <Badge variant="default" className="text-[10px]">
-                                  Ty
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              Lv.{entry.level} {entry.rank_title} · {entry.runs_won} výher
-                            </div>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="font-bold text-amber-300 text-sm">{entry.xp} XP</div>
-                        </div>
-                      </div>
-                    )
-                  })}
+                <CardContent>
+                  <PodiumView entries={leaderboard.slice(0, 3)} currentUserId={user.id} />
                 </CardContent>
               </Card>
             ) : (

@@ -110,6 +110,30 @@ export function syncAicekSkinAccess(userId: string | null, userLevel: number, de
   window.dispatchEvent(new CustomEvent<AicekSkinId>(SKIN_EVENT_NAME, { detail: effective }))
 }
 
+export function hydrateAicekSkinFromServer(
+  userId: string | null,
+  serverSkin?: string | null,
+  userLevel = 1,
+  demoUnlockAll = false
+) {
+  if (!userId || !serverSkin) return
+  activeUserId = userId
+  activeUserLevel = Math.max(1, userLevel || 1)
+  activeDemoUnlock = demoUnlockAll
+  const candidate = serverSkin.trim() as AicekSkinId
+  if (!AICEK_SKINS.some((s) => s.id === candidate)) return
+  if (!isSkinUnlocked(candidate)) return
+  try {
+    const existing = localStorage.getItem(storageKeyForUser(userId))
+    if (existing !== candidate) {
+      localStorage.setItem(storageKeyForUser(userId), candidate)
+      window.dispatchEvent(new CustomEvent<AicekSkinId>(SKIN_EVENT_NAME, { detail: candidate }))
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function useEquippedAicekSkin(): AicekSkinId {
   const [skin, setSkin] = useState<AicekSkinId>(() => getEquippedAicekSkin())
 
