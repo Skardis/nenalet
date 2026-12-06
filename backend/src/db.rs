@@ -88,6 +88,7 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
             name TEXT NOT NULL,
             teacher_id TEXT NOT NULL,
             active BIGINT NOT NULL DEFAULT 1,
+            enabled_scenarios_json TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         )
         "#,
@@ -98,6 +99,7 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
             name TEXT NOT NULL,
             teacher_id TEXT NOT NULL,
             whitelist_text TEXT NOT NULL DEFAULT '',
+            enabled_scenarios_json TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         )
         "#,
@@ -258,6 +260,8 @@ pub async fn init_db(database_url: &str) -> Result<AnyPool, sqlx::Error> {
         "ALTER TABLE runs ADD COLUMN analysis_json TEXT NOT NULL DEFAULT '{}'",
         "ALTER TABLE messages ADD COLUMN seq BIGINT NOT NULL DEFAULT 0",
         "ALTER TABLE messages ADD COLUMN contact_id TEXT",
+        "ALTER TABLE rooms ADD COLUMN enabled_scenarios_json TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE classes ADD COLUMN enabled_scenarios_json TEXT NOT NULL DEFAULT ''",
     ];
     for sql in alters {
         let stmt = if is_postgres {

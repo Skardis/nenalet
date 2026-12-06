@@ -17,7 +17,7 @@ use chrono::Utc;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use sqlx::{AnyPool, FromRow};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
@@ -89,6 +89,7 @@ struct RoomRow {
     name: String,
     teacher_id: String,
     active: i64,
+    enabled_scenarios_json: String,
     created_at: String,
 }
 
@@ -99,7 +100,20 @@ struct ClassRow {
     name: String,
     teacher_id: String,
     whitelist_text: String,
+    enabled_scenarios_json: String,
     created_at: String,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct TeacherScenarioOption {
+    id: String,
+    unit_id: String,
+    sort_order: i64,
+    title: String,
+    subtitle: String,
+    platform: String,
+    platform_display: String,
+    difficulty: String,
 }
 
 #[derive(Debug, FromRow)]
@@ -301,6 +315,12 @@ struct QuickRoomReq {
 }
 
 #[derive(Debug, Deserialize)]
+struct UpdateRoomReq {
+    name: Option<String>,
+    enabled_scenarios_json: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct CreateClassReq {
     name: String,
     whitelist_text: Option<String>,
@@ -310,6 +330,7 @@ struct CreateClassReq {
 struct UpdateClassReq {
     name: Option<String>,
     whitelist_text: Option<String>,
+    enabled_scenarios_json: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1056,6 +1077,31 @@ async fn get_leaderboard(
 
 // ---- Teacher Room & Class Management ----
 
+fn sanitize_enabled_scenarios_json(raw: &str) -> Result<String, (StatusCode, Json<ApiError>)> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    let parsed: Vec<String> = serde_json::from_str(trimmed)
+        .map_err(|_| err_resp(StatusCode::BAD_REQUEST, "Neplatný formát filtru scénářů."))?;
+    let mut cleaned = Vec::new();
+    let mut seen = HashSet::new();
+    for item in parsed {
+        let s = item.trim().to_string();
+        if !s.is_empty() && seen.insert(s.clone()) {
+            cleaned.push(s);
+        }
+    }
+    if cleaned.is_empty() {
+        return Err(err_resp(
+            StatusCode::BAD_REQUEST,
+            "Vyberte alespoň jeden aktivní scénář.",
+        ));
+    }
+    serde_json::to_string(&cleaned)
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+}
+
 async fn teacher_overview(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1076,9 +1122,17 @@ async fn teacher_overview(
             .await
             .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
+    let scenarios: Vec<TeacherScenarioOption> = sqlx::query_as(
+        "SELECT id, unit_id, sort_order, title, subtitle, platform, platform_display, difficulty FROM cms_scenarios WHERE enabled = 1 ORDER BY unit_id ASC, sort_order ASC, title ASC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
     Ok(Json(serde_json::json!({
         "rooms": rooms,
         "classes": classes,
+        "scenarios": scenarios,
     })))
 }
 
@@ -1253,6 +1307,53 @@ async fn get_room_detail(
     })))
 }
 
+async fn update_room(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(room_id): Path<String>,
+    Json(req): Json<UpdateRoomReq>,
+) -> Result<Json<RoomRow>, (StatusCode, Json<ApiError>)> {
+    let teacher = require_teacher(&state.db, &headers).await?;
+    let existing: RoomRow =
+        sqlx::query_as("SELECT * FROM rooms WHERE id = $1 AND teacher_id = $2")
+            .bind(&room_id)
+            .bind(&teacher.id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Místnost nenalezena."))?;
+
+    let new_name = match req.name {
+        Some(n) => {
+            let trimmed = n.trim().to_string();
+            if trimmed.len() < 2 {
+                return Err(err_resp(StatusCode::BAD_REQUEST, "Název místnosti musí mít alespoň 2 znaky."));
+            }
+            trimmed
+        }
+        None => existing.name,
+    };
+    let new_scenarios_json = match req.enabled_scenarios_json {
+        Some(raw) => sanitize_enabled_scenarios_json(&raw)?,
+        None => existing.enabled_scenarios_json,
+    };
+
+    sqlx::query("UPDATE rooms SET name = $1, enabled_scenarios_json = $2 WHERE id = $3")
+        .bind(&new_name)
+        .bind(&new_scenarios_json)
+        .bind(&room_id)
+        .execute(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let updated: RoomRow = sqlx::query_as("SELECT * FROM rooms WHERE id = $1")
+        .bind(&room_id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(updated))
+}
+
 async fn delete_room(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1355,10 +1456,15 @@ async fn update_class(
 
     let new_name = req.name.unwrap_or(existing.name);
     let new_wl = req.whitelist_text.unwrap_or(existing.whitelist_text);
+    let new_scenarios_json = match req.enabled_scenarios_json {
+        Some(raw) => sanitize_enabled_scenarios_json(&raw)?,
+        None => existing.enabled_scenarios_json,
+    };
 
-    sqlx::query("UPDATE classes SET name = $1, whitelist_text = $2 WHERE id = $3")
+    sqlx::query("UPDATE classes SET name = $1, whitelist_text = $2, enabled_scenarios_json = $3 WHERE id = $4")
         .bind(&new_name)
         .bind(&new_wl)
+        .bind(&new_scenarios_json)
         .bind(&class_id)
         .execute(&state.db)
         .await
@@ -1528,6 +1634,7 @@ async fn get_path(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
     let mut completed_lessons = HashMap::<String, i64>::new();
     let mut completed_scenarios = HashMap::<String, (bool, i64)>::new();
+    let mut enabled_filter: Option<HashSet<String>> = None;
 
     if let Some(uid) = query.user_id {
         let l_rows: Vec<(String, i64)> = sqlx::query_as(
@@ -1557,6 +1664,47 @@ async fn get_path(
                 entry.1 = score;
             }
         }
+
+        let scope: Option<(Option<String>, Option<String>)> =
+            sqlx::query_as("SELECT room_id, class_id FROM users WHERE id = $1")
+                .bind(&uid)
+                .fetch_optional(&state.db)
+                .await
+                .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+        if let Some((room_id_opt, class_id_opt)) = scope {
+            let raw_filter: Option<(String,)> = if let Some(rid) = room_id_opt {
+                sqlx::query_as("SELECT enabled_scenarios_json FROM rooms WHERE id = $1")
+                    .bind(&rid)
+                    .fetch_optional(&state.db)
+                    .await
+                    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            } else if let Some(cid) = class_id_opt {
+                sqlx::query_as("SELECT enabled_scenarios_json FROM classes WHERE id = $1")
+                    .bind(&cid)
+                    .fetch_optional(&state.db)
+                    .await
+                    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            } else {
+                None
+            };
+
+            if let Some((json_str,)) = raw_filter {
+                let trimmed = json_str.trim();
+                if !trimmed.is_empty() {
+                    if let Ok(ids) = serde_json::from_str::<Vec<String>>(trimmed) {
+                        let set: HashSet<String> = ids
+                            .into_iter()
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect();
+                        if !set.is_empty() {
+                            enabled_filter = Some(set);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     let cms_units: Vec<cms::CmsUnitRow> =
@@ -1580,7 +1728,20 @@ async fn get_path(
         // Attach built-in courses to matching units
         for lesson in LESSONS {
             let belongs = match lesson.id {
-                "lesson-4-spoofing" => unit.id == "unit-3",
+                "lesson-4-spoofing" => {
+                    unit.id == "unit-3"
+                        && enabled_filter
+                            .as_ref()
+                            .map(|f| f.contains("banka_policie"))
+                            .unwrap_or(true)
+                }
+                "lesson-3-reverse-search" => {
+                    unit.id == "unit-1"
+                        && enabled_filter
+                            .as_ref()
+                            .map(|f| f.contains("facebazar") || f.contains("vintex"))
+                            .unwrap_or(true)
+                }
                 _ => unit.id == "unit-1",
             };
             if !belongs {
@@ -1608,6 +1769,11 @@ async fn get_path(
         }
 
         for sc in cms_scenarios.iter().filter(|s| s.unit_id == unit.id) {
+            if let Some(ref filter) = enabled_filter {
+                if !filter.contains(&sc.id) {
+                    continue;
+                }
+            }
             let prog = completed_scenarios.get(&sc.id);
             let completed = prog.map(|p| p.0).unwrap_or(false);
             let unlocked = prev_done || completed;
@@ -1638,14 +1804,16 @@ async fn get_path(
             prev_done = completed;
         }
 
-        units.push(PathUnitDto {
-            id: unit.id,
-            number: unit.number as u32,
-            title: unit.title,
-            subtitle: unit.subtitle,
-            theme: unit.theme,
-            nodes,
-        });
+        if !nodes.is_empty() {
+            units.push(PathUnitDto {
+                id: unit.id,
+                number: unit.number as u32,
+                title: unit.title,
+                subtitle: unit.subtitle,
+                theme: unit.theme,
+                nodes,
+            });
+        }
     }
 
     Ok(Json(serde_json::json!({ "units": units })))
@@ -2488,7 +2656,7 @@ async fn main() {
         .route("/api/leaderboard", get(get_leaderboard))
         .route("/api/teacher/overview", get(teacher_overview))
         .route("/api/teacher/rooms", post(create_room))
-        .route("/api/teacher/rooms/:id", get(get_room_detail).delete(delete_room))
+        .route("/api/teacher/rooms/:id", get(get_room_detail).patch(update_room).delete(delete_room))
         .route("/api/teacher/classes", post(create_class))
         .route("/api/teacher/classes/:id", get(get_class_detail).patch(update_class))
         .route("/api/teacher/classes/:id/students/:student_id", delete(remove_student_from_class))
