@@ -627,41 +627,76 @@
   }
 }
 
-.landing-root.is-camera-zoomed .hero-stage-center {
-  transform: scale(0.95);
-  opacity: 0.22;
-  filter: blur(5px);
-  pointer-events: none;
+@keyframes heroRevealUp {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.985);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes heroRevealScale {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.92);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.reveal-step-1 {
+  animation: heroRevealUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.reveal-step-2 {
+  animation: heroRevealUp 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.reveal-step-3 {
+  animation: heroRevealUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.26s both;
+}
+
+.reveal-step-4 {
+  animation: heroRevealUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both;
+}
+
+.reveal-step-5 {
+  animation: heroRevealScale 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+}
+
+.reveal-step-6 {
+  animation: heroRevealUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.52s both;
 }
 
 .hero-stage-center {
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, filter 0.45s ease;
 }
 
-@keyframes gentleFloat {
-  0%, 100% {
-    transform: translateY(0px) rotate(-2deg);
-  }
-  50% {
-    transform: translateY(-9px) rotate(2deg);
-  }
+.landing-root.is-camera-zoomed .hero-stage-center {
+  transform: scale(0.95);
+  opacity: 0.2;
+  filter: blur(5px);
+  pointer-events: none;
 }
 
-@keyframes gentleFloatAlt {
-  0%, 100% {
-    transform: translateY(-4px) rotate(2deg);
+@media (prefers-reduced-motion: reduce) {
+  .reveal-step-1,
+  .reveal-step-2,
+  .reveal-step-3,
+  .reveal-step-4,
+  .reveal-step-5,
+  .reveal-step-6 {
+    animation: none !important;
   }
-  50% {
-    transform: translateY(7px) rotate(-2deg);
-  }
-}
-
-.hero-float-slow {
-  animation: gentleFloat 4.6s ease-in-out infinite;
-}
-
-.hero-float-alt {
-  animation: gentleFloatAlt 5.4s ease-in-out infinite;
 }
 
 .join-submit-btn:disabled {

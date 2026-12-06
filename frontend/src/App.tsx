@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
-import { Flame, Trophy, Compass, LogOut, RefreshCw, Share2, Check, Settings } from "lucide-react"
+import { Trophy, Compass, LogOut, RefreshCw, Settings, Palette } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { NenaletLogo } from "@/components/NenaletBrand"
 import { PlayerAvatar } from "@/components/PlayerAvatar"
 import { LandingPage } from "@/components/LandingPage"
@@ -14,7 +13,9 @@ import { ResultXRayView } from "@/components/ResultXRayView"
 import { TeacherDashboard } from "@/components/TeacherDashboard"
 import { AdminPanel } from "@/components/AdminPanel"
 import { UserProfileModal } from "@/components/UserProfileModal"
-import { syncAicekSkinAccess } from "@/lib/aicekSkins"
+import { AicekSvg } from "@/components/GuideAvatar"
+import { AicekWardrobeModal } from "@/components/AicekWardrobeModal"
+import { AICEK_SKINS, syncAicekSkinAccess } from "@/lib/aicekSkins"
 import {
   api,
   type ActiveRunSession,
@@ -78,8 +79,9 @@ export default function App() {
     result: RunResult
   } | null>(null)
   const [error, setError] = useState("")
-  const [sharedCopied, setSharedCopied] = useState(false)
   const [profileModalOpen, setProfileModalOpen] = useState(false)
+  const [wardrobeOpen, setWardrobeOpen] = useState(false)
+  const [navView, setNavView] = useState<"path" | "leaderboard">("path")
 
   const params = new URLSearchParams(window.location.search)
   const inviteRoom = params.get("room") || undefined
@@ -155,6 +157,7 @@ export default function App() {
     setActiveLesson(null)
     setActiveRun(null)
     setLastResult(null)
+    setNavView("path")
   }
 
   function handleStartLesson(node: PathNode) {
@@ -228,26 +231,11 @@ export default function App() {
   }
 
   const inGroup = Boolean(user.room_id || user.class_id)
-
-  async function handleShareScore() {
-    if (!user) return
-    const summary = `🛡️ NeNaleť! · ${user.username} | Lv.${user.level} (${user.xp} XP) · Výhry: ${user.runs_won}/${user.runs_total} · Série: ${user.streak} 🔥\nZkus si odhalit podvodné zprávy taky: ${window.location.origin}${import.meta.env.BASE_URL}`
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Moje skóre v NeNaleť!", text: summary })
-        return
-      } catch {
-        // user cancelled or unsupported -> fall back to clipboard copy
-      }
-    }
-    try {
-      await navigator.clipboard?.writeText(summary)
-      setSharedCopied(true)
-      window.setTimeout(() => setSharedCopied(false), 2500)
-    } catch {
-      // ignore
-    }
-  }
+  const unlockedSkinsCount = demoUnlockAll
+    ? AICEK_SKINS.length
+    : AICEK_SKINS.filter((s) => user.level >= s.unlockLevel).length
+  const showGroupNav =
+    inGroup && user.role !== "teacher" && !activeLesson && !activeRun && !lastResult
 
   const levelSpan = Math.max(1, user.xp_next_level - user.xp_current_level)
   const levelProgress = Math.min(
@@ -276,17 +264,25 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      {/* Sticky Top Navbar with clickable profile pill */}
+      <AicekWardrobeModal
+        open={wardrobeOpen}
+        userLevel={user.level}
+        demoUnlockAll={demoUnlockAll}
+        onClose={() => setWardrobeOpen(false)}
+      />
+
+      {/* Sticky Top Navbar with Group Navigation, Aiček Skins & Clickable Profile */}
       <header className="sticky top-0 z-30 border-b border-[#7F7FF0]/30 bg-[#070042]/92 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => {
               setActiveLesson(null)
               setActiveRun(null)
               setLastResult(null)
+              setNavView("path")
             }}
-            className="flex flex-col items-start gap-0.5 cursor-pointer group"
+            className="flex flex-col items-start gap-0.5 cursor-pointer group shrink-0"
           >
             <NenaletLogo className="text-base sm:text-lg transition-transform group-hover:scale-[1.02]" />
             <div className="text-[10px] sm:text-[11px] text-[#b8b8ea] pl-0.5">
@@ -302,25 +298,61 @@ export default function App() {
             </div>
           </button>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          {/* Group Mode Navigation (Cesta | TOP 3 Žebříček) directly in navbar */}
+          {showGroupNav && (
+            <div className="hidden md:inline-flex items-center gap-1 rounded-full bg-[#100956] border border-[#7F7FF0]/40 p-1">
+              <button
+                type="button"
+                onClick={() => setNavView("path")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold cursor-pointer transition ${
+                  navView === "path"
+                    ? "bg-[#7F7FF0] text-[#070042] shadow"
+                    : "text-[#EDEDFE]/80 hover:text-white"
+                }`}
+              >
+                <Compass className="size-3.5" /> Cesta
+              </button>
+              <button
+                type="button"
+                onClick={() => setNavView("leaderboard")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold cursor-pointer transition ${
+                  navView === "leaderboard"
+                    ? "bg-[#FFD621] text-[#070042] shadow"
+                    : "text-[#EDEDFE]/80 hover:text-white"
+                }`}
+              >
+                <Trophy className="size-3.5" /> TOP 3 Žebříček
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             {user.role !== "teacher" && (
-              <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-[#100956] border border-[#7F7FF0]/35 px-3 py-1.5 text-xs">
-                <Flame className="size-3.5 text-[#FFD621]" />
-                <span className="font-bold text-[#EDEDFE]">{user.streak}</span>
-                <span className="text-[#b8b8ea]">série</span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setWardrobeOpen(true)}
+                title="Šatník a skiny pro Aička"
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-[#100956] border border-[#FFD621]/45 hover:border-[#FFD621] hover:bg-[#191170] px-2 sm:px-2.5 py-1.5 text-xs font-bold text-[#FFD621] cursor-pointer transition"
+              >
+                <AicekSvg mood="happy" animateFloat={false} className="size-6 sm:size-7 shrink-0" />
+                <span className="hidden sm:inline">Skiny</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#FFD621]/15 text-[#FFD621] font-extrabold">
+                  {unlockedSkinsCount}/{AICEK_SKINS.length}
+                </span>
+                <Palette className="size-3.5 sm:hidden" />
+              </button>
             )}
 
             <button
               type="button"
               onClick={() => setProfileModalOpen(true)}
               title="Upravit profil, přezdívku a ikonu"
-              className="flex items-center gap-2.5 rounded-2xl bg-[#100956] border border-[#7F7FF0]/45 hover:border-[#FFD621]/75 hover:bg-[#16106c] pl-2 pr-2.5 sm:pr-3 py-1.5 text-left transition cursor-pointer group"
+              className="flex items-center gap-2 rounded-2xl bg-[#100956] border border-[#7F7FF0]/45 hover:border-[#FFD621]/75 hover:bg-[#16106c] pl-1.5 pr-2.5 sm:pr-3 py-1 text-left transition cursor-pointer group"
             >
               <PlayerAvatar avatar={user.avatar} className="size-8 shrink-0" />
-              <div className="leading-tight min-w-[92px] sm:min-w-[138px]">
+              <div className="leading-tight min-w-[82px] sm:min-w-[132px]">
                 <div className="text-xs font-bold flex items-center justify-between gap-1.5">
-                  <span className="max-w-[80px] sm:max-w-[110px] truncate text-[#EDEDFE] group-hover:text-white">
+                  <span className="max-w-[74px] sm:max-w-[105px] truncate text-[#EDEDFE] group-hover:text-white">
                     {user.username}
                   </span>
                   {user.role !== "teacher" ? (
@@ -356,6 +388,34 @@ export default function App() {
             </Button>
           </div>
         </div>
+
+        {/* Mobile sub-row inside sticky navbar ONLY when in a room/class */}
+        {showGroupNav && (
+          <div className="md:hidden border-t border-[#7F7FF0]/20 px-3 py-1.5 grid grid-cols-2 gap-1.5 bg-[#070042]/95">
+            <button
+              type="button"
+              onClick={() => setNavView("path")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-extrabold cursor-pointer transition ${
+                navView === "path"
+                  ? "bg-[#7F7FF0] text-[#070042]"
+                  : "bg-[#100956] text-[#EDEDFE]/80"
+              }`}
+            >
+              <Compass className="size-3.5" /> Cesta
+            </button>
+            <button
+              type="button"
+              onClick={() => setNavView("leaderboard")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-extrabold cursor-pointer transition ${
+                navView === "leaderboard"
+                  ? "bg-[#FFD621] text-[#070042]"
+                  : "bg-[#100956] text-[#EDEDFE]/80"
+              }`}
+            >
+              <Trophy className="size-3.5" /> TOP 3 Žebříček
+            </button>
+          </div>
+        )}
       </header>
 
       <main className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
@@ -381,159 +441,80 @@ export default function App() {
             onContinue={() => setLastResult(null)}
           />
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {error && (
               <div className="rounded-lg bg-red-500/15 border border-red-500/30 px-4 py-2.5 text-sm text-red-300">
                 {error}
               </div>
             )}
 
-            {inGroup ? (
-              <Tabs defaultValue="path">
-                <div className="lg:pl-[264px] mb-3">
-                  <div className="max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2">
-                    <TabsList className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex bg-[#100956] border border-[#7F7FF0]/35">
-                      <TabsTrigger value="path" className="gap-1.5">
-                        <Compass className="size-4" />
-                        <span>Cesta</span>
-                      </TabsTrigger>
-                      <TabsTrigger value="leaderboard" className="gap-1.5">
-                        <Trophy className="size-4 text-[#FFD621]" />
-                        <span>TOP 3 Žebříček</span>
-                      </TabsTrigger>
-                    </TabsList>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={handleShareScore}
-                      className="border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] hover:bg-[#19126a]"
-                    >
-                      {sharedCopied ? (
-                        <>
-                          <Check className="size-3.5 text-[#FFD621]" /> Skóre zkopírováno!
-                        </>
-                      ) : (
-                        <>
-                          <Share2 className="size-3.5 text-[#FFD621]" /> Sdílet skóre
-                        </>
-                      )}
-                    </Button>
+            {inGroup && navView === "leaderboard" ? (
+              <Card className="max-w-3xl mx-auto">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Trophy className="size-5 text-amber-400" />
+                      TOP 3 Žebříček
+                    </CardTitle>
+                    <CardDescription>
+                      Žáci vidí jen první 3 místa — kompletní přehled vidí pouze učitel.
+                    </CardDescription>
                   </div>
-                </div>
-
-                <TabsContent value="path">
-                  <LearningPath
-                    units={units}
-                    userLevel={user.level}
-                    demoUnlockAll={demoUnlockAll}
-                    onStartLesson={handleStartLesson}
-                    onStartScenario={handleStartScenario}
-                    startingNodeId={startingNodeId}
-                  />
-                </TabsContent>
-
-                <TabsContent value="leaderboard">
-                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between">
-                      <div>
-                        <CardTitle className="flex items-center gap-2">
-                          <Trophy className="size-5 text-amber-400" />
-                          TOP 3 Žebříček
-                        </CardTitle>
-                        <CardDescription>
-                          Žáci vidí jen první 3 místa — kompletní přehled vidí pouze učitel.
-                        </CardDescription>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => refreshData(user.id, token)}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => refreshData(user.id, token)}
+                  >
+                    <RefreshCw className="size-3.5" /> Obnovit
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-2.5">
+                  {leaderboard.slice(0, 3).map((entry, idx) => {
+                    const isMe = entry.id === user.id
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`flex items-center justify-between rounded-xl px-4 py-3 border ${
+                          isMe
+                            ? "bg-primary/15 border-primary/40"
+                            : "bg-secondary/30 border-border/60"
+                        }`}
                       >
-                        <RefreshCw className="size-3.5" /> Obnovit
-                      </Button>
-                    </CardHeader>
-                    <CardContent className="space-y-2.5">
-                      {leaderboard.slice(0, 3).map((entry, idx) => {
-                        const isMe = entry.id === user.id
-                        return (
-                          <div
-                            key={entry.id}
-                            className={`flex items-center justify-between rounded-xl px-4 py-3 border ${
-                              isMe
-                                ? "bg-primary/15 border-primary/40"
-                                : "bg-secondary/30 border-border/60"
-                            }`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-7 text-center font-extrabold text-lg">
-                                {idx === 0 ? "🥇" : idx === 1 ? "🥈" : "🥉"}
-                              </div>
-                              <PlayerAvatar avatar={entry.avatar} className="size-9 shrink-0" />
-                              <div>
-                                <div className="font-semibold text-sm flex items-center gap-2">
-                                  {entry.username}
-                                  {isMe && (
-                                    <Badge variant="default" className="text-[10px]">
-                                      Ty
-                                    </Badge>
-                                  )}
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                  Lv.{entry.level} {entry.rank_title} · {entry.runs_won} výher
-                                </div>
-                              </div>
+                        <div className="flex items-center gap-3">
+                          <div className="w-7 text-center font-extrabold text-lg">
+                            {idx === 0 ? "🥇" : idx === 1 ? "🥈" : "🥉"}
+                          </div>
+                          <PlayerAvatar avatar={entry.avatar} className="size-9 shrink-0" />
+                          <div>
+                            <div className="font-semibold text-sm flex items-center gap-2">
+                              {entry.username}
+                              {isMe && (
+                                <Badge variant="default" className="text-[10px]">
+                                  Ty
+                                </Badge>
+                              )}
                             </div>
-                            <div className="text-right">
-                              <div className="font-bold text-amber-300 text-sm">{entry.xp} XP</div>
-                              <div className="text-[11px] text-muted-foreground">
-                                {entry.streak} 🔥 série
-                              </div>
+                            <div className="text-xs text-muted-foreground">
+                              Lv.{entry.level} {entry.rank_title} · {entry.runs_won} výher
                             </div>
                           </div>
-                        )
-                      })}
-                    </CardContent>
-                  </Card>
-                </TabsContent>
-              </Tabs>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-bold text-amber-300 text-sm">{entry.xp} XP</div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </CardContent>
+              </Card>
             ) : (
-              <div className="space-y-4">
-                <div className="lg:pl-[264px]">
-                  <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
-                    <div className="inline-flex items-center gap-2 rounded-xl bg-[#100956] border border-[#7F7FF0]/35 px-3 py-1.5 text-xs font-bold text-[#EDEDFE]">
-                      <Compass className="size-4 text-[#FFD621]" />
-                      <span>Sólo mise</span>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={handleShareScore}
-                      className="border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] hover:bg-[#19126a]"
-                    >
-                      {sharedCopied ? (
-                        <>
-                          <Check className="size-3.5 text-[#FFD621]" /> Skóre zkopírováno!
-                        </>
-                      ) : (
-                        <>
-                          <Share2 className="size-3.5 text-[#FFD621]" /> Sdílet skóre
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </div>
-
-                <LearningPath
-                  units={units}
-                  userLevel={user.level}
-                  demoUnlockAll={demoUnlockAll}
-                  onStartLesson={handleStartLesson}
-                  onStartScenario={handleStartScenario}
-                  startingNodeId={startingNodeId}
-                />
-              </div>
+              <LearningPath
+                units={units}
+                demoUnlockAll={demoUnlockAll}
+                onStartLesson={handleStartLesson}
+                onStartScenario={handleStartScenario}
+                startingNodeId={startingNodeId}
+              />
             )}
           </div>
         )}

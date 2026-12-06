@@ -178,8 +178,15 @@ function CollarTag({ x = 0, y = 0 }: { x?: number; y?: number }) {
   )
 }
 
-function BuiltinFullBodyScene({ presetId }: { presetId: string }) {
-  const skin = useEquippedAicekSkin()
+export function BuiltinFullBodyScene({
+  presetId,
+  skinOverride,
+}: {
+  presetId: string
+  skinOverride?: AicekSkinId
+}) {
+  const equippedSkin = useEquippedAicekSkin()
+  const skin = skinOverride ?? equippedSkin
   const filterId = `aicek-led-${presetId}`
 
   switch (presetId) {

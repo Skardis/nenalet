@@ -4,7 +4,6 @@ import {
   CloudUpload,
   Eye,
   EyeOff,
-  Flame,
   KeyRound,
   LogOut,
   Mail,
@@ -17,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
-  AvatarBuilder,
+  AvatarPickerModal,
   formatPlayerAvatarLabel,
   PlayerAvatar,
 } from "@/components/PlayerAvatar"
@@ -187,106 +186,97 @@ export function UserProfileModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4"
-      onClick={onClose}
-    >
+    <>
+      <AvatarPickerModal
+        open={avatarEditorOpen}
+        value={avatar}
+        onChange={setAvatar}
+        onClose={() => setAvatarEditorOpen(false)}
+      />
+
       <div
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-[#7F7FF0]/55 bg-[#100956] text-[#EDEDFE] shadow-2xl p-4 sm:p-6 space-y-4"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4"
+        onClick={onClose}
       >
-        {/* Header with clickable avatar trigger */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#7F7FF0]/25 pb-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setAvatarEditorOpen((v) => !v)}
-              title="Klikni pro změnu ikony a doplňku"
-              className="relative group shrink-0 cursor-pointer rounded-2xl focus:outline-none"
-            >
-              <PlayerAvatar
-                avatar={avatar}
-                className="size-14 transition-transform group-hover:scale-105 group-hover:ring-2 group-hover:ring-[#FFD621] rounded-2xl"
-              />
-              <span className="absolute -bottom-1 -right-1 size-6 rounded-full bg-[#FFD621] text-[#070042] border-2 border-[#100956] flex items-center justify-center shadow">
-                <Pencil className="size-3" />
-              </span>
-            </button>
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
-                {user.username}
-              </h2>
+        <div
+          className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-[#7F7FF0]/55 bg-[#100956] text-[#EDEDFE] shadow-2xl p-4 sm:p-6 space-y-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Header with clickable avatar trigger */}
+          <div className="flex items-start justify-between gap-3 border-b border-[#7F7FF0]/25 pb-3">
+            <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
-                onClick={() => setAvatarEditorOpen((v) => !v)}
-                className="text-[11px] text-[#FFD621] hover:underline cursor-pointer block"
+                onClick={() => setAvatarEditorOpen(true)}
+                title="Klikni pro změnu ikony a doplňku"
+                className="relative group shrink-0 cursor-pointer rounded-2xl focus:outline-none"
               >
-                {formatPlayerAvatarLabel(avatar)} · klikni na ikonu pro změnu
-              </button>
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#b8b8ea] mt-1">
-                <span className="px-2 py-0.5 rounded-full bg-[#7F7FF0]/25 text-[#EDEDFE] font-bold">
-                  {user.role === "teacher" ? "Učitel" : `Lv.${user.level} · ${user.rank_title}`}
+                <PlayerAvatar
+                  avatar={avatar}
+                  className="size-14 transition-transform group-hover:scale-105 group-hover:ring-2 group-hover:ring-[#FFD621] rounded-2xl"
+                />
+                <span className="absolute -bottom-1 -right-1 size-6 rounded-full bg-[#FFD621] text-[#070042] border-2 border-[#100956] flex items-center justify-center shadow">
+                  <Pencil className="size-3" />
                 </span>
-                {user.class_name && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-semibold">
-                    Třída: {user.class_name}
+              </button>
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
+                  {user.username}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setAvatarEditorOpen(true)}
+                  className="text-[11px] text-[#FFD621] hover:underline cursor-pointer block"
+                >
+                  {formatPlayerAvatarLabel(avatar)} · klikni na ikonu pro změnu
+                </button>
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#b8b8ea] mt-1">
+                  <span className="px-2 py-0.5 rounded-full bg-[#7F7FF0]/25 text-[#EDEDFE] font-bold">
+                    {user.role === "teacher" ? "Učitel" : `Lv.${user.level} · ${user.rank_title}`}
                   </span>
-                )}
-                {user.room_name && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 font-semibold">
-                    Místnost: {user.room_name}
-                  </span>
-                )}
-                {!user.class_name && !user.room_name && isGuest && (
-                  <span className="px-2 py-0.5 rounded-full bg-white/10 text-slate-200">
-                    Rychlá hra (Host)
-                  </span>
-                )}
+                  {user.class_name && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-semibold">
+                      Třída: {user.class_name}
+                    </span>
+                  )}
+                  {user.room_name && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 font-semibold">
+                      Místnost: {user.room_name}
+                    </span>
+                  )}
+                  {!user.class_name && !user.room_name && isGuest && (
+                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-slate-200">
+                      Rychlá hra (Host)
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="size-8 rounded-full bg-[#070042]/80 border border-[#7F7FF0]/40 text-[#EDEDFE] hover:bg-[#7F7FF0]/30 flex items-center justify-center shrink-0 cursor-pointer"
+              aria-label="Zavřít profil"
+            >
+              <X className="size-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="size-8 rounded-full bg-[#070042]/80 border border-[#7F7FF0]/40 text-[#EDEDFE] hover:bg-[#7F7FF0]/30 flex items-center justify-center shrink-0 cursor-pointer"
-            aria-label="Zavřít profil"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
 
-        {/* Avatar Builder (only opened when clicking the avatar!) */}
-        {avatarEditorOpen && (
-          <div className="rounded-xl bg-[#070042]/65 border border-[#FFD621]/40 p-3">
-            <AvatarBuilder
-              value={avatar}
-              onChange={setAvatar}
-              onDone={() => setAvatarEditorOpen(false)}
-            />
-          </div>
-        )}
-
-        {/* Stats strip */}
-        {user.role !== "teacher" && (
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-[#070042]/75 border border-[#7F7FF0]/25 p-2.5">
-              <div className="text-sm sm:text-base font-extrabold text-[#FFD621]">{user.xp} XP</div>
-              <div className="text-[10px] text-[#b8b8ea]">Celkem zkušeností</div>
-            </div>
-            <div className="rounded-xl bg-[#070042]/75 border border-[#7F7FF0]/25 p-2.5">
-              <div className="text-sm sm:text-base font-extrabold text-emerald-300 flex items-center justify-center gap-1">
-                <Trophy className="size-3.5" /> {user.runs_won}/{user.runs_total}
+          {/* Stats strip */}
+          {user.role !== "teacher" && (
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-xl bg-[#070042]/75 border border-[#7F7FF0]/25 p-2.5">
+                <div className="text-sm sm:text-base font-extrabold text-[#FFD621]">{user.xp} XP</div>
+                <div className="text-[10px] text-[#b8b8ea]">Celkem zkušeností</div>
               </div>
-              <div className="text-[10px] text-[#b8b8ea]">Úspěšné mise</div>
-            </div>
-            <div className="rounded-xl bg-[#070042]/75 border border-[#7F7FF0]/25 p-2.5">
-              <div className="text-sm sm:text-base font-extrabold text-amber-300 flex items-center justify-center gap-1">
-                <Flame className="size-3.5" /> {user.streak}
+              <div className="rounded-xl bg-[#070042]/75 border border-[#7F7FF0]/25 p-2.5">
+                <div className="text-sm sm:text-base font-extrabold text-emerald-300 flex items-center justify-center gap-1">
+                  <Trophy className="size-3.5" /> {user.runs_won}/{user.runs_total}
+                </div>
+                <div className="text-[10px] text-[#b8b8ea]">Úspěšné mise</div>
               </div>
-              <div className="text-[10px] text-[#b8b8ea]">Nejlepší: {user.best_streak}</div>
             </div>
-          </div>
-        )}
+          )}
 
         {error && (
           <div className="rounded-xl bg-red-500/20 border border-red-400/40 px-3 py-2 text-xs text-red-200">
@@ -482,7 +472,8 @@ export function UserProfileModal({
             )}
           </div>
         )}
+        </div>
       </div>
-    </div>
+    </>
   )
 }
