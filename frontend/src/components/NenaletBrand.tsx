@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react"
+
 export function NenaletLogo({ className = "text-lg sm:text-xl" }: { className?: string }) {
   return (
     <span
@@ -25,6 +27,69 @@ export function NenaletLogo({ className = "text-lg sm:text-xl" }: { className?: 
         style={{ boxShadow: "0 0 10px rgba(255, 214, 33, 0.75)" }}
       />
     </span>
+  )
+}
+
+export function NenaletTypewriterLogo({
+  className = "text-4xl sm:text-6xl md:text-7xl font-bold",
+}: {
+  className?: string
+}) {
+  const fullWord = "NeNaleť"
+  const [typedCount, setTypedCount] = useState(0)
+  const [runKey, setRunKey] = useState(0)
+
+  useEffect(() => {
+    setTypedCount(0)
+    let current = 0
+    let iv: number | undefined
+    const startDelay = window.setTimeout(() => {
+      iv = window.setInterval(() => {
+        current += 1
+        setTypedCount(current)
+        if (current >= fullWord.length && iv !== undefined) {
+          window.clearInterval(iv)
+        }
+      }, 95)
+    }, 180)
+    return () => {
+      window.clearTimeout(startDelay)
+      if (iv !== undefined) window.clearInterval(iv)
+    }
+  }, [runKey])
+
+  const shown = fullWord.slice(0, typedCount)
+  const prefix = shown.slice(0, 2)
+  const highlight = shown.slice(2)
+
+  return (
+    <button
+      type="button"
+      onClick={() => setRunKey((k) => k + 1)}
+      title="Klikni pro zopakování animace"
+      aria-label="NeNaleť logo"
+      className={`inline-flex items-center justify-center leading-none tracking-[0.03em] select-none cursor-pointer bg-transparent border-0 p-0 ${className}`}
+      style={{ fontFamily: "'Share Tech Mono', 'JetBrains Mono', Menlo, Consolas, monospace" }}
+    >
+      <span
+        className="mr-2 sm:mr-3 font-bold text-[#FFD621]"
+        style={{ textShadow: "0 0 18px rgba(255, 214, 33, 0.72)" }}
+      >
+        &gt;
+      </span>
+      <span className="text-[#EDEDFE]/80">{prefix}</span>
+      <span
+        className="text-white"
+        style={{ textShadow: "0 0 22px rgba(127, 127, 240, 0.7)" }}
+      >
+        {highlight}
+      </span>
+      <span
+        aria-hidden="true"
+        className="term-cursor-inline inline-block w-[0.42em] h-[0.82em] ml-2 rounded-[3px] bg-[#FFD621]"
+        style={{ boxShadow: "0 0 14px rgba(255, 214, 33, 0.85)" }}
+      />
+    </button>
   )
 }
 

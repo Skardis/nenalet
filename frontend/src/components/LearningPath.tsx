@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   Brain,
   Check,
@@ -61,6 +61,7 @@ export function LearningPath({
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [decorations, setDecorations] = useState<CmsDecoration[]>(DEFAULT_MAP_DECORATIONS)
   const [activeUnitId, setActiveUnitId] = useState<string>(() => units[0]?.id ?? "")
+  const scrollLockUntilRef = useRef<number>(0)
 
   useEffect(() => {
     api
@@ -81,6 +82,7 @@ export function LearningPath({
     if (units.length === 0 || typeof IntersectionObserver === "undefined") return
     const observer = new IntersectionObserver(
       (entries) => {
+        if (Date.now() < scrollLockUntilRef.current) return
         const visible = entries
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
@@ -99,6 +101,7 @@ export function LearningPath({
   }, [units])
 
   function scrollToUnit(unitId: string) {
+    scrollLockUntilRef.current = Date.now() + 900
     setActiveUnitId(unitId)
     const el = document.getElementById(`unit-${unitId}`)
     if (el) {

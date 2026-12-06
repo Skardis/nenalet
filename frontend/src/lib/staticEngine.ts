@@ -478,6 +478,12 @@ export const staticEngine = {
     return { user: g.user }
   },
 
+  async upgradeGuest(): Promise<{ user: UserProfile }> {
+    throw new Error(
+      "Ukládání účtu napříč zařízeními vyžaduje živý server (v offline režimu se postup ukládá v tomto prohlížeči)."
+    )
+  },
+
   async getLeaderboard(): Promise<LeaderboardEntry[]> {
     const g = loadGuest()
     const list: LeaderboardEntry[] = [

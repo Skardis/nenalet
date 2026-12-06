@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react"
 import {
   Check,
+  CloudUpload,
   Eye,
   EyeOff,
   Flame,
   KeyRound,
   LogOut,
   Mail,
+  Pencil,
   ShieldCheck,
   Trophy,
   User as UserIcon,
@@ -14,7 +16,11 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { PLAYER_AVATAR_IDS, PLAYER_AVATAR_LABELS, PlayerAvatar } from "@/components/PlayerAvatar"
+import {
+  AvatarBuilder,
+  formatPlayerAvatarLabel,
+  PlayerAvatar,
+} from "@/components/PlayerAvatar"
 import { api, type UserProfile } from "@/lib/api"
 
 interface Props {
@@ -38,11 +44,22 @@ export function UserProfileModal({
 }: Props) {
   const [username, setUsername] = useState(user.username)
   const [avatar, setAvatar] = useState(user.avatar)
+  const [avatarEditorOpen, setAvatarEditorOpen] = useState(false)
+
+  // Account settings (already registered)
   const [email, setEmail] = useState(user.email ?? "")
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [showPasswords, setShowPasswords] = useState(false)
+
+  // Cross-device guest upgrade state
+  const [upgradeOpen, setUpgradeOpen] = useState(false)
+  const [upgradeEmail, setUpgradeEmail] = useState("")
+  const [upgradePassword, setUpgradePassword] = useState("")
+  const [upgradeConfirm, setUpgradeConfirm] = useState("")
+  const [upgrading, setUpgrading] = useState(false)
+
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [savedNotice, setSavedNotice] = useState("")
@@ -51,10 +68,15 @@ export function UserProfileModal({
     if (open) {
       setUsername(user.username)
       setAvatar(user.avatar)
+      setAvatarEditorOpen(false)
       setEmail(user.email ?? "")
       setCurrentPassword("")
       setNewPassword("")
       setConfirmPassword("")
+      setUpgradeOpen(false)
+      setUpgradeEmail("")
+      setUpgradePassword("")
+      setUpgradeConfirm("")
       setError("")
       setSavedNotice("")
     }
@@ -63,6 +85,7 @@ export function UserProfileModal({
   if (!open) return null
 
   const isRegistered = Boolean(user.email)
+  const canUpgradeGuest = !isRegistered && user.role !== "teacher"
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
@@ -115,11 +138,51 @@ export function UserProfileModal({
       setCurrentPassword("")
       setNewPassword("")
       setConfirmPassword("")
+      setAvatarEditorOpen(false)
       setSavedNotice("Změny uloženy!")
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nepodařilo se uložit profil.")
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handleUpgradeGuest(e: React.FormEvent) {
+    e.preventDefault()
+    setError("")
+    setSavedNotice("")
+
+    const cleanName = username.trim()
+    if (cleanName.length < 2 || cleanName.length > 24) {
+      setError("Přezdívka musí mít 2 až 24 znaků.")
+      return
+    }
+    if (upgradePassword.length < 6) {
+      setError("Heslo musí mít alespoň 6 znaků.")
+      return
+    }
+    if (upgradePassword !== upgradeConfirm) {
+      setError("Hesla se neshodují.")
+      return
+    }
+
+    setUpgrading(true)
+    try {
+      const res = await api.upgradeGuest(token, {
+        username: cleanName,
+        avatar,
+        email: upgradeEmail.trim(),
+        password: upgradePassword,
+      })
+      onUpdated(res.user)
+      setUpgradeOpen(false)
+      setUpgradePassword("")
+      setUpgradeConfirm("")
+      setSavedNotice("Účet vytvořen! Tvůj postup i XP jsou nyní uložené napříč zařízeními.")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nepodařilo se vytvořit účet.")
+    } finally {
+      setUpgrading(false)
     }
   }
 
@@ -132,15 +195,35 @@ export function UserProfileModal({
         className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-[#7F7FF0]/55 bg-[#100956] text-[#EDEDFE] shadow-2xl p-4 sm:p-6 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
+        {/* Header with clickable avatar trigger */}
         <div className="flex items-start justify-between gap-3 border-b border-[#7F7FF0]/25 pb-3">
           <div className="flex items-center gap-3 min-w-0">
-            <PlayerAvatar avatar={avatar} className="size-12 shrink-0" />
+            <button
+              type="button"
+              onClick={() => setAvatarEditorOpen((v) => !v)}
+              title="Klikni pro změnu ikony a doplňku"
+              className="relative group shrink-0 cursor-pointer rounded-2xl focus:outline-none"
+            >
+              <PlayerAvatar
+                avatar={avatar}
+                className="size-14 transition-transform group-hover:scale-105 group-hover:ring-2 group-hover:ring-[#FFD621] rounded-2xl"
+              />
+              <span className="absolute -bottom-1 -right-1 size-6 rounded-full bg-[#FFD621] text-[#070042] border-2 border-[#100956] flex items-center justify-center shadow">
+                <Pencil className="size-3" />
+              </span>
+            </button>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
                 {user.username}
               </h2>
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#b8b8ea] mt-0.5">
+              <button
+                type="button"
+                onClick={() => setAvatarEditorOpen((v) => !v)}
+                className="text-[11px] text-[#FFD621] hover:underline cursor-pointer block"
+              >
+                {formatPlayerAvatarLabel(avatar)} · klikni na ikonu pro změnu
+              </button>
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#b8b8ea] mt-1">
                 <span className="px-2 py-0.5 rounded-full bg-[#7F7FF0]/25 text-[#EDEDFE] font-bold">
                   {user.role === "teacher" ? "Učitel" : `Lv.${user.level} · ${user.rank_title}`}
                 </span>
@@ -172,7 +255,18 @@ export function UserProfileModal({
           </button>
         </div>
 
-        {/* Stats strip (students / players) */}
+        {/* Avatar Builder (only opened when clicking the avatar!) */}
+        {avatarEditorOpen && (
+          <div className="rounded-xl bg-[#070042]/65 border border-[#FFD621]/40 p-3">
+            <AvatarBuilder
+              value={avatar}
+              onChange={setAvatar}
+              onDone={() => setAvatarEditorOpen(false)}
+            />
+          </div>
+        )}
+
+        {/* Stats strip */}
         {user.role !== "teacher" && (
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-[#070042]/75 border border-[#7F7FF0]/25 p-2.5">
@@ -194,18 +288,18 @@ export function UserProfileModal({
           </div>
         )}
 
-        <form onSubmit={handleSave} className="space-y-4">
-          {error && (
-            <div className="rounded-xl bg-red-500/20 border border-red-400/40 px-3 py-2 text-xs text-red-200">
-              {error}
-            </div>
-          )}
-          {savedNotice && (
-            <div className="rounded-xl bg-emerald-500/20 border border-emerald-400/45 px-3 py-2 text-xs text-emerald-200 flex items-center gap-1.5 font-semibold">
-              <Check className="size-4" /> {savedNotice}
-            </div>
-          )}
+        {error && (
+          <div className="rounded-xl bg-red-500/20 border border-red-400/40 px-3 py-2 text-xs text-red-200">
+            {error}
+          </div>
+        )}
+        {savedNotice && (
+          <div className="rounded-xl bg-emerald-500/20 border border-emerald-400/45 px-3 py-2 text-xs text-emerald-200 flex items-center gap-1.5 font-semibold">
+            <Check className="size-4" /> {savedNotice}
+          </div>
+        )}
 
+        <form onSubmit={handleSave} className="space-y-3.5">
           {/* Username */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-[#EDEDFE] flex items-center gap-1.5">
@@ -219,33 +313,6 @@ export function UserProfileModal({
               required
               className="bg-[#070042]/80 border-[#7F7FF0]/45 text-white"
             />
-          </div>
-
-          {/* Avatar Picker */}
-          <div className="space-y-1.5">
-            <div className="text-xs font-bold text-[#EDEDFE]">
-              Ikona profilu ({PLAYER_AVATAR_LABELS[avatar] || "Vlastní"})
-            </div>
-            <div className="grid grid-cols-5 gap-2">
-              {PLAYER_AVATAR_IDS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setAvatar(id)}
-                  title={PLAYER_AVATAR_LABELS[id]}
-                  className={`p-1.5 rounded-xl flex flex-col items-center justify-center gap-1 border cursor-pointer transition ${
-                    avatar === id
-                      ? "bg-[#7F7FF0]/35 border-[#FFD621] scale-[1.03] shadow"
-                      : "bg-[#070042]/55 border-[#7F7FF0]/25 hover:border-[#7F7FF0]/65"
-                  }`}
-                >
-                  <PlayerAvatar avatar={id} className="size-8" />
-                  <span className="text-[9px] font-semibold text-[#EDEDFE]/85 truncate max-w-full">
-                    {PLAYER_AVATAR_LABELS[id]}
-                  </span>
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* Registered Account Settings */}
@@ -309,8 +376,8 @@ export function UserProfileModal({
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#7F7FF0]/25">
+          {/* Save profile row */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <Button
               type="button"
               variant="outline"
@@ -338,6 +405,83 @@ export function UserProfileModal({
             </div>
           </div>
         </form>
+
+        {/* Cross-device Guest Upgrade Card */}
+        {canUpgradeGuest && (
+          <div className="rounded-xl border border-[#FFD621]/45 bg-[#070042]/65 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="text-xs font-extrabold text-[#FFD621] flex items-center gap-1.5">
+                  <CloudUpload className="size-4" /> Uložit postup napříč zařízeními
+                </div>
+                <p className="text-[11px] text-[#b8b8ea] leading-snug">
+                  Teď hraješ jako host. Přidej si e-mail a heslo a o své {user.xp} XP nepřijdeš ani na mobilu či jiném počítači.
+                </p>
+              </div>
+              {!upgradeOpen && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setUpgradeOpen(true)}
+                  className="shrink-0 bg-[#7F7FF0] hover:bg-[#9393f7] text-[#070042] font-extrabold text-xs"
+                >
+                  Vytvořit účet
+                </Button>
+              )}
+            </div>
+
+            {upgradeOpen && (
+              <form onSubmit={handleUpgradeGuest} className="space-y-2 pt-2 border-t border-[#7F7FF0]/25">
+                <Input
+                  type="email"
+                  placeholder="Školní nebo osobní e-mail"
+                  value={upgradeEmail}
+                  onChange={(e) => setUpgradeEmail(e.target.value)}
+                  required
+                  className="bg-[#100956] border-[#7F7FF0]/45 text-white h-9 text-xs"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Input
+                    type={showPasswords ? "text" : "password"}
+                    placeholder="Heslo (min. 6 znaků)"
+                    value={upgradePassword}
+                    onChange={(e) => setUpgradePassword(e.target.value)}
+                    minLength={6}
+                    required
+                    className="bg-[#100956] border-[#7F7FF0]/45 text-white h-9 text-xs"
+                  />
+                  <Input
+                    type={showPasswords ? "text" : "password"}
+                    placeholder="Potvrdit heslo"
+                    value={upgradeConfirm}
+                    onChange={(e) => setUpgradeConfirm(e.target.value)}
+                    minLength={6}
+                    required
+                    className="bg-[#100956] border-[#7F7FF0]/45 text-white h-9 text-xs"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setUpgradeOpen(false)}
+                  >
+                    Zrušit
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={upgrading}
+                    className="bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold text-xs"
+                  >
+                    {upgrading ? "Ukládám účet..." : "Uložit účet a XP"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
