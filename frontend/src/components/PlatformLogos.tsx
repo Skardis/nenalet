@@ -143,7 +143,17 @@ export function PlatformLogo({
               <stop offset="100%" stopColor="#2a475e" />
             </linearGradient>
           </defs>
-          <rect width="48" height="48" rx="14" fill="url(#streamG)" stroke="#66c0f4" strokeWidth="2" />
+          <rect width="48" height="48" rx="14" fill="url(#streamG)" />
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="12.5"
+            fill="none"
+            stroke="#66c0f4"
+            strokeWidth="2"
+          />
           <circle cx="30" cy="18" r="6" fill="none" stroke="#66c0f4" strokeWidth="3" />
           <circle cx="17" cy="31" r="4.5" fill="#66c0f4" />
           <line x1="17" y1="31" x2="27" y2="21" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
@@ -163,7 +173,17 @@ export function PlatformLogo({
     case "banka":
       return (
         <svg viewBox="0 0 48 48" className={className} aria-label="Banka / Policie logo">
-          <rect width="48" height="48" rx="14" fill="#0f3d7a" stroke="#38bdf8" strokeWidth="1.5" />
+          <rect width="48" height="48" rx="14" fill="#0f3d7a" />
+          <rect
+            x="1.5"
+            y="1.5"
+            width="45"
+            height="45"
+            rx="12.5"
+            fill="none"
+            stroke="#38bdf8"
+            strokeWidth="1.5"
+          />
           <path
             d="M24 10 L35 15 V23 C35 30.2 30.2 35.8 24 38 C17.8 35.8 13 30.2 13 23 V15 Z"
             fill="#1e5bb5"

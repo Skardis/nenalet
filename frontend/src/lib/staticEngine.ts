@@ -460,6 +460,24 @@ export const staticEngine = {
     return { user: loadGuest(id).user }
   },
 
+  async updateProfile(payload: {
+    username?: string
+    avatar?: string
+    email?: string
+    current_password?: string
+    new_password?: string
+  }) {
+    const g = loadGuest()
+    if (payload.username && payload.username.trim().length >= 2) {
+      g.user.username = payload.username.trim().slice(0, 24)
+    }
+    if (payload.avatar && payload.avatar.trim()) {
+      g.user.avatar = payload.avatar.trim()
+    }
+    saveGuest(g)
+    return { user: g.user }
+  },
+
   async getLeaderboard(): Promise<LeaderboardEntry[]> {
     const g = loadGuest()
     const list: LeaderboardEntry[] = [

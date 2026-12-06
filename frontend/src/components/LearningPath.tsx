@@ -33,7 +33,7 @@ interface Props {
   startingNodeId: string | null
 }
 
-// Horizontal wave offsets (in px) to create a winding Duolingo-like S-curve
+// Horizontal wave offsets (in px) to create a winding S-curve path
 const WAVE_OFFSETS = [0, -56, -78, -32, 42, 74, 48, 0]
 
 function LessonNodeIcon({ icon }: { icon: string }) {
@@ -60,6 +60,7 @@ export function LearningPath({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [decorations, setDecorations] = useState<CmsDecoration[]>(DEFAULT_MAP_DECORATIONS)
+  const [activeUnitId, setActiveUnitId] = useState<string>(() => units[0]?.id ?? "")
 
   useEffect(() => {
     api
@@ -70,18 +71,54 @@ export function LearningPath({
       .catch(() => {})
   }, [])
 
+  useEffect(() => {
+    if (units.length > 0 && !units.some((u) => u.id === activeUnitId)) {
+      setActiveUnitId(units[0].id)
+    }
+  }, [units, activeUnitId])
+
+  useEffect(() => {
+    if (units.length === 0 || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        if (visible[0]) {
+          const id = visible[0].target.getAttribute("data-unit-id")
+          if (id) setActiveUnitId(id)
+        }
+      },
+      { rootMargin: "-90px 0px -55% 0px", threshold: 0.05 }
+    )
+    for (const u of units) {
+      const el = document.getElementById(`unit-${u.id}`)
+      if (el) observer.observe(el)
+    }
+    return () => observer.disconnect()
+  }, [units])
+
+  function scrollToUnit(unitId: string) {
+    setActiveUnitId(unitId)
+    const el = document.getElementById(`unit-${unitId}`)
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
+  }
+
   const unlockedSkinsCount = demoUnlockAll
     ? AICEK_SKINS.length
     : AICEK_SKINS.filter((s) => userLevel >= s.unlockLevel).length
 
   const allNodes = units.flatMap((u) => u.nodes)
+  const totalDone = allNodes.filter((n) => n.completed).length
   const currentTargetId =
     allNodes.find((n) => (n.unlocked || demoUnlockAll) && !n.completed)?.id ?? null
 
   let globalIdx = 0
 
   return (
-    <div className="max-w-4xl mx-auto space-y-7 pb-12 overflow-x-hidden px-1">
+    <div className="max-w-6xl mx-auto pb-12 overflow-x-clip px-1">
       <AicekWardrobeModal
         open={wardrobeOpen}
         userLevel={userLevel}
@@ -89,38 +126,133 @@ export function LearningPath({
         onClose={() => setWardrobeOpen(false)}
       />
 
-      {/* Compact Aiček intro + Wardrobe Bar */}
-      <div className="max-w-2xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/80 p-3.5 shadow-lg">
-        <GuideAvatar
-          mood="idle"
-          compact
-          speech="Ahoj! Já jsem Aiček. Postupuj po cestě a odhal manipulace i podvody na každé platformě!"
-          onAvatarClick={() => setWardrobeOpen(true)}
-          className="flex-1"
-        />
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+      {/* Mobile / Tablet sticky quick section switcher */}
+      {units.length > 0 && (
+        <div className="lg:hidden sticky top-16 z-20 -mx-1 px-2 py-2 mb-4 bg-[#070042]/92 backdrop-blur-md border-b border-[#7F7FF0]/25 flex items-center gap-1.5 overflow-x-auto">
+          {units.map((unit) => {
+            const done = unit.nodes.filter((n) => n.completed).length
+            const isActive = activeUnitId === unit.id
+            return (
+              <button
+                key={`mob-nav-${unit.id}`}
+                type="button"
+                onClick={() => scrollToUnit(unit.id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold border transition cursor-pointer ${
+                  isActive
+                    ? "bg-[#FFD621] text-[#070042] border-[#fff2a8] shadow"
+                    : "bg-[#100956] text-[#EDEDFE]/85 border-[#7F7FF0]/35 hover:border-[#7F7FF0]"
+                }`}
+              >
+                <span>{unit.number}.</span>
+                <span className="max-w-[120px] truncate">{unit.title}</span>
+                <span className="opacity-75">
+                  ({done}/{unit.nodes.length})
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <div className="flex flex-col lg:flex-row items-start gap-6">
+        {/* Desktop sticky left sidebar for fast section navigation */}
+        <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-20 z-10 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/90 backdrop-blur-md p-3.5 space-y-3 shadow-xl">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD621]">
+              Sekce kurzu
+            </span>
+            <span className="text-[11px] font-bold text-[#b8b8ea]">
+              {totalDone}/{allNodes.length}
+            </span>
+          </div>
+
+          <nav className="space-y-1.5" aria-label="Navigace sekcí mapy">
+            {units.map((unit) => {
+              const done = unit.nodes.filter((n) => n.completed).length
+              const total = Math.max(1, unit.nodes.length)
+              const pct = Math.round((done / total) * 100)
+              const isActive = activeUnitId === unit.id
+              return (
+                <button
+                  key={`side-nav-${unit.id}`}
+                  type="button"
+                  onClick={() => scrollToUnit(unit.id)}
+                  className={`w-full text-left rounded-xl p-2.5 border transition cursor-pointer space-y-1.5 ${
+                    isActive
+                      ? "bg-[#7F7FF0]/25 border-[#FFD621]/75 text-white shadow"
+                      : "bg-[#070042]/45 border-[#7F7FF0]/20 text-[#EDEDFE]/80 hover:bg-[#070042]/75 hover:border-[#7F7FF0]/50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#FFD621]">
+                      Jednotka {unit.number}
+                    </span>
+                    <span className="text-[10px] font-bold text-[#b8b8ea]">
+                      {done}/{unit.nodes.length}
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold leading-snug line-clamp-2">{unit.title}</div>
+                  <div className="h-1 w-full rounded-full bg-[#070042] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#FFD621] transition-all duration-300"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </button>
+              )
+            })}
+          </nav>
+
           <Button
             type="button"
             size="sm"
             variant="outline"
             onClick={() => setWardrobeOpen(true)}
-            className="shrink-0 text-xs border-[#FFD621]/55 bg-[#070042]/60 text-[#FFD621] hover:bg-[#FFD621]/15 font-bold"
+            className="w-full text-xs border-[#FFD621]/50 bg-[#070042]/70 text-[#FFD621] hover:bg-[#FFD621]/15 font-bold"
           >
-            <Palette className="size-3.5" /> Skiny ({unlockedSkinsCount}/{AICEK_SKINS.length})
+            <Palette className="size-3.5" /> Skiny Aička ({unlockedSkinsCount}/{AICEK_SKINS.length})
           </Button>
-        </div>
-      </div>
+        </aside>
 
-      {units.map((unit) => {
-        const doneCount = unit.nodes.filter((n) => n.completed).length
-        const isFirst = unit.theme === "indigo"
-        const isRose = unit.theme === "rose" || unit.theme === "amber"
-        const unitDecorations = decorations.filter(
-          (d) => d.unit_id === unit.id && d.enabled !== 0
-        )
+        {/* Main Path Column */}
+        <div className="flex-1 min-w-0 w-full space-y-7">
+          {/* Compact Aiček intro + Wardrobe Bar */}
+          <div className="max-w-2xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#7F7FF0]/35 bg-[#100956]/80 p-3.5 shadow-lg">
+            <GuideAvatar
+              mood="idle"
+              compact
+              speech="Ahoj! Já jsem Aiček. Postupuj po cestě a odhal manipulace i podvody na každé platformě!"
+              onAvatarClick={() => setWardrobeOpen(true)}
+              className="flex-1"
+            />
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setWardrobeOpen(true)}
+                className="shrink-0 text-xs border-[#FFD621]/55 bg-[#070042]/60 text-[#FFD621] hover:bg-[#FFD621]/15 font-bold"
+              >
+                <Palette className="size-3.5" /> Skiny ({unlockedSkinsCount}/{AICEK_SKINS.length})
+              </Button>
+            </div>
+          </div>
 
-        return (
-          <section key={unit.id} className="space-y-8">
+          {units.map((unit) => {
+            const doneCount = unit.nodes.filter((n) => n.completed).length
+            const isFirst = unit.theme === "indigo"
+            const isRose = unit.theme === "rose" || unit.theme === "amber"
+            const unitDecorations = decorations.filter(
+              (d) => d.unit_id === unit.id && d.enabled !== 0
+            )
+
+            return (
+              <section
+                key={unit.id}
+                id={`unit-${unit.id}`}
+                data-unit-id={unit.id}
+                className="space-y-8 scroll-mt-24"
+              >
             {/* Unit Banner in Coolors Palette */}
             <div
               className={`max-w-2xl mx-auto rounded-2xl p-4 sm:p-5 border-b-4 shadow-xl flex items-center justify-between gap-3 sm:gap-4 ${
@@ -316,9 +448,11 @@ export function LearningPath({
                 </div>
               )}
             </div>
-          </section>
-        )
-      })}
+              </section>
+            )
+          })}
+        </div>
+      </div>
     </div>
   )
 }

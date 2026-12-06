@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Eye, EyeOff, HelpCircle, Users, Sparkles, Lock, Gamepad2, School } from "lucide-react"
+import { Eye, EyeOff, HelpCircle, Users, Sparkles, Lock, Gamepad2, School, Shuffle, ChevronDown } from "lucide-react"
 import { NenaletLogo } from "@/components/NenaletBrand"
 import { PLAYER_AVATAR_IDS, PLAYER_AVATAR_LABELS, PlayerAvatar } from "@/components/PlayerAvatar"
 import { api, type UserProfile } from "@/lib/api"
@@ -87,7 +87,10 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
   const [teacherAuthTab, setTeacherAuthTab] = useState<"login" | "register">("login")
 
   // Dedicated form states
-  const [avatar, setAvatar] = useState<string>("fox")
+  const [avatar, setAvatar] = useState<string>(
+    () => PLAYER_AVATAR_IDS[Math.floor(Math.random() * PLAYER_AVATAR_IDS.length)]
+  )
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false)
   const [guestUsername, setGuestUsername] = useState("")
   const [username, setUsername] = useState("")
   const [email, setEmail] = useState("")
@@ -357,7 +360,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
             <div className="rounded-xl bg-[#070042]/65 border border-[#7F7FF0]/30 p-3.5">
               <div className="font-bold text-sm text-[#FFD621] mb-1">1. Vyber si režim</div>
               <p className="text-xs text-[#EDEDFE]/90 m-0 leading-relaxed">
-                Můžeš dát <strong>Rychlou hru</strong> bez registrace, uložit si postup na <strong>Účet</strong>, připojit se do živé <strong>Kahoot místnosti</strong> přes kód, nebo do <strong>Třídy</strong>.
+                Můžeš dát <strong>Rychlou hru</strong> bez registrace, uložit si postup na <strong>Účet</strong>, připojit se do živé <strong>třídní místnosti</strong> přes kód, nebo do <strong>Třídy</strong>.
               </p>
             </div>
             <div className="rounded-xl bg-[#070042]/65 border border-[#7F7FF0]/30 p-3.5">
@@ -382,8 +385,8 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
           className={`center-modal zoom-modal ${zoomClosing ? "is-closing" : ""}`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex justify-between items-center pb-3 mb-4 border-b border-[#7F7FF0]/30">
-            <h2 className="text-lg font-bold text-[#EDEDFE] m-0">Vstoupit do hry</h2>
+          <div className="flex justify-between items-center pb-2.5 mb-3 border-b border-[#7F7FF0]/30">
+            <h2 className="text-base sm:text-lg font-bold text-[#EDEDFE] m-0">Vstoupit do hry</h2>
             <button
               type="button"
               onClick={closeOverlay}
@@ -394,73 +397,112 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
           </div>
 
           {/* 4-mode selector */}
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#070042]/80 border border-[#7F7FF0]/35 mb-4 text-[11px] sm:text-xs font-bold">
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#070042]/80 border border-[#7F7FF0]/35 mb-3 text-[11px] sm:text-xs font-bold">
             <button
               type="button"
               onClick={() => { setPlayTab("guest"); setError("") }}
-              className={`py-2 px-1 rounded-lg cursor-pointer transition ${playTab === "guest" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
+              className={`py-1.5 px-1 rounded-lg cursor-pointer transition ${playTab === "guest" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
             >
               Rychlá hra
             </button>
             <button
               type="button"
               onClick={() => { setPlayTab("account"); setError("") }}
-              className={`py-2 px-1 rounded-lg cursor-pointer transition ${playTab === "account" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
+              className={`py-1.5 px-1 rounded-lg cursor-pointer transition ${playTab === "account" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
             >
               Účet
             </button>
             <button
               type="button"
               onClick={() => { setPlayTab("room"); setError("") }}
-              className={`py-2 px-1 rounded-lg cursor-pointer transition ${playTab === "room" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
+              className={`py-1.5 px-1 rounded-lg cursor-pointer transition ${playTab === "room" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
             >
               Místnost
             </button>
             <button
               type="button"
               onClick={() => { setPlayTab("class"); setError("") }}
-              className={`py-2 px-1 rounded-lg cursor-pointer transition ${playTab === "class" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
+              className={`py-1.5 px-1 rounded-lg cursor-pointer transition ${playTab === "class" ? "bg-[#7F7FF0] text-[#070042]" : "text-[#EDEDFE]/75 hover:text-white"}`}
             >
               Třída
             </button>
           </div>
 
           {error && (
-            <div className="mb-3 rounded-lg bg-red-500/20 border border-red-400/40 px-3 py-2 text-xs text-red-200">
+            <div className="mb-2.5 rounded-lg bg-red-500/20 border border-red-400/40 px-3 py-1.5 text-xs text-red-200">
               {error}
             </div>
           )}
 
-          {/* Crisp SVG Avatar picker (shown when choosing identity or registering) */}
-          {(playTab === "guest" || playTab === "room" || (authSubTab === "register")) && (
-            <div className="mb-3.5">
-              <div className="text-[11px] font-semibold text-[#EDEDFE]/85 mb-1.5">
-                Vyber si avatara ({PLAYER_AVATAR_LABELS[avatar] || "Liška"})
-              </div>
-              <div className="grid grid-cols-5 gap-2">
-                {PLAYER_AVATAR_IDS.map((id) => (
+          {/* Compact SVG Avatar row (random by default, expandable picker on click) */}
+          {(playTab === "guest" || playTab === "room" || authSubTab === "register") && (
+            <div className="mb-3 rounded-xl bg-[#070042]/55 border border-[#7F7FF0]/30 p-2 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAvatarPickerOpen((v) => !v)}
+                  className="flex items-center gap-2.5 text-left cursor-pointer group min-w-0"
+                >
+                  <PlayerAvatar avatar={avatar} className="size-9 shrink-0 transition-transform group-hover:scale-105" />
+                  <div className="leading-tight min-w-0">
+                    <div className="text-[10px] text-[#b8b8ea]">Tvoje ikona</div>
+                    <div className="text-xs font-bold text-[#EDEDFE] truncate">
+                      {PLAYER_AVATAR_LABELS[avatar] || "Liška"}
+                    </div>
+                  </div>
+                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
-                    key={id}
                     type="button"
-                    onClick={() => setAvatar(id)}
-                    title={PLAYER_AVATAR_LABELS[id]}
-                    className={`p-1 rounded-xl flex items-center justify-center cursor-pointer border transition ${
-                      avatar === id
-                        ? "bg-[#7F7FF0]/35 border-[#FFD621] scale-105 shadow"
-                        : "bg-[#070042]/50 border-[#7F7FF0]/25 hover:border-[#7F7FF0]/60"
-                    }`}
+                    onClick={() => {
+                      const others = PLAYER_AVATAR_IDS.filter((id) => id !== avatar)
+                      setAvatar(others[Math.floor(Math.random() * others.length)])
+                    }}
+                    title="Náhodná ikona"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#7F7FF0]/35 bg-[#100956] hover:border-[#FFD621]/70 px-2 py-1 text-[11px] font-semibold text-[#EDEDFE] cursor-pointer transition"
                   >
-                    <PlayerAvatar avatar={id} className="size-8" />
+                    <Shuffle className="size-3 text-[#FFD621]" /> Jiná
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setAvatarPickerOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#7F7FF0]/35 bg-[#100956] hover:border-[#7F7FF0] px-2 py-1 text-[11px] font-semibold text-[#EDEDFE] cursor-pointer transition"
+                  >
+                    <span>Vybrat</span>
+                    <ChevronDown className={`size-3 transition-transform ${avatarPickerOpen ? "rotate-180" : ""}`} />
+                  </button>
+                </div>
               </div>
+
+              {avatarPickerOpen && (
+                <div className="grid grid-cols-5 gap-1.5 pt-1 border-t border-[#7F7FF0]/20">
+                  {PLAYER_AVATAR_IDS.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setAvatar(id)
+                        setAvatarPickerOpen(false)
+                      }}
+                      title={PLAYER_AVATAR_LABELS[id]}
+                      className={`p-1 rounded-xl flex items-center justify-center cursor-pointer border transition ${
+                        avatar === id
+                          ? "bg-[#7F7FF0]/35 border-[#FFD621] scale-105 shadow"
+                          : "bg-[#070042]/50 border-[#7F7FF0]/25 hover:border-[#7F7FF0]/60"
+                      }`}
+                    >
+                      <PlayerAvatar avatar={id} className="size-7" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {/* 1. Rychlá hra (odděleno od účtu!) */}
           {playTab === "guest" && (
-            <form onSubmit={handleGuestPlay} className="space-y-3">
-              <div className="rounded-xl bg-[#070042]/55 border border-[#7F7FF0]/30 p-3 text-xs text-[#EDEDFE]/85 flex items-center gap-2.5">
+            <form onSubmit={handleGuestPlay} className="space-y-2.5">
+              <div className="rounded-xl bg-[#070042]/55 border border-[#7F7FF0]/30 p-2.5 text-xs text-[#EDEDFE]/85 flex items-center gap-2.5">
                 <Gamepad2 className="size-5 text-[#FFD621] shrink-0" />
                 <span>Hraj hned bez registrace a hesla — tvoje přezdívka i XP platí rovnou v živé AI hře.</span>
               </div>
@@ -482,9 +524,9 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
             </form>
           )}
 
-          {/* 2. Kahoot místnost */}
+          {/* 2. Živá místnost */}
           {playTab === "room" && (
-            <form onSubmit={handleRoomJoin} className="space-y-3">
+            <form onSubmit={handleRoomJoin} className="space-y-2.5">
               <div>
                 <label className="text-xs font-semibold text-[#EDEDFE] block mb-1">
                   Kód místnosti od učitele
@@ -523,69 +565,97 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
 
           {/* 3 & 4. Účet nebo Třída */}
           {(playTab === "account" || playTab === "class") && (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <div className="flex gap-2 text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setAuthSubTab("register")}
-                  className={`flex-1 py-2 rounded-lg border cursor-pointer transition ${authSubTab === "register" ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]" : "border-[#7F7FF0]/25 text-[#b8b8ea]"}`}
+                  className={`flex-1 py-1.5 rounded-lg border cursor-pointer transition ${authSubTab === "register" ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]" : "border-[#7F7FF0]/25 text-[#b8b8ea]"}`}
                 >
                   Nový účet
                 </button>
                 <button
                   type="button"
                   onClick={() => setAuthSubTab("login")}
-                  className={`flex-1 py-2 rounded-lg border cursor-pointer transition ${authSubTab === "login" ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]" : "border-[#7F7FF0]/25 text-[#b8b8ea]"}`}
+                  className={`flex-1 py-1.5 rounded-lg border cursor-pointer transition ${authSubTab === "login" ? "bg-[#7F7FF0]/30 border-[#7F7FF0] text-[#EDEDFE]" : "border-[#7F7FF0]/25 text-[#b8b8ea]"}`}
                 >
                   Už mám účet
                 </button>
               </div>
 
-              <form onSubmit={(e) => handleStudentAccount(e, playTab === "class")} className="space-y-2.5">
-                {playTab === "class" && (
-                  <div>
-                    <label className="text-xs font-semibold text-[#FFD621] block mb-1">
-                      Kód třídy od učitele
-                    </label>
-                    <input
-                      className="modal-input uppercase tracking-widest"
-                      placeholder="např. XD765K"
-                      value={classCode}
-                      onChange={(e) => setClassCode(e.target.value.toUpperCase())}
-                      required
-                    />
-                  </div>
-                )}
-
+              <form onSubmit={(e) => handleStudentAccount(e, playTab === "class")} className="space-y-2">
                 {authSubTab === "register" ? (
-                  <>
-                    <input
-                      className="modal-input"
-                      placeholder="Přezdívka / Jméno"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      minLength={2}
-                      maxLength={24}
-                      required
-                    />
-                    <input
-                      type="email"
-                      className="modal-input"
-                      placeholder="Školní nebo osobní e-mail"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                    <PasswordInput
-                      placeholder="Heslo (min. 6 znaků)"
-                      value={password}
-                      onChange={setPassword}
-                      minLength={6}
-                      required
-                    />
-                  </>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {playTab === "class" && (
+                      <div>
+                        <label className="text-[11px] font-semibold text-[#FFD621] block mb-1">
+                          Kód třídy od učitele
+                        </label>
+                        <input
+                          className="modal-input uppercase tracking-widest"
+                          placeholder="např. XD765K"
+                          value={classCode}
+                          onChange={(e) => setClassCode(e.target.value.toUpperCase())}
+                          required
+                        />
+                      </div>
+                    )}
+                    <div className={playTab === "class" ? "" : "sm:col-span-2"}>
+                      <label className="text-[11px] font-semibold text-[#b8b8ea] block mb-1">
+                        Přezdívka / Jméno
+                      </label>
+                      <input
+                        className="modal-input"
+                        placeholder="Přezdívka / Jméno"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        minLength={2}
+                        maxLength={24}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-[#b8b8ea] block mb-1">
+                        E-mail
+                      </label>
+                      <input
+                        type="email"
+                        className="modal-input"
+                        placeholder="Školní / osobní e-mail"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-[#b8b8ea] block mb-1">
+                        Heslo (min. 6 znaků)
+                      </label>
+                      <PasswordInput
+                        placeholder="Heslo (min. 6 znaků)"
+                        value={password}
+                        onChange={setPassword}
+                        minLength={6}
+                        required
+                      />
+                    </div>
+                  </div>
                 ) : (
-                  <>
+                  <div className="space-y-2">
+                    {playTab === "class" && (
+                      <div>
+                        <label className="text-[11px] font-semibold text-[#FFD621] block mb-1">
+                          Kód třídy od učitele
+                        </label>
+                        <input
+                          className="modal-input uppercase tracking-widest"
+                          placeholder="např. XD765K"
+                          value={classCode}
+                          onChange={(e) => setClassCode(e.target.value.toUpperCase())}
+                          required
+                        />
+                      </div>
+                    )}
                     <input
                       className="modal-input"
                       placeholder="E-mail nebo přezdívka"
@@ -599,10 +669,10 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
                       onChange={setPassword}
                       required
                     />
-                  </>
+                  </div>
                 )}
 
-                <button type="submit" disabled={loading} className="join-submit-btn">
+                <button type="submit" disabled={loading} className="join-submit-btn mt-1">
                   {loading ? "Ověřuji..." : playTab === "class" ? "Vstoupit do třídy" : "Vstoupit do hry"}
                 </button>
               </form>
@@ -660,7 +730,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
           {teacherMode === "quick" ? (
             <form onSubmit={handleQuickRoomCreate} className="space-y-3">
               <div className="rounded-xl bg-[#070042]/55 border border-[#FFD621]/35 p-3 text-xs text-[#EDEDFE]/90">
-                Vytvořte Kahoot místnost na 1 kliknutí <strong>bez registrace a hesla</strong> — hned dostanete kód pro tabuli!
+                Vytvořte živou místnost na 1 kliknutí <strong>bez registrace a hesla</strong> — hned dostanete kód pro tabuli!
               </div>
               <div>
                 <label className="text-xs font-semibold text-[#EDEDFE] block mb-1">

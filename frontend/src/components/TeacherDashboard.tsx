@@ -159,14 +159,14 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
       <Tabs defaultValue="rooms">
         <TabsList className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex">
           <TabsTrigger value="rooms" className="gap-2">
-            <Sparkles className="size-4" /> Kahoot místnosti
+            <Sparkles className="size-4" /> Živé místnosti
           </TabsTrigger>
           <TabsTrigger value="classes" className="gap-2">
             <Users className="size-4" /> Dlouhodobé třídy
           </TabsTrigger>
         </TabsList>
 
-        {/* KAHOOT ROOMS */}
+        {/* LIVE ROOMS */}
         <TabsContent value="rooms" className="space-y-5">
           <Card>
             <CardHeader>

@@ -527,6 +527,27 @@ export const api = {
       ? staticEngine.getUser("guest")
       : request<{ user: UserProfile }>("/auth/me", undefined, token),
 
+  updateProfile: (
+    token: string | null,
+    payload: {
+      username?: string
+      avatar?: string
+      email?: string
+      current_password?: string
+      new_password?: string
+    }
+  ) =>
+    USE_STATIC
+      ? staticEngine.updateProfile(payload)
+      : request<{ user: UserProfile }>(
+          "/auth/profile",
+          {
+            method: "POST",
+            body: JSON.stringify(payload),
+          },
+          token
+        ),
+
   getUser: (id: string) =>
     USE_STATIC
       ? staticEngine.getUser(id)
