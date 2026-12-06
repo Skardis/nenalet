@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowLeft, Move3d, Sparkles } from "lucide-react"
+import { ArrowLeft, ArrowRightLeft, Move3d, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -45,6 +45,13 @@ interface Props {
 export function ZdogShowcase({ onBack }: Props) {
   const [skin, setSkin] = useState<AicekSkinId>("default")
 
+  const switchToThree = () => {
+    const url = new URL(window.location.href)
+    url.searchParams.delete("zdog")
+    url.searchParams.set("3d", "1")
+    window.location.href = url.toString()
+  }
+
   return (
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.2),_#070042_62%)] text-[#EDEDFE] p-4 sm:p-8">
       <div className="max-w-5xl mx-auto space-y-6">
@@ -63,9 +70,14 @@ export function ZdogShowcase({ onBack }: Props) {
             </h1>
           </div>
 
-          <Button type="button" variant="outline" onClick={onBack}>
-            <ArrowLeft className="size-4" /> Zpět do hry
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button type="button" variant="outline" onClick={switchToThree}>
+              <ArrowRightLeft className="size-4" /> Porovnat s Three.js (/?3d)
+            </Button>
+            <Button type="button" variant="outline" onClick={onBack}>
+              <ArrowLeft className="size-4" /> Zpět do hry
+            </Button>
+          </div>
         </div>
 
         {/* Skin Switcher */}

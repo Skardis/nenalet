@@ -17,6 +17,7 @@ import { AicekWardrobeModal } from "@/components/AicekWardrobeModal"
 import { PodiumView } from "@/components/PodiumView"
 import { ProjectorView } from "@/components/ProjectorView"
 import { ZdogShowcase } from "@/components/ZdogShowcase"
+import { ThreeShowcase } from "@/components/ThreeShowcase"
 import {
   AICEK_SKINS,
   hydrateAicekSkinFromServer,
@@ -114,6 +115,7 @@ export default function App() {
   const projectorType = params.get("projector")
   const projectorTargetId = params.get("id")
   const zdogTestMode = params.has("zdog")
+  const threeTestMode = params.has("3d")
 
   const applyPathResponse = useCallback((pathRes: { units: PathUnit[]; room_state?: RoomSessionState | null }) => {
     setUnits((prev) =>
@@ -302,6 +304,18 @@ export default function App() {
     setLastResult({ session: activeRun, result })
     setActiveRun(null)
     refreshData(result.user.id, token)
+  }
+
+  if (threeTestMode) {
+    return (
+      <ThreeShowcase
+        onBack={() => {
+          const url = new URL(window.location.href)
+          url.searchParams.delete("3d")
+          window.location.href = url.toString()
+        }}
+      />
+    )
   }
 
   if (zdogTestMode) {

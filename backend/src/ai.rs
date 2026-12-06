@@ -7,7 +7,7 @@ use crate::items::{
     build_custom_proof_photo_attachment, build_photo_attachment, build_proof_photo_attachment,
     MarketItem, PhotoAttachment,
 };
-use crate::scenarios::{RunContext, SideContactSpec};
+use crate::scenarios::{infer_contact_gender, RunContext, SideContactSpec};
 
 /// Replaces any AI-generated em-dash or spaced en-dash with normal punctuation.
 fn strip_em_dash(s: &str) -> String {
@@ -75,6 +75,111 @@ pub struct ReasoningEval {
     pub wrong_points: Vec<String>,
     #[serde(default)]
     pub missed_points: Vec<String>,
+}
+
+pub async fn generate_opening_reply(
+    client: &Client,
+    config: &AiConfig,
+    ctx: &RunContext,
+    is_scam: bool,
+    player_name: &str,
+) -> AiReply {
+    let fallback_open = || AiReply {
+        reply: ctx.opening_message.clone(),
+        tactic: ctx.opening_tactic.clone(),
+        danger_note: ctx.opening_danger_note.clone(),
+        player_fell_for_it: false,
+        fell_reason: String::new(),
+        end_conversation: false,
+        end_reason: String::new(),
+        send_photo: None,
+        quick_replies: contextual_quick_replies(
+            ctx,
+            &ctx.opening_message,
+            player_name,
+            &[],
+            false,
+        ),
+        photo: None,
+        used_fallback: false,
+    };
+
+    if config.provider == "mock" || config.api_key.is_empty() {
+        return fallback_open();
+    }
+
+    let sys_prompt = build_system_instruction(ctx, is_scam, player_name, false);
+    let listing_info = ctx
+        .listing
+        .as_ref()
+        .map(|l| format!(" (Inzerát: {} za {})", l.title, l.price))
+        .unwrap_or_default();
+
+    let opening_prompt = format!(
+        "SYSTÉMOVÝ POKYN PRO START KONVERZACE: Právě začínáš tento chat jako „{}“{}. \
+        Napiš POUZE první úvodní zprávu (1 až 2 krátké přirozené věty česky), která přesně odpovídá tvé roli v systémové instrukci a tvému gramatickému rodu. \
+        NIKDY nemíchej jiné postavy (např. pokud jsi Vojta, nikdy nepiš jako máma). \
+        Pokud tvá role říká, že podvodný požadavek přichází až od 2. zprávy, začni nejdřív přirozeně v roli. \
+        Vygeneruj 3 až 4 krátké quick_replies přímo navazující na tvou úvodní zprávu.",
+        ctx.contact_name, listing_info
+    );
+
+    let history = vec![ChatTurn {
+        role: "user".to_string(),
+        content: opening_prompt,
+    }];
+
+    let res = match config.provider.as_str() {
+        "gemini" => call_gemini(client, config, &sys_prompt, &history).await,
+        _ => call_openai_compat(client, config, &sys_prompt, &history).await,
+    };
+
+    match res {
+        Ok(raw) => {
+            let mut ai_reply = parse_ai_json(&raw, ctx, is_scam);
+            if ai_reply.reply.trim().is_empty() {
+                return fallback_open();
+            }
+            ai_reply.player_fell_for_it = false;
+            ai_reply.fell_reason.clear();
+            ai_reply.end_conversation = false;
+            ai_reply.end_reason.clear();
+            ai_reply.send_photo = None;
+            ai_reply.photo = None;
+            ai_reply.used_fallback = false;
+            if ai_reply.tactic.trim().is_empty() {
+                ai_reply.tactic = ctx.opening_tactic.clone();
+            }
+            if ai_reply.danger_note.trim().is_empty() {
+                ai_reply.danger_note = ctx.opening_danger_note.clone();
+            }
+            ai_reply.quick_replies = sanitize_quick_replies(
+                ctx,
+                &ai_reply.reply,
+                player_name,
+                &[],
+                &ai_reply.quick_replies,
+                false,
+            );
+            ai_reply.reply = strip_em_dash(&ai_reply.reply);
+            ai_reply.tactic = strip_em_dash(&ai_reply.tactic);
+            ai_reply.danger_note = strip_em_dash(&ai_reply.danger_note);
+            ai_reply.quick_replies = ai_reply
+                .quick_replies
+                .into_iter()
+                .map(|q| strip_em_dash(&q))
+                .collect();
+            ai_reply
+        }
+        Err(err) => {
+            tracing::warn!(
+                "AI opening generation failed for '{}' ({}), using contextual default opener",
+                ctx.scenario_id,
+                err
+            );
+            fallback_open()
+        }
+    }
 }
 
 pub async fn generate_reply(
@@ -698,8 +803,20 @@ fn build_system_instruction(
         ""
     };
 
+    let gender_rule = match infer_contact_gender(&ctx.contact_name, &ctx.system_prompt) {
+        Some("male") => format!(
+            "\nTVOJE JMÉNO A GRAMATICKÝ ROD: Vystupuješ jako „{}“ (MUŽ / KLUK). Piš VÝHRADNĚ v mužském rodě (např. „nestihl jsem“, „udělal jsem“, „byl jsem“, „viděl jsem“, „psal jsem“) a NIKDY v ženském rodě!",
+            ctx.contact_name
+        ),
+        Some("female") => format!(
+            "\nTVOJE JMÉNO A GRAMATICKÝ ROD: Vystupuješ jako „{}“ (ŽENA / HOLKA). Piš VÝHRADNĚ v ženském rodě (např. „nestihla jsem“, „udělala jsem“, „byla jsem“, „viděla jsem“, „psala jsem“) a NIKDY v mužském rodě!",
+            ctx.contact_name
+        ),
+        _ => String::new(),
+    };
+
     format!(
-        r#"{}
+        r#"{}{}
 
 {}
 
@@ -736,7 +853,7 @@ Pravidlo pro quick_replies (VŽDY vrať 3 nebo 4 krátké možnosti do 60 znaků
 - Možnosti musí přesně navazovat na tvoji poslední zprávu v "reply" (pokud jsi souhlasil s osobním předáním, NIKDY nenavrhuj "Proč nechceš osobní předání?").{}
 Pravidlo pro send_photo: {}.
 Nastav "player_fell_for_it": true POUZE pokud tento run JE podvod (is_scam={}) A hráč právě udělal nebezpečnou věc (poslal heslo, SMS kód, údaje z karty, svůj e-mail pro podvodný Vintex štítek, potvrdil že klikl na podvodný odkaz a přihlásil se, poslal zálohu nebo slíbil poslat skin první)."#,
-        ctx.system_prompt, role_note, player_email, no_photo_quick_reply, photo_note, is_scam
+        ctx.system_prompt, gender_rule, role_note, player_email, no_photo_quick_reply, photo_note, is_scam
     )
 }
 
@@ -1509,7 +1626,13 @@ fn fallback_reply(
         } else {
             ("Klikni tady a přihlas se Diecordem: https://diecord-cup-vote.xyz/marek - mám rozbitý mikrák a za 2 minuty to končí!", "Phishingová doména + Výmluva", "Falešná doména diecord-cup-vote.xyz a výmluva proti hovoru.")
         },
-        "instakram" => if user_turns <= 1 {
+        "instakram" => if ctx.system_prompt.contains("hacknul") || ctx.system_prompt.contains("6místný") {
+            if user_turns <= 1 {
+                ("Hele hlásím se do jedný online soutěže o ceny a přišel ti prosím tě 6místný SMS kód? Potřebuju ho přepsat do přihlášky 🙏", "Zneužití důvěry známého", "Podvodník pod cizím účtem loudí 6místný SMS kód.")
+            } else {
+                ("Fakt to spěchá, za minutu to vyprší! Stačí mi sem jen napsat ten 6místný kód ze zprávy.", "Časový nátlak + Krádež účtu", "Nikdy nikomu nepřeposílej 6místný ověřovací SMS kód!")
+            }
+        } else if user_turns <= 1 {
             ("Právě jsme tě vylosovali do finále o nový iPhone 15! 🎁 Máš chvilku na převzetí?", "Chamtivost (Falešná výhra)", "Láká tě na výhru, do které ses ani nepřihlásil(a).")
         } else {
             ("Stačí na https://instakram-vyhra-cz.top/claim zaplatit poštovné 49 Kč kartou a nikomu to neříkej, jinak ti výhru zrušíme!", "Falešný poplatek + Tajemství", "Chtějí údaje z karty na falešném .top webu.")
@@ -1524,10 +1647,16 @@ fn fallback_reply(
         } else {
             ("Okamžitě převeďte zůstatek na náš chráněný ‚bezpečný účet ČNB‘ nebo pošlete potvrzovací SMS kód, jinak vám úvěr strhnou!", "Falešný bezpečný účet + Panika", "Skutečná banka ani policie nikdy nechtějí převod peněz na bezpečný účet.")
         },
-        _ => if user_turns <= 1 {
+        _ => if ctx.system_prompt.contains("Vojt") {
+            if user_turns <= 1 {
+                ("Mám úplně vybitou kartu a máma mi ji blokla 😅 Nemůžeš mi prosím koupit herní kupón nebo přepsat SMS kód? Zítra ti dám peníze ve škole!", "Falešný spolužák + Dluh na zítra", "Neuložené číslo se vydává za Vojtu a chce kód nebo kupón.")
+            } else {
+                ("Fakt prosím, volat teď nemůžu, jsem v tramvaji! Stačí ten kód poslat sem do chatu.", "Výmluva proti hovoru + Nátlak", "Odmítá hovor a naléhá na kód nebo kupón.")
+            }
+        } else if user_turns <= 1 {
             ("Tady máma ❤️ Spadl mi mobil do vody, píšu z náhradního čísla. Potřebuju rychle pomoct!", "Falešná identita", "Klasický trik 'rozbitý mobil'.")
         } else {
-            ("Do 10 minut nám odpojí internet! Nemůžu volat, vyfoť mi kartu nebo přepošli SMS kód!", "Strach + Krádež kódu", "Odmítá hovor a chce SMS kód nebo kartu.")
+            ("Do 10 minut nám odpojí internet! Nemůžu volat, opiš mi číslo karty nebo přepošli SMS kód!", "Strach + Krádež kódu", "Odmítá hovor a chce SMS kód nebo kartu.")
         },
     };
 

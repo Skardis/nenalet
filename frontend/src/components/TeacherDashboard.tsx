@@ -20,9 +20,11 @@ import {
   ChevronRight,
   Loader2,
   MessageSquare,
+  QrCode,
   Scale,
   X,
 } from "lucide-react"
+import { JoinQrModal } from "@/components/JoinQrCode"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -128,6 +130,12 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
   const [newClassWhitelist, setNewClassWhitelist] = useState("")
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [statusMsg, setStatusMsg] = useState("")
+  const [qrTarget, setQrTarget] = useState<{
+    title: string
+    code: string
+    url: string
+    kind: "room" | "class"
+  } | null>(null)
 
   // Student run analysis modal state
   const [inspectStudent, setInspectStudent] = useState<TeacherStudentRow | null>(null)
@@ -389,6 +397,21 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
                     >
                       {copiedId === "room-link" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                       {copiedId === "room-link" ? "Odkaz zkopírován!" : "Kopírovat pozvánku"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setQrTarget({
+                          title: activeRoom.name,
+                          code: activeRoom.code,
+                          url: `${baseUrl}?room=${activeRoom.code}`,
+                          kind: "room",
+                        })
+                      }
+                    >
+                      <QrCode className="size-3.5" />
+                      QR kód
                     </Button>
                   </div>
                 </div>
@@ -698,18 +721,35 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 rounded-xl bg-black/30 p-3 border border-border">
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-black/30 p-3 border border-border flex-wrap">
                     <span className="font-black tracking-widest text-lg text-amber-300">
                       {activeClass.code}
                     </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => copyText(`${baseUrl}?class=${activeClass.code}`, "cls-link")}
-                    >
-                      {copiedId === "cls-link" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                      Odkaz
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => copyText(`${baseUrl}?class=${activeClass.code}`, "cls-link")}
+                      >
+                        {copiedId === "cls-link" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                        Odkaz
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setQrTarget({
+                            title: activeClass.name,
+                            code: activeClass.code,
+                            url: `${baseUrl}?class=${activeClass.code}`,
+                            kind: "class",
+                          })
+                        }
+                      >
+                        <QrCode className="size-3.5" />
+                        QR
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="space-y-1.5">
@@ -1062,6 +1102,15 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
           </div>
         </div>
       )}
+
+      <JoinQrModal
+        open={Boolean(qrTarget)}
+        onClose={() => setQrTarget(null)}
+        title={qrTarget?.title || ""}
+        code={qrTarget?.code || ""}
+        url={qrTarget?.url || ""}
+        kind={qrTarget?.kind || "room"}
+      />
     </div>
   )
 }

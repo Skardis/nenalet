@@ -24,6 +24,7 @@ declare module "zdog" {
   }
 
   export class Anchor {
+    children: Anchor[]
     translate: Vector
     rotate: Vector
     scale: Vector
@@ -31,7 +32,9 @@ declare module "zdog" {
     constructor(opts?: AnchorOptions)
     addChild(child: Anchor): void
     removeChild(child: Anchor): void
+    remove(): void
     updateGraph(): void
+    updateFlatGraph(): void
     renderGraphCanvas(ctx: CanvasRenderingContext2D): void
   }
 
