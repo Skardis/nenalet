@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { Flame, Trophy, Compass, LogOut, RefreshCw, Share2, Check } from "lucide-react"
+import { Flame, Trophy, Compass, LogOut, RefreshCw, Share2, Check, Settings } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -13,6 +13,7 @@ import { ChatView } from "@/components/ChatView"
 import { ResultXRayView } from "@/components/ResultXRayView"
 import { TeacherDashboard } from "@/components/TeacherDashboard"
 import { AdminPanel } from "@/components/AdminPanel"
+import { UserProfileModal } from "@/components/UserProfileModal"
 import { syncAicekSkinAccess } from "@/lib/aicekSkins"
 import {
   api,
@@ -78,6 +79,7 @@ export default function App() {
   } | null>(null)
   const [error, setError] = useState("")
   const [sharedCopied, setSharedCopied] = useState(false)
+  const [profileModalOpen, setProfileModalOpen] = useState(false)
 
   const params = new URLSearchParams(window.location.search)
   const inviteRoom = params.get("room") || undefined
@@ -254,10 +256,25 @@ export default function App() {
   )
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.18),_#070042_60%)] text-[#EDEDFE]">
-      {/* Top Navbar with integrated compact Level & XP bar */}
-      <header className="sticky top-0 z-20 border-b border-[#7F7FF0]/30 bg-[#070042]/90 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-3">
+    <div className="min-h-screen overflow-x-clip bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.18),_#070042_60%)] text-[#EDEDFE]">
+      <UserProfileModal
+        open={profileModalOpen}
+        user={user}
+        token={token}
+        isGuest={isGuest}
+        onClose={() => setProfileModalOpen(false)}
+        onUpdated={(updated) => {
+          setUser(updated)
+          if (updated.role !== "teacher") {
+            refreshData(updated.id, token)
+          }
+        }}
+        onLogout={handleLogout}
+      />
+
+      {/* Sticky Top Navbar with clickable profile pill */}
+      <header className="sticky top-0 z-30 border-b border-[#7F7FF0]/30 bg-[#070042]/92 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => {
@@ -290,22 +307,34 @@ export default function App() {
               </div>
             )}
 
-            <div className="flex items-center gap-2.5 rounded-2xl bg-[#100956] border border-[#7F7FF0]/45 pl-2 pr-3 py-1.5">
+            <button
+              type="button"
+              onClick={() => setProfileModalOpen(true)}
+              title="Upravit profil, přezdívku a ikonu"
+              className="flex items-center gap-2.5 rounded-2xl bg-[#100956] border border-[#7F7FF0]/45 hover:border-[#FFD621]/75 hover:bg-[#16106c] pl-2 pr-2.5 sm:pr-3 py-1.5 text-left transition cursor-pointer group"
+            >
               <PlayerAvatar avatar={user.avatar} className="size-8 shrink-0" />
               <div className="leading-tight min-w-[92px] sm:min-w-[138px]">
                 <div className="text-xs font-bold flex items-center justify-between gap-1.5">
-                  <span className="max-w-[80px] sm:max-w-[110px] truncate text-[#EDEDFE]">{user.username}</span>
-                  {user.role !== "teacher" && (
+                  <span className="max-w-[80px] sm:max-w-[110px] truncate text-[#EDEDFE] group-hover:text-white">
+                    {user.username}
+                  </span>
+                  {user.role !== "teacher" ? (
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#7F7FF0]/30 text-[#EDEDFE] font-extrabold shrink-0">
                       Lv.{user.level}
                     </span>
+                  ) : (
+                    <Settings className="size-3.5 text-[#b8b8ea] group-hover:text-[#FFD621] shrink-0" />
                   )}
                 </div>
                 {user.role !== "teacher" && (
                   <div className="mt-1 space-y-0.5">
-                    <div className="text-[10px] font-semibold">
-                      <span className="text-[#FFD621]">{user.xp}</span>
-                      <span className="text-[#b8b8ea]"> / {user.xp_next_level} XP</span>
+                    <div className="text-[10px] font-semibold flex items-center justify-between gap-1">
+                      <span>
+                        <span className="text-[#FFD621]">{user.xp}</span>
+                        <span className="text-[#b8b8ea]"> / {user.xp_next_level} XP</span>
+                      </span>
+                      <Settings className="size-2.5 text-[#b8b8ea]/75 group-hover:text-[#FFD621] shrink-0" />
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-[#070042] overflow-hidden">
                       <div
@@ -316,7 +345,7 @@ export default function App() {
                   </div>
                 )}
               </div>
-            </div>
+            </button>
 
             <Button variant="ghost" size="icon" onClick={handleLogout} title="Odhlásit se">
               <LogOut className="size-4 text-[#EDEDFE]" />
@@ -325,7 +354,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+      <main className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
         {user.role === "teacher" && token ? (
           <TeacherDashboard token={token} isQuickTeacher={!user.email} />
         ) : activeLesson ? (

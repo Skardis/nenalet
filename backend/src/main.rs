@@ -255,6 +255,15 @@ struct LoginReq {
 }
 
 #[derive(Debug, Deserialize)]
+struct UpdateProfileReq {
+    username: Option<String>,
+    avatar: Option<String>,
+    email: Option<String>,
+    current_password: Option<String>,
+    new_password: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct GuestLoginReq {
     username: Option<String>,
     avatar: Option<String>,
@@ -755,6 +764,119 @@ async fn get_me(
     let profile = build_user_profile(&state.db, user)
         .await
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(serde_json::json!({ "user": profile })))
+}
+
+async fn update_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<UpdateProfileReq>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<ApiError>)> {
+    let user = resolve_auth_user(&state.db, &headers)
+        .await
+        .ok_or_else(|| err_resp(StatusCode::UNAUTHORIZED, "Neplatná session."))?;
+
+    let next_username = if let Some(raw_name) = req.username {
+        let trimmed = raw_name.trim().to_string();
+        let len = trimmed.chars().count();
+        if len < 2 || len > 24 {
+            return Err(err_resp(
+                StatusCode::BAD_REQUEST,
+                "Přezdívka musí mít 2 až 24 znaků.",
+            ));
+        }
+        trimmed
+    } else {
+        user.username.clone()
+    };
+
+    let next_avatar = if let Some(raw_avatar) = req.avatar {
+        let trimmed = raw_avatar.trim().to_string();
+        if trimmed.is_empty() || trimmed.chars().count() > 64 {
+            return Err(err_resp(
+                StatusCode::BAD_REQUEST,
+                "Neplatný formát ikony avatara.",
+            ));
+        }
+        trimmed
+    } else {
+        user.avatar.clone()
+    };
+
+    let mut next_email = user.email.clone();
+    let mut next_password_hash = user.password_hash.clone();
+
+    if user.email.is_some() {
+        if let Some(raw_email) = req.email {
+            let trimmed_email = raw_email.trim().to_lowercase();
+            if !trimmed_email.contains('@') || !trimmed_email.contains('.') || trimmed_email.len() < 5 {
+                return Err(err_resp(
+                    StatusCode::BAD_REQUEST,
+                    "Zadej platný e-mail.",
+                ));
+            }
+            if user.email.as_deref().map(|e| e.to_lowercase()) != Some(trimmed_email.clone()) {
+                let dup: Option<(String,)> =
+                    sqlx::query_as("SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2")
+                        .bind(&trimmed_email)
+                        .bind(&user.id)
+                        .fetch_optional(&state.db)
+                        .await
+                        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+                if dup.is_some() {
+                    return Err(err_resp(
+                        StatusCode::CONFLICT,
+                        "Tento e-mail už používá jiný účet.",
+                    ));
+                }
+            }
+            next_email = Some(trimmed_email);
+        }
+
+        if let Some(new_pw) = req.new_password {
+            if !new_pw.is_empty() {
+                if new_pw.chars().count() < 6 {
+                    return Err(err_resp(
+                        StatusCode::BAD_REQUEST,
+                        "Nové heslo musí mít alespoň 6 znaků.",
+                    ));
+                }
+                let current_pw = req.current_password.unwrap_or_default();
+                let stored_hash = user.password_hash.as_deref().unwrap_or("");
+                if current_pw.is_empty() || !verify_password(&current_pw, stored_hash) {
+                    return Err(err_resp(
+                        StatusCode::UNAUTHORIZED,
+                        "Současné heslo nesouhlasí.",
+                    ));
+                }
+                let hashed = hash_password(&new_pw)
+                    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+                next_password_hash = Some(hashed);
+            }
+        }
+    }
+
+    sqlx::query(
+        "UPDATE users SET username = $1, avatar = $2, email = $3, password_hash = $4 WHERE id = $5",
+    )
+    .bind(&next_username)
+    .bind(&next_avatar)
+    .bind(&next_email)
+    .bind(&next_password_hash)
+    .bind(&user.id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let updated: UserRow = sqlx::query_as("SELECT * FROM users WHERE id = $1")
+        .bind(&user.id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let profile = build_user_profile(&state.db, updated)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
     Ok(Json(serde_json::json!({ "user": profile })))
 }
 
@@ -2249,6 +2371,7 @@ async fn main() {
         .route("/api/auth/login", post(login_user))
         .route("/api/auth/guest", post(login_guest))
         .route("/api/auth/me", get(get_me))
+        .route("/api/auth/profile", post(update_profile))
         .route("/api/rooms/quick", post(create_quick_room))
         .route("/api/rooms/join", post(join_room))
         .route("/api/classes/join", post(join_class))
