@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useId, useState } from "react"
 import { AicekSkinOverlay } from "@/components/GuideAvatar"
 import { useEquippedAicekSkin, type AicekSkinId } from "@/lib/aicekSkins"
 import { resolveMediaUrl, type CmsDecoration } from "@/lib/api"
@@ -34,8 +34,37 @@ function PuppyHead({
   eyeMode: EyeMode
   filterId: string
 }) {
+  const uid = useId().replace(/:/g, "")
+  const idHead = `${uid}-mh`
+  const idEar = `${uid}-me`
+  const idVisor = `${uid}-mv`
+  const idSheen = `${uid}-ms`
+
   return (
     <g>
+      <defs>
+        <radialGradient id={idHead} cx="42%" cy="30%" r="68%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="58%" stopColor="#f1f5f9" />
+          <stop offset="100%" stopColor="#d5e0ec" />
+        </radialGradient>
+        <linearGradient id={idEar} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#60656e" />
+          <stop offset="55%" stopColor="#43474f" />
+          <stop offset="100%" stopColor="#2a2d33" />
+        </linearGradient>
+        <linearGradient id={idVisor} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#232836" />
+          <stop offset="55%" stopColor="#13161e" />
+          <stop offset="100%" stopColor="#090b10" />
+        </linearGradient>
+        <linearGradient id={idSheen} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
+          <stop offset="50%" stopColor="#ffffff" stopOpacity="0.06" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
       {skin === "snake" && (
         <g>
           <path
@@ -55,48 +84,68 @@ function PuppyHead({
       {/* Charcoal Floppy Ears */}
       <path
         d="M36 37 C17 42, 10 69, 16 88 C20 96, 30 92, 33 82 C35 72, 36 55, 39 45 Z"
-        fill="#4f5256"
+        fill={`url(#${idEar})`}
         stroke="#2b2126"
         strokeWidth="3.4"
         strokeLinejoin="round"
+      />
+      <path
+        d="M32 45 C22 50, 18 68, 20 82"
+        fill="none"
+        stroke="#ffffff"
+        strokeOpacity="0.16"
+        strokeWidth="1.8"
+        strokeLinecap="round"
       />
       <path
         d="M104 37 C123 42, 130 69, 124 88 C120 96, 110 92, 107 82 C105 72, 104 55, 101 45 Z"
-        fill="#4f5256"
+        fill={`url(#${idEar})`}
         stroke="#2b2126"
         strokeWidth="3.4"
         strokeLinejoin="round"
       />
+      <path
+        d="M108 45 C118 50, 122 68, 120 82"
+        fill="none"
+        stroke="#ffffff"
+        strokeOpacity="0.14"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
 
-      {/* Rounded White Robot Head */}
+      {/* Rounded White 3D Robot Head */}
       <path
         d="M31 62 C31 33, 109 33, 109 62 C111 90, 95 107, 70 107 C45 107, 29 90, 31 62 Z"
-        fill="#f8fafc"
+        fill={`url(#${idHead})`}
         stroke="#2b2126"
         strokeWidth="3.6"
+      />
+      {/* Top rim light */}
+      <path
+        d="M44 43 Q70 35 96 43"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        opacity="0.85"
       />
       {/* Chin shading */}
       <path
         d="M37 82 C44 100, 96 100, 103 82 C97 103, 43 103, 37 82 Z"
-        fill="#dce5f0"
-        opacity="0.85"
+        fill="#cbd5e1"
+        opacity="0.8"
       />
 
-      {/* Black Rounded Visor Screen */}
+      {/* Black Glass Visor Screen */}
       <path
         d="M40 53 C53 49, 87 49, 100 53 C106 56, 106 74, 98 79 C87 83, 76 77, 70 77 C64 77, 53 83, 42 79 C34 74, 34 56, 40 53 Z"
-        fill="#171923"
+        fill={`url(#${idVisor})`}
         stroke="#0e1017"
         strokeWidth="2.4"
       />
-      {/* Visor sheen */}
       <path
-        d="M44 55 C57 52, 83 52, 95 55"
-        stroke="#ffffff"
-        strokeOpacity="0.16"
-        strokeWidth="2"
-        strokeLinecap="round"
-        fill="none"
+        d="M42 54 C54 50, 86 50, 98 54 L84 77 C76 77, 65 77, 52 78 Z"
+        fill={`url(#${idSheen})`}
       />
 
       {/* Glowing Yellow LED Eyes */}
@@ -159,9 +208,18 @@ function PuppyHead({
 }
 
 function CollarTag({ x = 0, y = 0 }: { x?: number; y?: number }) {
+  const uid = useId().replace(/:/g, "")
   return (
     <g transform={`translate(${x}, ${y})`}>
-      <ellipse cx="0" cy="4" rx="14" ry="8.5" fill="#f5c842" stroke="#2b2126" strokeWidth="2.4" />
+      <defs>
+        <linearGradient id={`${uid}-gold`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffe885" />
+          <stop offset="55%" stopColor="#f5c842" />
+          <stop offset="100%" stopColor="#c48f18" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="0" cy="4" rx="14" ry="8.5" fill={`url(#${uid}-gold)`} stroke="#2b2126" strokeWidth="2.4" />
+      <path d="M-9 0 Q0 -4 9 0" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.3" strokeLinecap="round" />
       <circle cx="0" cy="-3.5" r="2.6" fill="#eab308" stroke="#2b2126" strokeWidth="1.6" />
       <text
         x="0"
@@ -174,6 +232,25 @@ function CollarTag({ x = 0, y = 0 }: { x?: number; y?: number }) {
       >
         Aiček
       </text>
+    </g>
+  )
+}
+
+function SceneGroundShadow({
+  cx,
+  cy,
+  rx,
+  ry,
+}: {
+  cx: number
+  cy: number
+  rx: number
+  ry: number
+}) {
+  return (
+    <g>
+      <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="#030021" opacity="0.28" />
+      <ellipse cx={cx} cy={cy - 1} rx={rx * 0.72} ry={ry * 0.65} fill="#030021" opacity="0.42" />
     </g>
   )
 }
@@ -204,8 +281,8 @@ export function BuiltinFullBodyScene({
             </filter>
           </defs>
 
-          {/* Soft Ground Shadow */}
-          <ellipse cx="134" cy="153" rx="108" ry="12" fill="#030021" opacity="0.48" />
+          {/* Soft 3D Ground Shadow */}
+          <SceneGroundShadow cx={134} cy={153} rx={108} ry={12} />
 
           {/* Floating golden Zzz above sleeping puppy */}
           <text x="148" y="34" fontSize="14" fontWeight="900" fill="#FFD621" fontFamily="monospace">
@@ -349,8 +426,8 @@ export function BuiltinFullBodyScene({
             </radialGradient>
           </defs>
 
-          {/* Soft Ground Shadow */}
-          <ellipse cx="134" cy="153" rx="108" ry="12" fill="#030021" opacity="0.48" />
+          {/* Soft 3D Ground Shadow */}
+          <SceneGroundShadow cx={134} cy={153} rx={108} ry={12} />
 
           {/* Moonlight wash over the scene */}
           <ellipse cx="130" cy="70" rx="140" ry="90" fill="url(#aicek-moon-glow-sleep-improved)" />
@@ -528,7 +605,7 @@ export function BuiltinFullBodyScene({
             </filter>
           </defs>
 
-          <ellipse cx="102" cy="158" rx="74" ry="10" fill="#030021" opacity="0.46" />
+          <SceneGroundShadow cx={102} cy={158} rx={74} ry={10} />
           {/* Shadow under bouncing ball */}
           <ellipse cx="220" cy="156" rx="18" ry="5.5" fill="#030021" opacity="0.52">
             <animate attributeName="rx" values="19;9;19" dur="1.35s" repeatCount="indefinite" />
@@ -654,7 +731,7 @@ export function BuiltinFullBodyScene({
             </filter>
           </defs>
 
-          <ellipse cx="132" cy="156" rx="102" ry="12" fill="#030021" opacity="0.46" />
+          <SceneGroundShadow cx={132} cy={156} rx={102} ry={12} />
 
           {/* Wagging tail */}
           <g>
@@ -735,7 +812,7 @@ export function BuiltinFullBodyScene({
             </filter>
           </defs>
 
-          <ellipse cx="118" cy="158" rx="82" ry="11" fill="#030021" opacity="0.46" />
+          <SceneGroundShadow cx={118} cy={158} rx={82} ry={11} />
 
           {/* Digital footprint trail on the ground */}
           <circle cx="176" cy="150" r="4.5" fill="#7F7FF0" opacity="0.7" />
@@ -935,7 +1012,7 @@ export function BuiltinFullBodyScene({
             </filter>
           </defs>
 
-          <ellipse cx="114" cy="158" rx="80" ry="11" fill="#030021" opacity="0.46" />
+          <SceneGroundShadow cx={114} cy={158} rx={80} ry={11} />
 
           {/* Tail */}
           <g>

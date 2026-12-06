@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { GlossaryText } from "@/components/GlossaryText"
 import { useEquippedAicekSkin, type AicekSkinId } from "@/lib/aicekSkins"
 
@@ -15,9 +15,18 @@ export type GuideMood =
   | "laugh"
   | "cheer"
 
+export type AicekActivity =
+  | "idle"
+  | "peeking"
+  | "reading"
+  | "whistling"
+  | "alert_tip"
+  | "stretching"
+
 interface Props {
   mood?: GuideMood
   skin?: AicekSkinId
+  activity?: AicekActivity
   speech?: string
   compact?: boolean
   className?: string
@@ -400,6 +409,7 @@ export function AicekSkinOverlay({ skin }: { skin: AicekSkinId }) {
 export function AicekSvg({
   mood = "idle",
   skin,
+  activity = "idle",
   isTalking = false,
   isFlying = false,
   animateFloat = true,
@@ -407,23 +417,42 @@ export function AicekSvg({
 }: {
   mood?: GuideMood
   skin?: AicekSkinId
+  activity?: AicekActivity
   isTalking?: boolean
   isFlying?: boolean
   animateFloat?: boolean
   className?: string
 }) {
+  const uid = useId().replace(/:/g, "")
   const equippedSkin = useEquippedAicekSkin()
   const activeSkin: AicekSkinId = skin ?? equippedSkin
 
-  const hasMoodCap = (mood === "pointing" || mood === "hint") && activeSkin === "default"
-  const hasBulb = mood === "pointing" || mood === "hint"
+  const isReading = activity === "reading"
+  const isWhistling = activity === "whistling"
+  const isPeeking = activity === "peeking"
+  const isAlertTip = activity === "alert_tip"
+  const isStretching = activity === "stretching"
+
+  const hasBulb = mood === "pointing" || mood === "hint" || isAlertTip
   const hasAnger = mood === "alert" || mood === "shock"
-  const hasBlush = mood === "proud"
+  const hasBlush = mood === "proud" || isWhistling
+  const hideReadingGlasses =
+    activeSkin === "sunglasses" || activeSkin === "glasses3d" || activeSkin === "hockey"
+
+  const idHead = `${uid}-head`
+  const idEar = `${uid}-ear`
+  const idVisor = `${uid}-visor`
+  const idSheen = `${uid}-sheen`
+  const idCollar = `${uid}-collar`
+  const idTag = `${uid}-tag`
+  const idGlow = `${uid}-glow`
+
+  const effectiveTalking = isTalking || isAlertTip
 
   return (
     <div
       className={`w-full h-full transition-transform duration-500 ease-out will-change-transform ${
-        isFlying ? "-rotate-6 scale-105" : "rotate-0 scale-100"
+        isFlying ? "-rotate-6 scale-105" : isStretching ? "-translate-y-0.5 scale-[1.03]" : "rotate-0 scale-100"
       }`}
     >
       <div className={`w-full h-full ${animateFloat ? "aicek-float" : ""}`}>
@@ -434,373 +463,576 @@ export function AicekSvg({
           aria-label="Aiček"
         >
           <defs>
-            <linearGradient id="aicekTagGold" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#ffe478" />
-              <stop offset="55%" stopColor="#f5c842" />
-              <stop offset="100%" stopColor="#c7951e" />
+            <radialGradient id={idHead} cx="42%" cy="30%" r="68%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="58%" stopColor="#f1f5f9" />
+              <stop offset="100%" stopColor="#d5e0ec" />
+            </radialGradient>
+            <linearGradient id={idEar} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#60656e" />
+              <stop offset="55%" stopColor="#43474f" />
+              <stop offset="100%" stopColor="#2a2d33" />
             </linearGradient>
+            <linearGradient id={idVisor} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#232836" />
+              <stop offset="55%" stopColor="#13161e" />
+              <stop offset="100%" stopColor="#090b10" />
+            </linearGradient>
+            <linearGradient id={idSheen} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
+              <stop offset="50%" stopColor="#ffffff" stopOpacity="0.06" />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id={idCollar} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#4faeb5" />
+              <stop offset="100%" stopColor="#2c737a" />
+            </linearGradient>
+            <linearGradient id={idTag} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#ffe885" />
+              <stop offset="55%" stopColor="#f5c842" />
+              <stop offset="100%" stopColor="#c48f18" />
+            </linearGradient>
+            <filter id={idGlow} x="-35%" y="-35%" width="170%" height="170%">
+              <feGaussianBlur stdDeviation="2.1" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
 
-          {/* Optional Chef apron bib behind collar */}
-          {activeSkin === "chef" && (
-            <path
-              d="M46 112 H94 L98 136 Q70 140 42 136 Z"
-              fill="#ffffff"
-              stroke="#2b2126"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-          )}
-
-          {/* Teal Collar + Hanging Gold "Aiček" Tag */}
-          <path
-            d="M36 102 Q70 116 104 102 L100 114 Q70 126 40 114 Z"
-            fill="#3c8d94"
-            stroke="#2b2126"
-            strokeWidth="3"
-            strokeLinejoin="round"
-          />
-          <rect
-            x="67"
-            y="109"
-            width="6"
-            height="10"
-            rx="3"
-            fill="#f5c842"
-            stroke="#2b2126"
-            strokeWidth="2"
-          />
-          <circle
-            cx="70"
-            cy="126"
-            r="12"
-            fill="url(#aicekTagGold)"
-            stroke="#2b2126"
-            strokeWidth="2.8"
-          />
-          <text
-            x="70"
-            y="129.5"
-            textAnchor="middle"
-            fontSize="8.2"
-            fontWeight="800"
-            fill="#2b2126"
-            fontFamily="Montserrat, sans-serif"
-          >
-            Aiček
-          </text>
-
-          {/* Little green snake buddy peeking over right ear */}
-          {activeSkin === "snake" && (
-            <g>
-              <path
-                d="M110 42 C110 22, 128 18, 126 32 C125 40, 114 42, 112 52"
-                fill="#4ade80"
-                stroke="#2b2126"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <ellipse cx="121" cy="24" rx="7.5" ry="6" fill="#22c55e" stroke="#2b2126" strokeWidth="2.4" />
-              <circle cx="118.5" cy="22.5" r="1.4" fill="#0f172a" />
-              <circle cx="123.5" cy="22.5" r="1.4" fill="#0f172a" />
-              <path d="M126 27 L132 28 M130 27.5 L133 25" stroke="#ef4444" strokeWidth="1.4" strokeLinecap="round" />
-            </g>
-          )}
-
-          {/* Charcoal Floppy Ears - native SVG SMIL rotation around exact ear roots */}
           <g>
-            <animateTransform
-              attributeName="transform"
-              type="rotate"
-              values="0 37 40; -3.5 37 40; 0 37 40"
-              dur={isTalking ? "0.9s" : "3.2s"}
-              calcMode="spline"
-              keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
-              repeatCount="indefinite"
-            />
-            <path
-              d="M37 36 C20 40, 12 66, 17 85 C20 93, 29 90, 32 80 C34 71, 35 55, 38 44 Z"
-              fill="#4f5256"
-              stroke="#2b2126"
-              strokeWidth="3.2"
-              strokeLinejoin="round"
-            />
-          </g>
-          <g>
-            <animateTransform
-              attributeName="transform"
-              type="rotate"
-              values="0 103 40; 3.5 103 40; 0 103 40"
-              dur={isTalking ? "0.9s" : "3.2s"}
-              calcMode="spline"
-              keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
-              repeatCount="indefinite"
-            />
-            <path
-              d="M103 36 C120 40, 128 66, 123 85 C120 93, 111 90, 108 80 C106 71, 105 55, 102 44 Z"
-              fill="#4f5256"
-              stroke="#2b2126"
-              strokeWidth="3.2"
-              strokeLinejoin="round"
-            />
-          </g>
-
-          {/* Proud Wiggle Lines */}
-          {hasBlush && (
-            <g stroke="#2b2126" strokeWidth="2.2" strokeLinecap="round" fill="none">
-              <path d="M18 42 Q22 33 30 30" />
-              <path d="M122 42 Q118 33 110 30" />
-            </g>
-          )}
-
-          {/* Main White Head */}
-          <path
-            d="M32 62 C32 34, 108 34, 108 62 C110 88, 95 107, 70 107 C45 107, 30 88, 32 62 Z"
-            fill="#f8fafc"
-            stroke="#2b2126"
-            strokeWidth="3.4"
-          />
-          <path
-            d="M36 78 C42 98, 98 98, 104 78 C98 102, 42 102, 36 78 Z"
-            fill="#e2e8f0"
-            opacity="0.7"
-          />
-
-          {/* Dark Visor */}
-          <path
-            d="M38 56 C38 45, 55 43, 70 46 C85 43, 102 45, 102 56 L101 69 C101 77, 88 80, 77 77 C72 75, 68 75, 63 77 C52 80, 39 77, 39 69 Z"
-            fill="#15181c"
-            stroke="#2b2126"
-            strokeWidth="2.4"
-          />
-
-          {/* Yellow LED Eyes with smooth native SVG blink */}
-          <g>
-            {mood !== "thinking" && (
-              <animate
-                attributeName="opacity"
-                values="1; 1; 0.15; 1"
-                keyTimes="0; 0.93; 0.965; 1"
-                dur="4.8s"
+            {isWhistling && (
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                values="-3 70 82; 3 70 82; -3 70 82"
+                dur="1.5s"
+                calcMode="spline"
+                keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
                 repeatCount="indefinite"
               />
             )}
-            {mood === "thinking" ? (
-              <>
-                <circle
-                  cx="53"
-                  cy="62"
-                  r="7.5"
-                  fill="none"
-                  stroke="#FFE033"
-                  strokeWidth="3.4"
-                  strokeDasharray="4 3"
-                >
-                  <animateTransform
-                    attributeName="transform"
-                    type="rotate"
-                    from="0 53 62"
-                    to="360 53 62"
-                    dur="1.6s"
-                    repeatCount="indefinite"
-                  />
-                </circle>
-                <circle
-                  cx="87"
-                  cy="62"
-                  r="7.5"
-                  fill="none"
-                  stroke="#FFE033"
-                  strokeWidth="3.4"
-                  strokeDasharray="4 3"
-                >
-                  <animateTransform
-                    attributeName="transform"
-                    type="rotate"
-                    from="0 87 62"
-                    to="360 87 62"
-                    dur="1.6s"
-                    repeatCount="indefinite"
-                  />
-                </circle>
-              </>
-            ) : mood === "sad" ? (
-              <>
-                <path
-                  d="M46 58 Q53 60 59 56"
-                  stroke="#FFE033"
-                  strokeWidth="2.6"
-                  fill="none"
-                  strokeLinecap="round"
-                />
-                <rect x="47" y="61" width="11" height="8" rx="1.5" fill="#FFE033" opacity="0.85" />
-                <path
-                  d="M94 58 Q87 60 81 56"
-                  stroke="#FFE033"
-                  strokeWidth="2.6"
-                  fill="none"
-                  strokeLinecap="round"
-                />
-                <rect x="82" y="61" width="11" height="8" rx="1.5" fill="#FFE033" opacity="0.85" />
-              </>
-            ) : mood === "alert" || mood === "shock" || mood === "laugh" ? (
-              <>
-                <path
-                  d="M47 57 L58 62 L47 67"
-                  stroke="#FFE033"
-                  strokeWidth="3.6"
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M93 57 L82 62 L93 67"
-                  stroke="#FFE033"
-                  strokeWidth="3.6"
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </>
-            ) : mood === "proud" ? (
-              <>
-                <path
-                  d="M46 65 Q53 57 60 65"
-                  stroke="#FFE033"
-                  strokeWidth="4.2"
-                  fill="none"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M80 65 Q87 57 94 65"
-                  stroke="#FFE033"
-                  strokeWidth="4.2"
-                  fill="none"
-                  strokeLinecap="round"
-                />
-              </>
-            ) : (
-              <>
-                <path
-                  d="M47 67 C47 57, 59 57, 59 67"
-                  stroke="#FFE033"
-                  strokeOpacity="0.28"
-                  strokeWidth="7.5"
-                  fill="none"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M81 67 C81 57, 93 57, 93 67"
-                  stroke="#FFE033"
-                  strokeOpacity="0.28"
-                  strokeWidth="7.5"
-                  fill="none"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M47 67 C47 57, 59 57, 59 67"
-                  stroke="#FFE033"
-                  strokeWidth="4"
-                  fill="none"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M81 67 C81 57, 93 57, 93 67"
-                  stroke="#FFE033"
-                  strokeWidth="4"
-                  fill="none"
-                  strokeLinecap="round"
-                />
-              </>
-            )}
-          </g>
 
-          {/* Anger / Alert Symbol */}
-          {hasAnger && (
-            <g stroke="#e14949" strokeWidth="2.6" fill="none" strokeLinecap="round">
-              <path d="M90 42 Q94 46 90 50" />
-              <path d="M99 42 Q95 46 99 50" />
-              <path d="M89 53 Q94 49 99 53" />
-            </g>
-          )}
-
-          {/* Rosy Cheeks when Proud */}
-          {hasBlush && (
-            <>
-              <ellipse cx="45" cy="83" rx="6.5" ry="3.5" fill="#fca5a5" opacity="0.85" />
-              <ellipse cx="95" cy="83" rx="6.5" ry="3.5" fill="#fca5a5" opacity="0.85" />
-            </>
-          )}
-
-          {/* Glossy Nose & Bridge */}
-          <ellipse cx="70" cy="80" rx="7.5" ry="5" fill="#1b181c" />
-          <ellipse cx="68" cy="78.5" rx="2.6" ry="1.2" fill="#ffffff" opacity="0.35" />
-          <line x1="70" y1="84" x2="70" y2="89" stroke="#2b2126" strokeWidth="2.6" strokeLinecap="round" />
-
-          {/* Mouth - Smooth native SVG attribute animation on ry when talking */}
-          <g>
-            {mood === "sad" || mood === "alert" || mood === "thinking" ? (
+            {/* Optional Chef apron bib behind collar */}
+            {activeSkin === "chef" && (
               <path
-                d="M62 94 Q70 87 78 94"
-                stroke="#2b2126"
-                strokeWidth="2.6"
-                fill="none"
-                strokeLinecap="round"
-              />
-            ) : mood === "shock" ? (
-              <path
-                d="M62 96 Q70 83 78 96 Z"
-                fill="#8c2d38"
-                stroke="#2b2126"
-                strokeWidth="2.6"
-                strokeLinejoin="round"
-              />
-            ) : mood === "hint" || mood === "laugh" || mood === "cheer" ? (
-              <path
-                d="M61 89 Q70 93 79 89 Q77 99 70 99 Q63 99 61 89 Z"
-                fill="#a63c48"
+                d="M46 112 H94 L98 136 Q70 140 42 136 Z"
+                fill="#ffffff"
                 stroke="#2b2126"
                 strokeWidth="2.4"
                 strokeLinejoin="round"
               />
-            ) : (
-              <path
-                d="M61 89 Q70 96 79 89"
-                stroke="#2b2126"
-                strokeWidth="2.6"
-                fill="none"
-                strokeLinecap="round"
-              />
             )}
 
-            {isTalking && (
-              <ellipse
-                cx="70"
-                cy="92"
-                rx="6.8"
-                ry="1.6"
-                fill="#8c2d38"
+            {/* Teal 3D Collar + Hanging Gold "Aiček" Tag */}
+            <path
+              d="M36 102 Q70 116 104 102 L100 114 Q70 126 40 114 Z"
+              fill={`url(#${idCollar})`}
+              stroke="#2b2126"
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+            <rect
+              x="67"
+              y="109"
+              width="6"
+              height="10"
+              rx="3"
+              fill="#f5c842"
+              stroke="#2b2126"
+              strokeWidth="2"
+            />
+            <circle
+              cx="70"
+              cy="126"
+              r="12"
+              fill={`url(#${idTag})`}
+              stroke="#2b2126"
+              strokeWidth="2.8"
+            />
+            <path
+              d="M62 119 A9 9 0 0 1 78 119"
+              fill="none"
+              stroke="#ffffff"
+              strokeOpacity="0.45"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <text
+              x="70"
+              y="129.5"
+              textAnchor="middle"
+              fontSize="8.2"
+              fontWeight="800"
+              fill="#2b2126"
+              fontFamily="Montserrat, sans-serif"
+            >
+              Aiček
+            </text>
+
+            {/* Little green snake buddy peeking over right ear */}
+            {activeSkin === "snake" && (
+              <g>
+                <path
+                  d="M110 42 C110 22, 128 18, 126 32 C125 40, 114 42, 112 52"
+                  fill="#4ade80"
+                  stroke="#2b2126"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <ellipse cx="121" cy="24" rx="7.5" ry="6" fill="#22c55e" stroke="#2b2126" strokeWidth="2.4" />
+                <circle cx="118.5" cy="22.5" r="1.4" fill="#0f172a" />
+                <circle cx="123.5" cy="22.5" r="1.4" fill="#0f172a" />
+                <path d="M126 27 L132 28 M130 27.5 L133 25" stroke="#ef4444" strokeWidth="1.4" strokeLinecap="round" />
+              </g>
+            )}
+
+            {/* Charcoal Floppy Ears with 3D gradient shading */}
+            <g>
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                values={isStretching ? "0 37 40; -7 37 40; 0 37 40" : "0 37 40; -3.5 37 40; 0 37 40"}
+                dur={isStretching ? "0.8s" : effectiveTalking ? "0.9s" : "3.2s"}
+                calcMode="spline"
+                keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
+                repeatCount="indefinite"
+              />
+              <path
+                d="M37 36 C20 40, 12 66, 17 85 C20 93, 29 90, 32 80 C34 71, 35 55, 38 44 Z"
+                fill={`url(#${idEar})`}
                 stroke="#2b2126"
-                strokeWidth="2.2"
-              >
+                strokeWidth="3.2"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M33 43 C23 48, 19 66, 21 79"
+                fill="none"
+                stroke="#ffffff"
+                strokeOpacity="0.16"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </g>
+            <g>
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                values={isStretching ? "0 103 40; 7 103 40; 0 103 40" : "0 103 40; 3.5 103 40; 0 103 40"}
+                dur={isStretching ? "0.8s" : effectiveTalking ? "0.9s" : "3.2s"}
+                calcMode="spline"
+                keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
+                repeatCount="indefinite"
+              />
+              <path
+                d="M103 36 C120 40, 128 66, 123 85 C120 93, 111 90, 108 80 C106 71, 105 55, 102 44 Z"
+                fill={`url(#${idEar})`}
+                stroke="#2b2126"
+                strokeWidth="3.2"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M107 43 C117 48, 121 66, 119 79"
+                fill="none"
+                stroke="#ffffff"
+                strokeOpacity="0.14"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </g>
+
+            {/* Proud / Happy Wiggle Lines */}
+            {hasBlush && (
+              <g stroke="#2b2126" strokeWidth="2.2" strokeLinecap="round" fill="none">
+                <path d="M18 42 Q22 33 30 30" />
+                <path d="M122 42 Q118 33 110 30" />
+              </g>
+            )}
+
+            {/* Main White 3D Robot Head */}
+            <path
+              d="M32 62 C32 34, 108 34, 108 62 C110 88, 95 107, 70 107 C45 107, 30 88, 32 62 Z"
+              fill={`url(#${idHead})`}
+              stroke="#2b2126"
+              strokeWidth="3.4"
+            />
+            {/* Top rim specular highlight */}
+            <path
+              d="M44 43 Q70 35 96 43"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              opacity="0.85"
+            />
+            {/* Lower chin ambient occlusion */}
+            <path
+              d="M36 80 C44 99, 96 99, 104 80 C97 104, 43 104, 36 80 Z"
+              fill="#cbd5e1"
+              opacity="0.72"
+            />
+
+            {/* Dark Glass Visor with 3D sheen */}
+            <path
+              d="M38 56 C38 45, 55 43, 70 46 C85 43, 102 45, 102 56 L101 69 C101 77, 88 80, 77 77 C72 75, 68 75, 63 77 C52 80, 39 77, 39 69 Z"
+              fill={`url(#${idVisor})`}
+              stroke="#2b2126"
+              strokeWidth="2.4"
+            />
+            <path
+              d="M41 55 C45 46, 58 46, 70 48 C80 46, 94 46, 98 53 L83 75 C75 74, 65 74, 54 75 Z"
+              fill={`url(#${idSheen})`}
+            />
+
+            {/* Yellow LED Eyes with glow filter & activity gaze */}
+            <g filter={`url(#${idGlow})`}>
+              {mood !== "thinking" && !isReading && !isWhistling && (
                 <animate
-                  attributeName="ry"
-                  values="1.6; 5.3; 1.6"
-                  dur="0.36s"
-                  calcMode="spline"
-                  keySplines="0.4 0 0.2 1; 0.4 0 0.2 1"
+                  attributeName="opacity"
+                  values="1; 1; 0.15; 1"
+                  keyTimes="0; 0.93; 0.965; 1"
+                  dur="4.8s"
                   repeatCount="indefinite"
                 />
-              </ellipse>
+              )}
+              {isReading && (
+                <animateTransform
+                  attributeName="transform"
+                  type="translate"
+                  values="-2.5 2; 2.5 2; -2.5 2"
+                  dur="1.4s"
+                  repeatCount="indefinite"
+                />
+              )}
+              {isPeeking && !isReading && (
+                <animateTransform
+                  attributeName="transform"
+                  type="translate"
+                  values="0 0; -4 0; 4 0; 0 0"
+                  keyTimes="0; 0.3; 0.7; 1"
+                  dur="3.6s"
+                  repeatCount="indefinite"
+                />
+              )}
+              {mood === "thinking" ? (
+                <>
+                  <circle
+                    cx="53"
+                    cy="62"
+                    r="7.5"
+                    fill="none"
+                    stroke="#FFE033"
+                    strokeWidth="3.4"
+                    strokeDasharray="4 3"
+                  >
+                    <animateTransform
+                      attributeName="transform"
+                      type="rotate"
+                      from="0 53 62"
+                      to="360 53 62"
+                      dur="1.6s"
+                      repeatCount="indefinite"
+                    />
+                  </circle>
+                  <circle
+                    cx="87"
+                    cy="62"
+                    r="7.5"
+                    fill="none"
+                    stroke="#FFE033"
+                    strokeWidth="3.4"
+                    strokeDasharray="4 3"
+                  >
+                    <animateTransform
+                      attributeName="transform"
+                      type="rotate"
+                      from="0 87 62"
+                      to="360 87 62"
+                      dur="1.6s"
+                      repeatCount="indefinite"
+                    />
+                  </circle>
+                </>
+              ) : mood === "sad" ? (
+                <>
+                  <path
+                    d="M46 58 Q53 60 59 56"
+                    stroke="#FFE033"
+                    strokeWidth="2.6"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                  <rect x="47" y="61" width="11" height="8" rx="1.5" fill="#FFE033" opacity="0.85" />
+                  <path
+                    d="M94 58 Q87 60 81 56"
+                    stroke="#FFE033"
+                    strokeWidth="2.6"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                  <rect x="82" y="61" width="11" height="8" rx="1.5" fill="#FFE033" opacity="0.85" />
+                </>
+              ) : mood === "alert" || mood === "shock" || mood === "laugh" ? (
+                <>
+                  <path
+                    d="M47 57 L58 62 L47 67"
+                    stroke="#FFE033"
+                    strokeWidth="3.6"
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M93 57 L82 62 L93 67"
+                    stroke="#FFE033"
+                    strokeWidth="3.6"
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </>
+              ) : mood === "proud" || isWhistling ? (
+                <>
+                  <path
+                    d="M46 65 Q53 57 60 65"
+                    stroke="#FFE033"
+                    strokeWidth="4.2"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M80 65 Q87 57 94 65"
+                    stroke="#FFE033"
+                    strokeWidth="4.2"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                </>
+              ) : (
+                <>
+                  <path
+                    d="M47 67 C47 57, 59 57, 59 67"
+                    stroke="#FFE033"
+                    strokeOpacity="0.28"
+                    strokeWidth="7.5"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M81 67 C81 57, 93 57, 93 67"
+                    stroke="#FFE033"
+                    strokeOpacity="0.28"
+                    strokeWidth="7.5"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M47 67 C47 57, 59 57, 59 67"
+                    stroke="#FFE033"
+                    strokeWidth="4"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M81 67 C81 57, 93 57, 93 67"
+                    stroke="#FFE033"
+                    strokeWidth="4"
+                    fill="none"
+                    strokeLinecap="round"
+                  />
+                </>
+              )}
+            </g>
+
+            {/* Temporary Reading Glasses overlay when Aiček reads */}
+            {isReading && !hideReadingGlasses && (
+              <g>
+                <circle
+                  cx="53"
+                  cy="63"
+                  r="10.5"
+                  fill="#7F7FF0"
+                  fillOpacity="0.14"
+                  stroke="#FFD621"
+                  strokeWidth="2.4"
+                />
+                <circle
+                  cx="87"
+                  cy="63"
+                  r="10.5"
+                  fill="#7F7FF0"
+                  fillOpacity="0.14"
+                  stroke="#FFD621"
+                  strokeWidth="2.4"
+                />
+                <path d="M63.5 62 Q70 59.5 76.5 62" stroke="#FFD621" strokeWidth="2.4" fill="none" />
+                <line x1="39" y1="60" x2="42.5" y2="62" stroke="#FFD621" strokeWidth="2" />
+                <line x1="97.5" y1="62" x2="101" y2="60" stroke="#FFD621" strokeWidth="2" />
+              </g>
+            )}
+
+            {/* Anger / Alert Symbol */}
+            {hasAnger && (
+              <g stroke="#e14949" strokeWidth="2.6" fill="none" strokeLinecap="round">
+                <path d="M90 42 Q94 46 90 50" />
+                <path d="M99 42 Q95 46 99 50" />
+                <path d="M89 53 Q94 49 99 53" />
+              </g>
+            )}
+
+            {/* Rosy Cheeks */}
+            {hasBlush && (
+              <>
+                <ellipse cx="45" cy="83" rx="6.5" ry="3.5" fill="#fca5a5" opacity="0.85" />
+                <ellipse cx="95" cy="83" rx="6.5" ry="3.5" fill="#fca5a5" opacity="0.85" />
+              </>
+            )}
+
+            {/* Glossy 3D Nose & Bridge */}
+            <ellipse cx="70" cy="80" rx="7.5" ry="5" fill="#181a20" />
+            <ellipse cx="67.8" cy="78.3" rx="2.8" ry="1.3" fill="#ffffff" opacity="0.45" />
+            <line x1="70" y1="84" x2="70" y2="89" stroke="#2b2126" strokeWidth="2.6" strokeLinecap="round" />
+
+            {/* Mouth */}
+            <g>
+              {isWhistling ? (
+                <circle
+                  cx="74"
+                  cy="93"
+                  r="3.2"
+                  fill="#8c2d38"
+                  stroke="#2b2126"
+                  strokeWidth="2.2"
+                >
+                  <animate attributeName="r" values="2.8;3.8;2.8" dur="0.9s" repeatCount="indefinite" />
+                </circle>
+              ) : mood === "sad" || mood === "alert" || mood === "thinking" ? (
+                <path
+                  d="M62 94 Q70 87 78 94"
+                  stroke="#2b2126"
+                  strokeWidth="2.6"
+                  fill="none"
+                  strokeLinecap="round"
+                />
+              ) : mood === "shock" ? (
+                <path
+                  d="M62 96 Q70 83 78 96 Z"
+                  fill="#8c2d38"
+                  stroke="#2b2126"
+                  strokeWidth="2.6"
+                  strokeLinejoin="round"
+                />
+              ) : mood === "hint" || mood === "laugh" || mood === "cheer" ? (
+                <path
+                  d="M61 89 Q70 93 79 89 Q77 99 70 99 Q63 99 61 89 Z"
+                  fill="#a63c48"
+                  stroke="#2b2126"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+              ) : (
+                <path
+                  d="M61 89 Q70 96 79 89"
+                  stroke="#2b2126"
+                  strokeWidth="2.6"
+                  fill="none"
+                  strokeLinecap="round"
+                />
+              )}
+
+              {effectiveTalking && !isWhistling && (
+                <ellipse
+                  cx="70"
+                  cy="92"
+                  rx="6.8"
+                  ry="1.6"
+                  fill="#8c2d38"
+                  stroke="#2b2126"
+                  strokeWidth="2.2"
+                >
+                  <animate
+                    attributeName="ry"
+                    values="1.6; 5.3; 1.6"
+                    dur="0.36s"
+                    calcMode="spline"
+                    keySplines="0.4 0 0.2 1; 0.4 0 0.2 1"
+                    repeatCount="indefinite"
+                  />
+                </ellipse>
+              )}
+            </g>
+
+            {/* Equipped Unlockable Skin Accessories */}
+            <AicekSkinOverlay skin={activeSkin} />
+
+            {/* Handheld Open Cyber Handbook when Reading */}
+            {isReading && (
+              <g transform="translate(0, 2)">
+                <path
+                  d="M36 105 L70 112 L104 105 L108 130 L70 137 L32 130 Z"
+                  fill="#3730a3"
+                  stroke="#1e1b4b"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M40 107 L69 113 V133 L37 127 Z"
+                  fill="#f8fafc"
+                  stroke="#cbd5e1"
+                  strokeWidth="1.2"
+                />
+                <path
+                  d="M100 107 L71 113 V133 L103 127 Z"
+                  fill="#f1f5f9"
+                  stroke="#cbd5e1"
+                  strokeWidth="1.2"
+                />
+                <line x1="70" y1="112" x2="70" y2="136" stroke="#6366f1" strokeWidth="2" />
+                <g stroke="#64748b" strokeWidth="1.5" strokeLinecap="round">
+                  <line x1="45" y1="114" x2="64" y2="117" />
+                  <line x1="45" y1="120" x2="64" y2="123" />
+                  <line x1="45" y1="126" x2="60" y2="128" />
+                  <line x1="76" y1="117" x2="95" y2="114" />
+                  <line x1="76" y1="123" x2="95" y2="120" />
+                  <line x1="76" y1="128" x2="91" y2="126" />
+                </g>
+              </g>
             )}
           </g>
 
-          {/* Equipped Unlockable Skin Accessories */}
-          <AicekSkinOverlay skin={activeSkin} />
-
-          {/* Mood Graduation Cap (only when using default skin) */}
-          {hasMoodCap && <GradCapGraphic animated />}
+          {/* Animated Vector Musical Notes when Whistling (no emoji) */}
+          {isWhistling && (
+            <g>
+              <g transform="translate(96, 86)">
+                <animateTransform
+                  attributeName="transform"
+                  type="translate"
+                  values="92 88; 110 56; 116 40"
+                  dur="2.2s"
+                  repeatCount="indefinite"
+                />
+                <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.2;0.75;1" dur="2.2s" repeatCount="indefinite" />
+                <circle cx="0" cy="8" r="3.2" fill="#FFD621" />
+                <path d="M2.6 8 V-2 L9 -4 V6" fill="none" stroke="#FFD621" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="6.5" cy="6" r="3.2" fill="#FFD621" />
+              </g>
+              <g transform="translate(106, 74)">
+                <animateTransform
+                  attributeName="transform"
+                  type="translate"
+                  values="102 82; 124 44; 128 24"
+                  dur="2.4s"
+                  begin="0.9s"
+                  repeatCount="indefinite"
+                />
+                <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.2;0.75;1" dur="2.4s" begin="0.9s" repeatCount="indefinite" />
+                <circle cx="0" cy="7" r="3" fill="#7F7FF0" />
+                <path d="M2.4 7 V-3 L7 -1" fill="none" stroke="#7F7FF0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </g>
+            </g>
+          )}
 
           {/* Glowing Lightbulb */}
           {hasBulb && (
@@ -840,6 +1072,7 @@ export function AicekSvg({
 export function GuideAvatar({
   mood = "idle",
   skin,
+  activity,
   speech,
   compact = false,
   className = "",
@@ -899,6 +1132,7 @@ export function GuideAvatar({
         <AicekSvg
           mood={mood}
           skin={skin}
+          activity={activity}
           isTalking={talkingNow}
           isFlying={isFlying}
           animateFloat={shouldFloat}

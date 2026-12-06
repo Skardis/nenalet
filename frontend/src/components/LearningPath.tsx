@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { PlatformLogo } from "@/components/PlatformLogos"
 import { AicekMapScene } from "@/components/AicekMapScene"
+import { AliveAicekCorner, useAliveAicek } from "@/components/AliveAicekCorner"
 import { AicekSvg } from "@/components/GuideAvatar"
 import {
   api,
@@ -65,6 +66,7 @@ export function LearningPath({
   const [decorations, setDecorations] = useState<CmsDecoration[]>(DEFAULT_MAP_DECORATIONS)
   const [activeUnitId, setActiveUnitId] = useState<string>(() => units[0]?.id ?? "")
   const [mobileSectionsOpen, setMobileSectionsOpen] = useState(false)
+  const aliveAicek = useAliveAicek()
   const scrollLockUntilRef = useRef<number>(0)
   const nodeButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
   const pendingAnchorRef = useRef<{ nodeId: string; beforeTop: number } | null>(null)
@@ -211,29 +213,12 @@ export function LearningPath({
             </nav>
           </div>
 
-          <div className="rounded-2xl border border-[#FFD621]/35 bg-[#100956]/90 backdrop-blur-md p-3.5 space-y-2.5 shadow-xl text-center">
-            <div className="flex items-center justify-between gap-2 px-1">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD621]">
-                Aičkův koutek
-              </span>
-              <span className="text-[10px] font-bold text-[#b8b8ea]">
-                {unlockedSkinsCount}/{totalSkinsCount}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenWardrobe}
-              title="Otevřít šatník Aička"
-              className="w-full py-2.5 px-2 rounded-xl bg-[#070042]/70 border border-[#7F7FF0]/25 hover:border-[#FFD621]/60 transition cursor-pointer group space-y-1"
-            >
-              <div className="size-24 mx-auto group-hover:scale-105 transition-transform">
-                <AicekSvg mood="happy" className="w-full h-full" />
-              </div>
-              <div className="text-[11px] font-semibold text-[#b8b8ea] group-hover:text-[#FFD621] transition">
-                Klikni pro změnu skinu
-              </div>
-            </button>
-          </div>
+          <AliveAicekCorner
+            unlockedSkinsCount={unlockedSkinsCount}
+            totalSkinsCount={totalSkinsCount}
+            onOpenWardrobe={onOpenWardrobe}
+            aliveState={aliveAicek}
+          />
         </aside>
 
         {/* Main Path Column */}
@@ -506,7 +491,7 @@ export function LearningPath({
         className="lg:hidden fixed bottom-4 left-3 z-30 group cursor-pointer focus:outline-none"
       >
         <div className="relative size-16 rounded-2xl bg-[#100956]/92 backdrop-blur-md border border-[#FFD621]/50 shadow-[0_10px_28px_rgba(7,0,66,0.75)] p-1 transition-transform active:scale-95 group-hover:scale-105">
-          <AicekSvg mood="happy" className="w-full h-full" />
+          <AicekSvg mood={aliveAicek.mood} activity={aliveAicek.activity} className="w-full h-full" />
           <span className="absolute -top-1.5 -right-1.5 rounded-full bg-[#FFD621] text-[#070042] px-1.5 py-0.5 text-[9px] font-black shadow">
             {unlockedSkinsCount}/{totalSkinsCount}
           </span>

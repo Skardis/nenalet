@@ -447,21 +447,6 @@ export default function App() {
           )}
 
           <div className="flex items-center gap-1.5 sm:gap-2.5">
-            {user.role !== "teacher" && (
-              <button
-                type="button"
-                onClick={() => setWardrobeOpen(true)}
-                title="Šatník a skiny pro Aička"
-                className="lg:hidden inline-flex items-center gap-1.5 rounded-2xl bg-[#100956] border border-[#FFD621]/45 hover:border-[#FFD621] hover:bg-[#191170] px-2.5 py-1.5 text-xs font-bold text-[#FFD621] cursor-pointer transition"
-              >
-                <Palette className="size-3.5 shrink-0" />
-                <span className="hidden sm:inline">Skiny</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#FFD621]/15 text-[#FFD621] font-extrabold">
-                  {unlockedSkinsCount}/{AICEK_SKINS.length}
-                </span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => setProfileModalOpen(true)}
