@@ -393,7 +393,7 @@ export function AicekSkinOverlay({ skin }: { skin: AicekSkinId }) {
 }
 
 /**
- * Animated Vector SVG Aiček Mascot — uses native SVG SMIL (<animate> / <animateTransform>)
+ * Animated Vector SVG Aiček Mascot - uses native SVG SMIL (<animate> / <animateTransform>)
  * with explicit user-space coordinates so WebKit / Safari / iPadOS renders silky-smooth 60/120fps
  * without transform-box CSS jitter.
  */
@@ -508,7 +508,7 @@ export function AicekSvg({
             </g>
           )}
 
-          {/* Charcoal Floppy Ears — native SVG SMIL rotation around exact ear roots */}
+          {/* Charcoal Floppy Ears - native SVG SMIL rotation around exact ear roots */}
           <g>
             <animateTransform
               attributeName="transform"
@@ -738,7 +738,7 @@ export function AicekSvg({
           <ellipse cx="68" cy="78.5" rx="2.6" ry="1.2" fill="#ffffff" opacity="0.35" />
           <line x1="70" y1="84" x2="70" y2="89" stroke="#2b2126" strokeWidth="2.6" strokeLinecap="round" />
 
-          {/* Mouth — Smooth native SVG attribute animation on ry when talking */}
+          {/* Mouth - Smooth native SVG attribute animation on ry when talking */}
           <g>
             {mood === "sad" || mood === "alert" || mood === "thinking" ? (
               <path

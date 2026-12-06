@@ -7,6 +7,7 @@ import {
   EyeOff,
   Gamepad2,
   HelpCircle,
+  Lightbulb,
   Lock,
   Pencil,
   Play,
@@ -117,12 +118,12 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
     {
       id: "num",
       text: "píšu z cizího čísla",
-      why: "Falešná identita — zkontroluj ve vedlejších kontaktech, jestli máma opravdu ztratila mobil!",
+      why: "Falešná identita - zkontroluj ve vedlejších kontaktech, jestli máma opravdu ztratila mobil!",
     },
     {
       id: "rush",
       text: "hned / odpojí nám internet",
-      why: "Časový nátlak a strach — podvodník nechce, abys v klidu přemýšlel(a).",
+      why: "Časový nátlak a strach - podvodník nechce, abys v klidu přemýšlel(a).",
     },
     {
       id: "code",
@@ -187,7 +188,7 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
               >
                 {clues[1].text}
               </button>
-              , rychle mi{" "}
+             , rychle mi{" "}
               <button
                 type="button"
                 onClick={() => toggleClue("code")}
@@ -258,8 +259,9 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
               </div>
             )}
           </div>
-          <p className="text-[11px] text-[#b8b8ea]">
-            💡 Poctivému prodejci můžeš navíc napsat o <strong>ověřovací fotku s papírkem „NeNaleť“</strong>!
+          <p className="text-[11px] text-[#b8b8ea] flex items-start gap-1.5">
+            <Lightbulb className="size-3.5 text-[#FFD621] shrink-0 mt-0.5" />
+            <span>Poctivému prodejci můžeš navíc napsat o <strong>ověřovací fotku s papírkem „NeNaleť“</strong>!</span>
           </p>
         </div>
       )}
@@ -316,7 +318,7 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
           )}
           {demoVerdict === "safe" && (
             <div className="rounded-xl bg-rose-500/20 border border-rose-400/50 p-3 text-xs text-rose-100">
-              Au! Tohle byl podvodný trik — za špatný verdikt dostaneš 0 XP a Aiček ti v rozboru ukáže, kde byla past.
+              Au! Tohle byl podvodný trik, za špatný verdikt dostaneš 0 XP a Aiček ti v rozboru ukáže, kde byla past.
             </div>
           )}
         </div>
@@ -1041,7 +1043,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
           {teacherMode === "quick" ? (
             <form onSubmit={handleQuickRoomCreate} className="space-y-3">
               <div className="rounded-xl bg-[#070042]/55 border border-[#FFD621]/35 p-3 text-xs text-[#EDEDFE]/90">
-                Vytvořte živou místnost na 1 kliknutí <strong>bez registrace a hesla</strong> — hned dostanete kód pro tabuli!
+                Vytvořte živou místnost na 1 kliknutí <strong>bez registrace a hesla</strong> - hned dostanete kód pro tabuli!
               </div>
               <div>
                 <label className="text-xs font-semibold text-[#EDEDFE] block mb-1">
@@ -1247,7 +1249,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Step 5 Reveal — Scattered Annotated Scam Snippets + Grounded Full-Body Aiček */}
+            {/* RIGHT COLUMN: Step 5 Reveal - Scattered Annotated Scam Snippets + Grounded Full-Body Aiček */}
             <div className="reveal-step-5 lg:col-span-6 flex flex-col items-center space-y-2 sm:space-y-3">
               {/* Unboxed Scattered Collage with Direct Anchored Arrow Callouts */}
               <div className="w-full max-w-lg flex flex-col gap-6 sm:gap-7 pt-1 pb-4 px-1">
@@ -1258,7 +1260,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
                     <span>WhatZapp · Cizí číslo</span>
                   </div>
                   <p className="text-[11px] sm:text-xs text-[#EDEDFE] leading-snug m-0">
-                    „Tady máma ❤️ Rozbil se mi mobil! Musím rychle potvrdit platbu — pošli mi hned{" "}
+                    „Tady máma ❤️ Rozbil se mi mobil! Musím rychle potvrdit platbu, pošli mi hned{" "}
                     <span className="relative inline-block whitespace-nowrap px-1 rounded bg-[#FFD621]/25 text-[#FFD621] font-bold">
                       SMS kód
                       <span className="pointer-events-none absolute top-full mt-1.5 right-0 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-20 inline-flex items-center rounded-full bg-[#FFD621] text-[#070042] px-2.5 py-0.5 text-[10px] font-black shadow-md whitespace-nowrap">
@@ -1300,7 +1302,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
                     <span>Vintex · Podvodník předstírající kupce</span>
                   </div>
                   <p className="text-[11px] sm:text-xs text-[#EDEDFE] leading-snug m-0">
-                    „Koupit hlásí chybu — na štítek mi pošli{" "}
+                    „Koupit hlásí chybu, na štítek mi pošli{" "}
                     <span className="relative inline-block whitespace-nowrap px-1 rounded bg-[#7F7FF0]/30 text-[#EDEDFE] font-bold">
                       svůj e-mail
                       <span className="pointer-events-none absolute top-full mt-1.5 right-0 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-20 inline-flex items-center rounded-full bg-[#7F7FF0] text-[#070042] px-2.5 py-0.5 text-[10px] font-black shadow-md whitespace-nowrap">

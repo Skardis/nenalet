@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   CheckCircle2,
   Flag,
@@ -280,6 +280,17 @@ interface Props {
   onSubmit: (verdict: "scam" | "safe", reasoning: string) => Promise<void>
 }
 
+interface PointerDragState {
+  id: string
+  label: string
+  origin: ClueBucket
+  startX: number
+  startY: number
+  x: number
+  y: number
+  moved: boolean
+}
+
 export function VerdictModal({
   open,
   runId,
@@ -298,8 +309,12 @@ export function VerdictModal({
   const [sortNote, setSortNote] = useState("")
   const [buckets, setBuckets] = useState<Record<string, ClueBucket>>({})
   const [selectedClueId, setSelectedClueId] = useState<string | null>(null)
-  const [dragId, setDragId] = useState<string | null>(null)
+  const [pointerDrag, setPointerDrag] = useState<PointerDragState | null>(null)
   const [hoverZone, setHoverZone] = useState<ClueBucket | null>(null)
+
+  const poolRef = useRef<HTMLDivElement | null>(null)
+  const suspiciousRef = useRef<HTMLDivElement | null>(null)
+  const legitRef = useRef<HTMLDivElement | null>(null)
 
   const clues = useMemo(() => {
     if (customClues && customClues.length > 0) {
@@ -323,7 +338,90 @@ export function VerdictModal({
     setSortNote("")
     setBuckets({})
     setSelectedClueId(null)
+    setPointerDrag(null)
+    setHoverZone(null)
   }, [runId, scenarioId])
+
+  function moveClue(id: string, target: ClueBucket) {
+    setBuckets((prev) => ({ ...prev, [id]: target }))
+    setSelectedClueId(null)
+  }
+
+  function detectZoneAtPoint(x: number, y: number): ClueBucket | null {
+    const candidates: Array<[ClueBucket, HTMLDivElement | null]> = [
+      ["suspicious", suspiciousRef.current],
+      ["legit", legitRef.current],
+      ["pool", poolRef.current],
+    ]
+    for (const [zone, el] of candidates) {
+      if (!el) continue
+      const r = el.getBoundingClientRect()
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+        return zone
+      }
+    }
+    return null
+  }
+
+  useEffect(() => {
+    if (!pointerDrag) return
+
+    const onMove = (e: PointerEvent) => {
+      const movedEnough =
+        pointerDrag.moved ||
+        Math.hypot(e.clientX - pointerDrag.startX, e.clientY - pointerDrag.startY) > 8
+
+      if (movedEnough) {
+        const zone = detectZoneAtPoint(e.clientX, e.clientY)
+        setHoverZone(zone)
+        setSelectedClueId(null)
+      }
+
+      setPointerDrag((prev) =>
+        prev
+          ? {
+              ...prev,
+              x: e.clientX,
+              y: e.clientY,
+              moved: movedEnough,
+            }
+          : null
+      )
+    }
+
+    const finishDrag = (e: PointerEvent, cancelled: boolean) => {
+      const current = pointerDrag
+      setPointerDrag(null)
+      setHoverZone(null)
+      if (cancelled) return
+
+      const movedEnough =
+        current.moved || Math.hypot(e.clientX - current.startX, e.clientY - current.startY) > 8
+
+      if (movedEnough) {
+        const zone = detectZoneAtPoint(e.clientX, e.clientY)
+        if (zone) {
+          moveClue(current.id, zone)
+        }
+      } else if (current.origin === "pool") {
+        setSelectedClueId((prev) => (prev === current.id ? null : current.id))
+      } else {
+        moveClue(current.id, "pool")
+      }
+    }
+
+    const onUp = (e: PointerEvent) => finishDrag(e, false)
+    const onCancel = (e: PointerEvent) => finishDrag(e, true)
+
+    window.addEventListener("pointermove", onMove)
+    window.addEventListener("pointerup", onUp)
+    window.addEventListener("pointercancel", onCancel)
+    return () => {
+      window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("pointerup", onUp)
+      window.removeEventListener("pointercancel", onCancel)
+    }
+  }, [pointerDrag])
 
   if (!open) return null
 
@@ -332,17 +430,19 @@ export function VerdictModal({
   const legitClues = clues.filter((c) => buckets[c.id] === "legit")
   const sortedCount = suspiciousClues.length + legitClues.length
 
-  function moveClue(id: string, target: ClueBucket) {
-    setBuckets((prev) => ({ ...prev, [id]: target }))
-    setSelectedClueId(null)
-  }
-
-  function handleDrop(target: ClueBucket, e: React.DragEvent) {
-    e.preventDefault()
-    const id = e.dataTransfer.getData("text/plain") || dragId
-    if (id) moveClue(id, target)
-    setDragId(null)
-    setHoverZone(null)
+  function startChipPointerDrag(e: React.PointerEvent, clue: ClueItem, origin: ClueBucket) {
+    if (e.button > 0 && e.pointerType === "mouse") return
+    e.stopPropagation()
+    setPointerDrag({
+      id: clue.id,
+      label: clue.label,
+      origin,
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      moved: false,
+    })
   }
 
   const canSubmit =
@@ -461,7 +561,7 @@ export function VerdictModal({
             <div className="space-y-3 min-w-0">
               <div className="flex items-start justify-between gap-2 text-xs">
                 <span className="text-[#b8b8ea] break-words min-w-0">
-                  Roztřiď jen to, co jsi v chatu nebo na profilu skutečně viděl(a). Co se v misi vůbec neobjevilo, klidně nech v horním boxu:
+                  Znaky přetáhni (myší i prstem) do rámečku níže, nebo na znak klikni a pak vyber rámeček. Co se v misi vůbec neobjevilo, klidně nech nahoře:
                 </span>
                 {sortedCount > 0 && (
                   <button
@@ -479,12 +579,7 @@ export function VerdictModal({
 
               {/* Neutral unsorted pool */}
               <div
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setHoverZone("pool")
-                }}
-                onDragLeave={() => setHoverZone(null)}
-                onDrop={(e) => handleDrop("pool", e)}
+                ref={poolRef}
                 className={`rounded-xl border p-2.5 sm:p-3 min-h-[56px] min-w-0 max-w-full overflow-hidden transition ${
                   hoverZone === "pool"
                     ? "border-[#7F7FF0] bg-[#7F7FF0]/15"
@@ -502,23 +597,21 @@ export function VerdictModal({
                   <div className="flex flex-wrap gap-1.5 sm:gap-2 min-w-0">
                     {poolClues.map((c) => {
                       const isSel = selectedClueId === c.id
+                      const isDraggingThis = pointerDrag?.moved && pointerDrag.id === c.id
                       return (
                         <button
                           key={c.id}
                           type="button"
-                          draggable
-                          onClick={() => setSelectedClueId(isSel ? null : c.id)}
-                          onDragStart={(e) => {
-                            e.dataTransfer.setData("text/plain", c.id)
-                            setDragId(c.id)
-                            setSelectedClueId(c.id)
+                          onPointerDown={(e) => startChipPointerDrag(e, c, "pool")}
+                          onClick={(e) => {
+                            if (e.detail === 0) {
+                              setSelectedClueId(isSel ? null : c.id)
+                            }
                           }}
-                          onDragEnd={() => {
-                            setDragId(null)
-                            setHoverZone(null)
-                          }}
-                          className={`inline-flex items-start gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs text-left max-w-full min-w-0 whitespace-normal break-words cursor-grab active:cursor-grabbing select-none transition ${
-                            isSel
+                          className={`touch-none inline-flex items-start gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs text-left max-w-full min-w-0 whitespace-normal break-words cursor-grab active:cursor-grabbing select-none transition ${
+                            isDraggingThis
+                              ? "opacity-40 border-[#FFD621] bg-[#7F7FF0]/25"
+                              : isSel
                               ? "border-[#FFD621] bg-[#7F7FF0]/35 text-white ring-2 ring-[#FFD621]/40"
                               : "border-[#7F7FF0]/45 bg-[#19126a] hover:bg-[#231a85] text-[#EDEDFE]"
                           }`}
@@ -535,15 +628,10 @@ export function VerdictModal({
               {/* 2 Dropzones: Podezřelé vs V pořádku */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
                 <div
+                  ref={suspiciousRef}
                   onClick={() => {
                     if (selectedClueId) moveClue(selectedClueId, "suspicious")
                   }}
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    setHoverZone("suspicious")
-                  }}
-                  onDragLeave={() => setHoverZone(null)}
-                  onDrop={(e) => handleDrop("suspicious", e)}
                   className={`rounded-xl border-2 border-dashed p-3 min-h-[104px] min-w-0 overflow-hidden transition ${
                     selectedClueId ? "cursor-pointer" : ""
                   } ${
@@ -568,39 +656,36 @@ export function VerdictModal({
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-1.5 min-w-0">
-                      {suspiciousClues.map((c) => (
-                        <div
-                          key={c.id}
-                          draggable
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            moveClue(c.id, "pool")
-                          }}
-                          onDragStart={(e) => {
-                            e.dataTransfer.setData("text/plain", c.id)
-                            setDragId(c.id)
-                          }}
-                          title="Klikni nebo přetáhni zpět pro odebrání"
-                          className="inline-flex items-start gap-1.5 rounded-lg border border-red-400/50 bg-red-500/20 hover:bg-red-500/30 px-2.5 py-1 text-[11px] text-red-100 cursor-pointer max-w-full min-w-0 whitespace-normal break-words"
-                        >
-                          <span className="min-w-0 break-words">{c.label}</span>
-                          <X className="size-3 text-red-200/80 shrink-0 mt-0.5" />
-                        </div>
-                      ))}
+                      {suspiciousClues.map((c) => {
+                        const isDraggingThis = pointerDrag?.moved && pointerDrag.id === c.id
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onPointerDown={(e) => startChipPointerDrag(e, c, "suspicious")}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (e.detail === 0) moveClue(c.id, "pool")
+                            }}
+                            title="Klikni nebo přetáhni jinam"
+                            className={`touch-none inline-flex items-start gap-1.5 rounded-lg border border-red-400/50 bg-red-500/20 hover:bg-red-500/30 px-2.5 py-1 text-[11px] text-red-100 cursor-grab active:cursor-grabbing max-w-full min-w-0 whitespace-normal break-words select-none ${
+                              isDraggingThis ? "opacity-40" : ""
+                            }`}
+                          >
+                            <span className="min-w-0 break-words">{c.label}</span>
+                            <X className="size-3 text-red-200/80 shrink-0 mt-0.5" />
+                          </button>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
 
                 <div
+                  ref={legitRef}
                   onClick={() => {
                     if (selectedClueId) moveClue(selectedClueId, "legit")
                   }}
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    setHoverZone("legit")
-                  }}
-                  onDragLeave={() => setHoverZone(null)}
-                  onDrop={(e) => handleDrop("legit", e)}
                   className={`rounded-xl border-2 border-dashed p-3 min-h-[104px] min-w-0 overflow-hidden transition ${
                     selectedClueId ? "cursor-pointer" : ""
                   } ${
@@ -625,29 +710,41 @@ export function VerdictModal({
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-1.5 min-w-0">
-                      {legitClues.map((c) => (
-                        <div
-                          key={c.id}
-                          draggable
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            moveClue(c.id, "pool")
-                          }}
-                          onDragStart={(e) => {
-                            e.dataTransfer.setData("text/plain", c.id)
-                            setDragId(c.id)
-                          }}
-                          title="Klikni nebo přetáhni zpět pro odebrání"
-                          className="inline-flex items-start gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 hover:bg-emerald-500/30 px-2.5 py-1 text-[11px] text-emerald-100 cursor-pointer max-w-full min-w-0 whitespace-normal break-words"
-                        >
-                          <span className="min-w-0 break-words">{c.label}</span>
-                          <X className="size-3 text-emerald-200/80 shrink-0 mt-0.5" />
-                        </div>
-                      ))}
+                      {legitClues.map((c) => {
+                        const isDraggingThis = pointerDrag?.moved && pointerDrag.id === c.id
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onPointerDown={(e) => startChipPointerDrag(e, c, "legit")}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (e.detail === 0) moveClue(c.id, "pool")
+                            }}
+                            title="Klikni nebo přetáhni jinam"
+                            className={`touch-none inline-flex items-start gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 hover:bg-emerald-500/30 px-2.5 py-1 text-[11px] text-emerald-100 cursor-grab active:cursor-grabbing max-w-full min-w-0 whitespace-normal break-words select-none ${
+                              isDraggingThis ? "opacity-40" : ""
+                            }`}
+                          >
+                            <span className="min-w-0 break-words">{c.label}</span>
+                            <X className="size-3 text-emerald-200/80 shrink-0 mt-0.5" />
+                          </button>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
               </div>
+
+              {pointerDrag?.moved && (
+                <div
+                  className="fixed pointer-events-none z-[70] -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded-lg border-2 border-[#FFD621] bg-[#19126a] px-3 py-1.5 text-xs font-bold text-white shadow-2xl max-w-[260px]"
+                  style={{ left: pointerDrag.x, top: pointerDrag.y }}
+                >
+                  <GripVertical className="size-3.5 text-[#FFD621] shrink-0" />
+                  <span className="truncate">{pointerDrag.label}</span>
+                </div>
+              )}
 
               <input
                 type="text"

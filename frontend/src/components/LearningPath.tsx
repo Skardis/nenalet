@@ -232,6 +232,22 @@ export function LearningPath({
             const unitDecorations = decorations.filter(
               (d) => d.unit_id === unit.id && d.enabled !== 0
             )
+            const unitStartIdx = globalIdx
+            const unitOffsets = unit.nodes.map(
+              (_, idx) => WAVE_OFFSETS[(unitStartIdx + idx) % WAVE_OFFSETS.length]
+            )
+            const avgOffset =
+              unitOffsets.reduce((acc, v) => acc + v, 0) / Math.max(1, unitOffsets.length)
+            const firstAutoSide = avgOffset <= 0 ? "right" : "left"
+            const peakIdx = unitOffsets.reduce(
+              (best, val, idx, arr) =>
+                Math.abs(val) > Math.abs(arr[best] ?? 0) ? idx : best,
+              0
+            )
+            const mobileCurveSide = (unitOffsets[peakIdx] ?? 0) <= 0 ? "right" : "left"
+            const mobileCurveTopPct = Math.round(
+              ((peakIdx + 0.5) / Math.max(1, unit.nodes.length)) * 100
+            )
 
             return (
               <section
@@ -275,21 +291,50 @@ export function LearningPath({
               </div>
             </div>
 
-            {/* Winding S-curve Nodes + Surrounding Vector Aiček Scenes */}
+            {/* Winding S-curve Nodes + Automatic Surrounding Vector Aiček Scenes */}
             <div className="relative flex flex-col items-center gap-7 py-2">
-              {unitDecorations.map((dec) => (
+              {unitDecorations.map((dec, dIdx) => {
+                const autoTopPct =
+                  unitDecorations.length === 1
+                    ? 50
+                    : unitDecorations.length === 2
+                    ? dIdx === 0
+                      ? 28
+                      : 74
+                    : Math.round(((dIdx + 0.5) / unitDecorations.length) * 80 + 10)
+                const autoSide =
+                  dIdx % 2 === 0
+                    ? firstAutoSide
+                    : firstAutoSide === "right"
+                    ? "left"
+                    : "right"
+                return (
+                  <div
+                    key={dec.id}
+                    className="hidden sm:block absolute z-[1] -translate-y-1/2"
+                    style={{
+                      top: `${autoTopPct}%`,
+                      width: "clamp(138px, 21vw, 185px)",
+                      ...(autoSide === "left" ? { left: "0.25rem" } : { right: "0.25rem" }),
+                    }}
+                  >
+                    <AicekMapScene decoration={dec} />
+                  </div>
+                )
+              })}
+
+              {unitDecorations[0] && (
                 <div
-                  key={dec.id}
-                  className="hidden sm:block absolute z-[1] -translate-y-1/2"
+                  className="sm:hidden absolute z-[2] -translate-y-1/2"
                   style={{
-                    top: `${dec.top_pct}%`,
-                    width: `clamp(138px, 21vw, ${Math.max(dec.size_px, 185)}px)`,
-                    ...(dec.side === "left" ? { left: "0.25rem" } : { right: "0.25rem" }),
+                    top: `${mobileCurveTopPct}%`,
+                    width: "118px",
+                    ...(mobileCurveSide === "left" ? { left: "0.25rem" } : { right: "0.25rem" }),
                   }}
                 >
-                  <AicekMapScene decoration={dec} />
+                  <AicekMapScene decoration={unitDecorations[0]} />
                 </div>
-              ))}
+              )}
 
               {unit.nodes.map((node) => {
                 const offset = WAVE_OFFSETS[globalIdx % WAVE_OFFSETS.length]
@@ -422,16 +467,11 @@ export function LearningPath({
                 )
               })}
 
-              {unitDecorations.length > 0 && (
-                <div className="sm:hidden flex items-center justify-center gap-4 pt-2 flex-wrap">
-                  {unitDecorations.slice(0, 2).map((dec) => (
-                    <div
-                      key={`${dec.id}-mob`}
-                      style={{ width: `${Math.min(Math.max(dec.size_px, 145), 165)}px` }}
-                    >
-                      <AicekMapScene decoration={dec} />
-                    </div>
-                  ))}
+              {unitDecorations[1] && (
+                <div className="sm:hidden flex justify-center pt-1">
+                  <div style={{ width: "136px" }}>
+                    <AicekMapScene decoration={unitDecorations[1]} />
+                  </div>
                 </div>
               )}
             </div>
@@ -445,7 +485,7 @@ export function LearningPath({
       <button
         type="button"
         onClick={onOpenWardrobe}
-        title="Aičkův šatník — klikni pro změnu skinu"
+        title="Aičkův šatník - klikni pro změnu skinu"
         aria-label={`Otevřít šatník Aička (${unlockedSkinsCount}/${totalSkinsCount})`}
         className="lg:hidden fixed bottom-4 left-3 z-30 group cursor-pointer focus:outline-none"
       >

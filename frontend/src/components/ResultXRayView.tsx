@@ -248,7 +248,8 @@ export function ResultXRayView({ session, result, onContinue }: Props) {
                 <p className="text-sm text-foreground">{m.content}</p>
                 {!isUser && m.danger_note && (
                   <div className="mt-2 pt-2 border-t border-border/60 text-xs text-indigo-300">
-                    🔍 <strong>Rozbor:</strong> {m.danger_note}
+                    <ScanSearch className="size-3.5 inline-block mr-1 text-indigo-300 align-text-bottom" />
+                    <strong>Rozbor:</strong> {m.danger_note}
                   </div>
                 )}
               </div>

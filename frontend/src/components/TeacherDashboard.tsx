@@ -172,7 +172,7 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
             <CardHeader>
               <CardTitle className="text-base">Vytvořit novou živou místnost</CardTitle>
               <CardDescription>
-                Žáci se připojí jen přezdívkou a 6místným kódem — výsledky uvidíte živě na tabuli.
+                Žáci se připojí jen přezdívkou a 6místným kódem - výsledky uvidíte živě na tabuli.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -262,8 +262,22 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
                         className="flex items-center justify-between rounded-xl border border-border bg-secondary/30 hover:bg-secondary/55 hover:border-[#7F7FF0]/60 px-4 py-3 cursor-pointer transition"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="w-6 text-center font-bold text-sm shrink-0">
-                            {idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`}
+                          <span className="w-6 flex items-center justify-center shrink-0">
+                            {idx < 3 ? (
+                              <span
+                                className={`size-5 rounded-full inline-flex items-center justify-center text-[11px] font-black border ${
+                                  idx === 0
+                                    ? "bg-[#FFD621]/20 text-[#FFD621] border-[#FFD621]/60"
+                                    : idx === 1
+                                    ? "bg-slate-200/15 text-slate-200 border-slate-300/45"
+                                    : "bg-amber-500/20 text-amber-400 border-amber-500/50"
+                                }`}
+                              >
+                                {idx + 1}
+                              </span>
+                            ) : (
+                              <span className="font-bold text-xs text-muted-foreground">#{idx + 1}</span>
+                            )}
                           </span>
                           <PlayerAvatar avatar={s.avatar} className="size-8 shrink-0" />
                           <div className="min-w-0">
@@ -524,7 +538,7 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
                       ? "NALETĚL V CHATU"
                       : r.player_verdict === "terminated"
                       ? "UKONČENO (TROLLING)"
-                      : "—"
+                      : "-"
 
                   return (
                     <div

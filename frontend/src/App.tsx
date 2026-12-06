@@ -455,7 +455,7 @@ export default function App() {
                       TOP 3 Žebříček
                     </CardTitle>
                     <CardDescription>
-                      Žáci vidí jen první 3 místa — kompletní přehled vidí pouze učitel.
+                      Žáci vidí jen první 3 místa - kompletní přehled vidí pouze učitel.
                     </CardDescription>
                   </div>
                   <Button
@@ -479,8 +479,18 @@ export default function App() {
                         }`}
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-7 text-center font-extrabold text-lg">
-                            {idx === 0 ? "🥇" : idx === 1 ? "🥈" : "🥉"}
+                          <div className="w-7 flex items-center justify-center shrink-0">
+                            <span
+                              className={`size-6 rounded-full inline-flex items-center justify-center text-xs font-black border ${
+                                idx === 0
+                                  ? "bg-[#FFD621]/20 text-[#FFD621] border-[#FFD621]/60"
+                                  : idx === 1
+                                  ? "bg-slate-200/15 text-slate-200 border-slate-300/45"
+                                  : "bg-amber-500/20 text-amber-400 border-amber-500/50"
+                              }`}
+                            >
+                              {idx + 1}
+                            </span>
                           </div>
                           <PlayerAvatar avatar={entry.avatar} className="size-9 shrink-0" />
                           <div>

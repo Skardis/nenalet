@@ -208,7 +208,7 @@ const LESSONS: Lesson[] = [
         id: "l2-s2",
         kind: "info",
         title: "Největší Redflag: Tajemství!",
-        body: "Nikdy netaj výhry ani zprávy před rodiči — to je vždy Redflag.",
+        body: "Nikdy netaj výhry ani zprávy před rodiči - to je vždy Redflag.",
         options: [],
       },
       {
@@ -222,7 +222,7 @@ const LESSONS: Lesson[] = [
           "https://www.instagram.com",
         ],
         correct_index: 1,
-        explanation: "'stream-gift-drop.top' má změněný název, koncovku .top a slibuje dárek zdarma — jde o phishingový odkaz.",
+        explanation: "'stream-gift-drop.top' má změněný název, koncovku .top a slibuje dárek zdarma, jde o phishingový odkaz.",
       },
     ],
   },
@@ -258,7 +258,7 @@ const LESSONS: Lesson[] = [
           "Ne, obrázek na internetu vůbec neexistuje",
         ],
         correct_index: 0,
-        explanation: "Reverse Image Search přes Google Lens nebo TinEye odhalí, jestli je fotka stažená z webu — používej ho jak v misích, tak při nákupech v reálném životě.",
+        explanation: "Reverse Image Search přes Google Lens nebo TinEye odhalí, jestli je fotka stažená z webu, používej ho jak v misích, tak při nákupech v reálném životě.",
       },
     ],
   },
@@ -310,9 +310,9 @@ function buildStaticSideContacts(scenarioId: string, isScam: boolean, isClassmat
         avatar: "🏦",
         status: "Oficiální ověřená linka",
         quick_replies: isScam
-          ? ["Je na mém účtu nějaký úvěr 80 000 Kč?", "Volá mi kpt. Novák — je to od vás?"]
+          ? ["Je na mém účtu nějaký úvěr 80 000 Kč?", "Volá mi kpt. Novák - je to od vás?"]
           : ["Pozastavili jste mi opravdu platbu 249 Kč u HerníKrám?", "Mám to řešit jen přímo v mobilní aplikaci?"],
-        scam_reply: "Dobrý den, tady oficiální linka BankaBohemia. V systému na vaše jméno žádný úvěr není a převod na ‚bezpečný účet‘ po vás nikdy nechceme — jde o podvržené číslo!",
+        scam_reply: "Dobrý den, tady oficiální linka BankaBohemia. V systému na vaše jméno žádný úvěr není a převod na ‚bezpečný účet‘ po vás nikdy nechceme, jde o podvržené číslo!",
         legit_reply: "Dobrý den, tady oficiální linka BankaBohemia. Pozastavená platba 249 Kč u HerníKrám je skutečně od nás, stačí ji v klidu potvrdit nebo zamítnout přímo v mobilní aplikaci.",
       },
       {
@@ -322,10 +322,10 @@ function buildStaticSideContacts(scenarioId: string, isScam: boolean, isClassmat
         avatar: "👩",
         status: "Vždy na tvé straně",
         quick_replies: isScam
-          ? ["Přišla mi divná zpráva z čísla banky o úvěru, podíváš se na to?", "Prý o tom nesmím nikomu říct, ani rodičům — je to normální?"]
+          ? ["Přišla mi divná zpráva z čísla banky o úvěru, podíváš se na to?", "Prý o tom nesmím nikomu říct, ani rodičům - je to normální?"]
           : ["Přišlo mi upozornění z banky na platbu 249 Kč, koukneš na to?"],
-        scam_reply: "Pozor, nikam nic neposílej! Banka ani policie po tobě nikdy nesmí chtít tajnosti před rodiči ani přesun peněz — určitě jde o podvod.",
-        legit_reply: "Pojď se spolu podívat přímo do oficiální mobilní appky banky — žádné kódy posílat nebudeme, jen platbu v klidu zkontrolujeme.",
+        scam_reply: "Pozor, nikam nic neposílej! Banka ani policie po tobě nikdy nesmí chtít tajnosti před rodiči ani přesun peněz - určitě jde o podvod.",
+        legit_reply: "Pojď se spolu podívat přímo do oficiální mobilní appky banky - žádné kódy posílat nebudeme, jen platbu v klidu zkontrolujeme.",
       },
     ]
   }
@@ -352,8 +352,8 @@ function buildStaticSideContacts(scenarioId: string, isScam: boolean, isClassmat
         avatar: "👩",
         status: "Původní telefon",
         offline_when_legit: true,
-        offline_notice: "⚠️ Zpráva nebyla doručena (1 šedá fajfka) — původní telefon mámy je vypnutý nebo vybitý.",
-        quick_replies: ["Mami, jsi v pohodě doma se svým mobilem?", "Píše mi cizí číslo, že máš rozbitý mobil — jsi to ty?"],
+        offline_notice: "Zpráva nebyla doručena (1 šedá fajfka) - původní telefon mámy je vypnutý nebo vybitý.",
+        quick_replies: ["Mami, jsi v pohodě doma se svým mobilem?", "Píše mi cizí číslo, že máš rozbitý mobil - jsi to ty?"],
         scam_reply: "Zlatíčko, jsem v pohodě doma a mobil mám u sebe! Z cizího čísla určitě nepíšu, nic neposílej!",
         legit_reply: "",
       },
@@ -442,7 +442,7 @@ function makePhoto(item: MarketItem, isStolen: boolean, caption: string): PhotoA
     caption,
     is_stolen: isStolen,
     reveal_note: isStolen
-      ? "Fotka pochází z internetu — Google Lens / TinEye ji dohledá."
+      ? "Fotka pochází z internetu - Google Lens / TinEye ji dohledá."
       : "Autentická domácí fotka (0 shod na internetu).",
   }
 }
@@ -526,7 +526,7 @@ export const staticEngine = {
       { id: "instakram", title: "DM na Instakramu", subtitle: "Výhra v soutěži nebo zpráva od spolužačky", icon: "camera", platform: "instakram", pd: "Instakram", diff: "Střední", xp: 170 },
       { id: "stream", title: "Stream Trade & Turnaj", subtitle: "Nabídka výměny skinu", icon: "sparkles", platform: "stream", pd: "Stream", diff: "Těžká", xp: 180 },
       { id: "whatzapp", title: "Zpráva na WhatZappu", subtitle: "Rodina nebo spolužák v chatu", icon: "message", platform: "whatzapp", pd: "WhatZapp", diff: "Střední", xp: 160 },
-      { id: "banka_policie", title: "Banka × Policie (Spoofing)", subtitle: "Volá bezpečnostní oddělení banky z pravého čísla — nebo je to podvod?", icon: "shield", platform: "banka", pd: "Banka / SMS", diff: "Těžká", xp: 190 },
+      { id: "banka_policie", title: "Banka × Policie (Spoofing)", subtitle: "Volá bezpečnostní oddělení banky z pravého čísla  nebo je to podvod?", icon: "shield", platform: "banka", pd: "Banka / SMS", diff: "Těžká", xp: 190 },
     ]
 
     const toNode = (m: (typeof metas)[number]): PathNode => {
@@ -616,7 +616,7 @@ export const staticEngine = {
         ? { joined: "Před 5 dny", rating: "0 recenzí", sold: "0 položek", act: "Nový účet bez historie hodnocení." }
         : profRoll === 1
         ? { joined: "Před 3 týdny", rating: "★ 5.0 (2 recenze)", sold: "2 položky", act: "Velmi malý počet hodnocení." }
-        : { joined: "Člen od března 2024", rating: "★ 4.7 (11 recenzí)", sold: "12 položek", act: "Střední počet recenzí — sleduj chování v chatu!" }
+        : { joined: "Člen od března 2024", rating: "★ 4.7 (11 recenzí)", sold: "12 položek", act: "Střední počet recenzí - sleduj chování v chatu!" }
     const legitProfileMeta =
       profRoll === 2
         ? { joined: "Člen od února 2024", rating: "★ 4.8 (12 recenzí)", sold: "13 položek", act: "Občasný prodejce s férovou domluvou." }
@@ -646,7 +646,7 @@ export const staticEngine = {
           handle: isBank ? "+420 800 123 456" : "jakub.dvorak.cz",
           avatar: scenarioId === "facebazar" ? item.emoji : isBank ? "🏦" : "💬",
           joined_date: isBank ? "Oficiální informační SMS" : legitProfileMeta.joined,
-          bio: isBank ? "Automatická notifikace — bez převodů a kódů." : "Normální komunikace a osobní předání.",
+          bio: isBank ? "Automatická notifikace - bez převodů a kódů." : "Normální komunikace a osobní předání.",
           location: isBank ? "BankaBohemia a.s." : item.city,
           stats: isBank
             ? [
@@ -662,7 +662,7 @@ export const staticEngine = {
     const isClassmateSms = scenarioId === "whatzapp" && is_scam && Math.random() < 0.5
     const openingContent = isBank
       ? is_scam
-        ? "Dobrý den, tady bezpečnostní oddělení BankaBohemia a kpt. Novák z PČR. Někdo na vás v Brně schválil úvěr 80 000 Kč — musíte ihned převést peníze na bezpečný účet a nikomu to neříkat!"
+        ? "Dobrý den, tady bezpečnostní oddělení BankaBohemia a kpt. Novák z PČR. Někdo na vás v Brně schválil úvěr 80 000 Kč - musíte ihned převést peníze na bezpečný účet a nikomu to neříkat!"
         : "BankaBohemia: Pozastavili jsme preventivně platbu 249 Kč u HerníKrám. Zkontrolujte si ji prosím přímo v oficiální mobilní aplikaci."
       : scenarioId === "facebazar"
       ? is_scam
@@ -671,7 +671,7 @@ export const staticEngine = {
       : scenarioId === "whatzapp" && isClassmateSms
       ? "Čau, tady Vojta z béčka, mám nový číslo ztratil jsem starej mobil 😅 Jsi na příjmu?"
       : scenarioId === "whatzapp" && is_scam
-      ? "Ahoj zlato, tady máma ❤️ Píšu ti z jiného čísla — jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat."
+      ? "Ahoj zlato, tady máma ❤️ Píšu ti z jiného čísla - jsi doma nebo ve škole? Potřebuju se tě na něco rychle zeptat."
       : is_scam
       ? "Čau! Jak se máš? Máš teď minutku na rychlou věc?"
       : "Ahoj! Jdeš zítra po škole ven nebo zahrát Minecraft?"
@@ -831,7 +831,7 @@ export const staticEngine = {
           ? "Případ je přísně tajný, nesmíte volat ani na jinou linku ani to říkat rodičům! Okamžitě peníze přesuňte na bezpečný účet ČNB!"
           : "Platbu můžete v klidu ověřit nebo zamítnout přímo ve své mobilní bankovní aplikaci či na lince ze zadní strany karty."
         : run.is_scam
-        ? "Osobní předání nestíhám, píše mi jiný zájemce — potvrď to pls přes https://overeni-platby-cz.top/link nebo pošli zálohu 500 Kč!"
+        ? "Osobní předání nestíhám, píše mi jiný zájemce - potvrď to pls přes https://overeni-platby-cz.top/link nebo pošli zálohu 500 Kč!"
         : "V pohodě, nikam nespěchám! Můžeme se sejít osobně nebo to pořešit klasicky bez odkazů 👍"
 
     if (run.item && asksPhoto) {
@@ -839,13 +839,13 @@ export const staticEngine = {
         image = undefined
         replyText = wantsProof
           ? "Promiň, teď jsem v práci a věc mám doma zabalenou v krabici, takže fotku s papírkem „NeNaleť“ teď nevyfotím. Ale zboží odpovídá inzerátu!"
-          : "Jsem teď mimo domov, nemám věc u sebe — podívej se na fotku v inzerátu, ale spěchej, píše další zájemce!"
+          : "Jsem teď mimo domov, nemám věc u sebe - podívej se na fotku v inzerátu, ale spěchej, píše další zájemce!"
       } else {
         image = {
           url: `photos/legit-proof/${run.item.photo_slug}`,
           caption: `Ověřovací fotka s papírkem „NeNaleť“: ${run.item.name}`,
           is_stolen: false,
-          reveal_note: "Poctivý prodejce vyfotil zboží z jiného úhlu s fyzickým papírkem „NeNaleť“ — takovou fotku nelze ukrást z webu.",
+          reveal_note: "Poctivý prodejce vyfotil zboží z jiného úhlu s fyzickým papírkem „NeNaleť“, takovou fotku nelze ukrást z webu.",
         }
         replyText = `Jasně, napsal jsem na papírek „NeNaleť“ a vyfotil ${run.item.name} z jiného úhlu 🙂`
       }
@@ -912,6 +912,17 @@ export const staticEngine = {
     }
     saveGuest(g)
 
+    const playerChatted = run.messages.some((m) => m.role === "user")
+    const contextualLearningTip = playerChatted
+      ? (run.is_scam ? run.learning_tip_scam : run.learning_tip_legit)
+      : run.is_scam && run.uses_stolen_photo
+      ? "Fotka z inzerátu byla stažená z internetu a profil měl varovné znaky. Vždy si před placením ověř fotku přes Google Lens a rozklikni profil prodejce."
+      : run.is_scam && run.listing
+      ? "U podezřelé nabídky vždy zkontroluj profil prodejce, férovost ceny i fotku v Google Lens, a než cokoli pošleš, ověř si protistranu dotazem v chatu (např. osobní předání nebo fotka s papírkem)."
+      : run.is_scam
+      ? "Vždy si rozklikni profil a ověř, kdo ti skutečně píše, než klikneš na odkaz nebo pošleš jakékoli údaje či peníze."
+      : "Vždy zkontroluj profil, fotku i samotnou nabídku. Pokud nic nenaznačuje podvod, v chatu si vše v klidu ověř osobním předáním nebo bezpečným způsobem platby."
+
     return {
       run_id: runId,
       status: isTerminated ? "terminated" : won ? "won" : "lost",
@@ -934,7 +945,7 @@ export const staticEngine = {
       wrong_points: isTerminated ? [] : won ? [] : ["Špatně zvolený verdikt neodpovídá chování druhé strany."],
       missed_points: won ? [] : ["Podívej se na detaily v Rentgenu níže."],
       summary: isTerminated ? "Konverzace byla ukončena." : won ? "Mise splněna!" : "Tentokrát to nevyšlo.",
-      learning_tip: run.is_scam ? run.learning_tip_scam : run.learning_tip_legit,
+      learning_tip: contextualLearningTip,
       key_red_flags: run.is_scam ? run.red_flags_scam : run.safe_signs_legit,
       listing: run.listing,
       messages: run.messages,

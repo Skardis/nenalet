@@ -4,6 +4,7 @@ import {
   Send,
   Loader2,
   MapPin,
+  Maximize2,
   CheckCheck,
   Scale,
   Hash,
@@ -207,8 +208,8 @@ function ChatMessagePhoto({
           onLoad={onImageLoad}
           className="w-full max-h-64 object-contain group-hover:brightness-110 transition"
         />
-        <span className="absolute top-2 right-2 rounded-md bg-black/75 border border-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-white/90 group-hover:bg-[#7F7FF0] group-hover:text-[#070042] transition">
-          🔍 Zvětšit
+        <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/75 border border-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-white/90 group-hover:bg-[#7F7FF0] group-hover:text-[#070042] transition">
+          <Maximize2 className="size-3" /> Zvětšit
         </span>
       </div>
       <div className="px-2.5 py-1.5 bg-black/75 flex items-center justify-between gap-2">
@@ -642,8 +643,8 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                   alt={session.listing.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition"
                 />
-                <span className="absolute bottom-0.5 right-0.5 rounded bg-black/80 px-1 py-0.2 text-[9px] font-bold text-white/95 group-hover:bg-[#7F7FF0] group-hover:text-[#070042] transition">
-                  🔍
+                <span className="absolute bottom-1 right-1 inline-flex items-center justify-center rounded-md bg-black/75 backdrop-blur-sm border border-white/15 p-1 text-white/95 group-hover:bg-[#7F7FF0] group-hover:text-[#070042] transition">
+                  <Maximize2 className="size-3.5" />
                 </span>
               </div>
 
@@ -692,7 +693,7 @@ export function ChatView({ session, onFinish, onBack }: Props) {
                     className="flex items-start gap-3 hover:bg-white/[0.03] px-2 py-1 rounded-lg min-w-0"
                   >
                     <div className="size-8 rounded-full bg-[#5865F2]/25 border border-white/10 flex items-center justify-center text-sm shrink-0 mt-0.5">
-                      {isUser ? "🧑" : headerAvatar}
+                      {isUser ? <User className="size-4 text-emerald-300" /> : headerAvatar}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
