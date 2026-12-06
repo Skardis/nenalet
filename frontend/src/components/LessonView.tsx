@@ -4,6 +4,7 @@ import {
   Sparkles,
   CheckCircle2,
   XCircle,
+  Circle,
   ArrowRight,
   ArrowLeft,
   ExternalLink,
@@ -215,6 +216,21 @@ function shuffleOptions(options: string[]): ShuffledOption[] {
   return arr
 }
 
+function shuffleIndices(length: number, avoidFirst?: number | null): number[] {
+  const arr = Array.from({ length }, (_, i) => i)
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  if (avoidFirst !== null && avoidFirst !== undefined && arr.length > 1 && arr[0] === avoidFirst) {
+    const swapIdx = arr.length - 1
+    ;[arr[0], arr[swapIdx]] = [arr[swapIdx], arr[0]]
+  }
+  return arr
+}
+
+const QUIZ_STREAK_TARGET = 2
+
 function LessonHeaderIcon({ icon }: { icon: string }) {
   switch (icon) {
     case "brain":
@@ -236,7 +252,17 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
   const [correctCount, setCorrectCount] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [finishedResult, setFinishedResult] = useState<LessonResult | null>(null)
+  const [finalLessonScore, setFinalLessonScore] = useState(100)
   const [error, setError] = useState("")
+
+  // Adaptive quiz state (2 consecutive correct answers from randomized 10-question pool)
+  const [phase, setPhase] = useState<"slides" | "quiz">("slides")
+  const [quizQueue, setQuizQueue] = useState<number[]>([])
+  const [currentQuizIdx, setCurrentQuizIdx] = useState<number | null>(null)
+  const [quizStreak, setQuizStreak] = useState(0)
+  const [quizAttempts, setQuizAttempts] = useState(0)
+  const [quizCorrect, setQuizCorrect] = useState(0)
+  const [quizRoundKey, setQuizRoundKey] = useState(0)
 
   // Flying Aiček position + typewriter synced state
   const railRef = useRef<HTMLDivElement>(null)
@@ -245,16 +271,34 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
   const [isFlying, setIsFlying] = useState(false)
   const [typedLen, setTypedLen] = useState(0)
 
-  const slides = lesson.slides
-  const slide = slides[index]
+  const quizPool = lesson.quiz_pool ?? []
+  const hasAdaptiveQuiz = quizPool.length > 0
+  const walkthroughSlides = useMemo(
+    () => (hasAdaptiveQuiz ? lesson.slides.filter((s) => s.kind !== "quiz") : lesson.slides),
+    [hasAdaptiveQuiz, lesson.slides]
+  )
+
+  const activeSlide =
+    phase === "quiz" && hasAdaptiveQuiz && currentQuizIdx !== null
+      ? quizPool[currentQuizIdx]
+      : walkthroughSlides[index]
+  const slide = activeSlide ?? walkthroughSlides[0] ?? quizPool[0]
   const isQuestion = slide.kind === "quiz" || slide.kind === "practice"
-  const totalQuizzes = slides.filter((s) => s.kind === "quiz" || s.kind === "practice").length
-  const progress = Math.round(((index + (checked || !isQuestion ? 1 : 0)) / slides.length) * 100)
+
+  const totalLinearQuizzes = walkthroughSlides.filter(
+    (s) => s.kind === "quiz" || s.kind === "practice"
+  ).length
+  const totalSteps = walkthroughSlides.length + (hasAdaptiveQuiz ? QUIZ_STREAK_TARGET : 0)
+  const completedSteps =
+    phase === "slides"
+      ? index + (checked || !isQuestion ? 1 : 0)
+      : walkthroughSlides.length + quizStreak
+  const progress = Math.min(100, Math.round((completedSteps / Math.max(1, totalSteps)) * 100))
 
   const shuffledOptions = useMemo(
     () => shuffleOptions(slide.options || []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slide.id]
+    [slide.id, quizRoundKey]
   )
 
   const interactiveExample = slide.kind === "info" ? INTERACTIVE_EXAMPLES[slide.id] : undefined
@@ -319,9 +363,39 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
     slide.correct_index !== null &&
     selectedOrigIndex === slide.correct_index
 
+  function drawFromPool(queue: number[], lastIdx: number | null) {
+    const source =
+      queue.length > 0 ? queue : shuffleIndices(quizPool.length, lastIdx)
+    const [nextIdx, ...rest] = source
+    setCurrentQuizIdx(nextIdx)
+    setQuizQueue(rest)
+    setQuizRoundKey((k) => k + 1)
+    setSelectedOrigIndex(null)
+    setChecked(false)
+  }
+
+  function startAdaptiveQuiz() {
+    setPhase("quiz")
+    setQuizStreak(0)
+    setQuizAttempts(0)
+    setQuizCorrect(0)
+    const initial = shuffleIndices(quizPool.length)
+    drawFromPool(initial, null)
+  }
+
   function handleCheckQuiz() {
     if (selectedOrigIndex === null || checked) return
     setChecked(true)
+    if (phase === "quiz" && hasAdaptiveQuiz) {
+      setQuizAttempts((a) => a + 1)
+      if (isCorrect) {
+        setQuizCorrect((c) => c + 1)
+        setQuizStreak((s) => s + 1)
+      } else {
+        setQuizStreak(0)
+      }
+      return
+    }
     if (isCorrect) {
       setCorrectCount((c) => c + 1)
     }
@@ -333,22 +407,22 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
     setSelectedOrigIndex(null)
     setChecked(false)
     setCorrectCount(0)
+    setPhase("slides")
+    setQuizQueue([])
+    setCurrentQuizIdx(null)
+    setQuizStreak(0)
+    setQuizAttempts(0)
+    setQuizCorrect(0)
+    setQuizRoundKey(0)
     setFinishedResult(null)
+    setFinalLessonScore(100)
     setError("")
   }
 
-  async function handleNext() {
-    if (index + 1 < slides.length) {
-      setIndex((i) => i + 1)
-      setHotspotIdx(0)
-      setSelectedOrigIndex(null)
-      setChecked(false)
-      return
-    }
-
+  async function finishLessonWithScore(score: number) {
     setSubmitting(true)
     setError("")
-    const score = totalQuizzes > 0 ? Math.round((correctCount / totalQuizzes) * 100) : 100
+    setFinalLessonScore(score)
     try {
       const res = await api.completeLesson(lesson.id, userId, score)
       setFinishedResult(res)
@@ -359,7 +433,39 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
     }
   }
 
-  const finalScore = totalQuizzes > 0 ? Math.round((correctCount / totalQuizzes) * 100) : 100
+  async function handleNext() {
+    if (phase === "slides") {
+      if (index + 1 < walkthroughSlides.length) {
+        setIndex((i) => i + 1)
+        setHotspotIdx(0)
+        setSelectedOrigIndex(null)
+        setChecked(false)
+        return
+      }
+      if (hasAdaptiveQuiz) {
+        startAdaptiveQuiz()
+        return
+      }
+      const linearScore =
+        totalLinearQuizzes > 0 ? Math.round((correctCount / totalLinearQuizzes) * 100) : 100
+      await finishLessonWithScore(linearScore)
+      return
+    }
+
+    // Adaptive quiz phase: advance until QUIZ_STREAK_TARGET (2) consecutive correct answers
+    if (quizStreak >= QUIZ_STREAK_TARGET) {
+      const adaptiveScore =
+        quizAttempts <= QUIZ_STREAK_TARGET
+          ? 100
+          : Math.max(60, Math.round((quizCorrect / Math.max(1, quizAttempts)) * 100))
+      await finishLessonWithScore(adaptiveScore)
+      return
+    }
+
+    drawFromPool(quizQueue, currentQuizIdx)
+  }
+
+  const finalScore = finishedResult ? finalLessonScore : 100
 
   if (finishedResult) {
     const perfect = finalScore >= 100
@@ -464,16 +570,39 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
             <div className="size-11 sm:size-12 rounded-2xl bg-[#19126a] border border-[#7F7FF0]/45 flex items-center justify-center shrink-0">
               <LessonHeaderIcon icon={lesson.icon} />
             </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#FFD621] break-words">
-                {slide.kind === "info"
-                  ? "Interaktivní rozbor"
-                  : slide.kind === "practice"
-                  ? "Praktický trénink"
-                  : "Rychlý kvíz"}{" "}
-                · {index + 1}/{slides.length}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#FFD621] break-words">
+                  {phase === "quiz"
+                    ? `Ověřovací kvíz · Otázka #${quizAttempts + (checked ? 0 : 1)}`
+                    : slide.kind === "info"
+                    ? `Interaktivní rozbor · ${index + 1}/${walkthroughSlides.length}`
+                    : slide.kind === "practice"
+                    ? `Praktický trénink · ${index + 1}/${walkthroughSlides.length}`
+                    : `Rychlý kvíz · ${index + 1}/${walkthroughSlides.length}`}
+                </div>
+                {phase === "quiz" && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-[#7F7FF0]/45 bg-[#070042]/80 px-2.5 py-0.5 text-[11px] font-bold text-[#EDEDFE]">
+                    <span>Série:</span>
+                    {[0, 1].map((slot) =>
+                      slot < quizStreak ? (
+                        <CheckCircle2 key={slot} className="size-3.5 text-emerald-400 shrink-0" />
+                      ) : (
+                        <Circle key={slot} className="size-3.5 text-[#7F7FF0]/60 shrink-0" />
+                      )
+                    )}
+                    <span className={quizStreak >= QUIZ_STREAK_TARGET ? "text-emerald-300" : "text-[#FFD621]"}>
+                      {quizStreak}/{QUIZ_STREAK_TARGET}
+                    </span>
+                  </div>
+                )}
               </div>
               <h2 className="text-lg sm:text-xl font-extrabold text-[#EDEDFE] break-words">{slide.title}</h2>
+              {phase === "quiz" && (
+                <p className="text-[11px] text-[#b8b8ea] mt-0.5">
+                  Odpověz 2x správně po sobě z náhodné sady otázek a máš kurz splněný.
+                </p>
+              )}
             </div>
           </div>
 
@@ -615,7 +744,11 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                         onClick={handleNext}
                         className="bg-[#FFD621] hover:bg-[#ffe14d] text-[#070042] font-extrabold border-b-2 border-[#b89400]"
                       >
-                        {index + 1 < slides.length ? "Další krok" : "Dokončit kurz"}{" "}
+                        {index + 1 < walkthroughSlides.length
+                          ? "Další krok"
+                          : hasAdaptiveQuiz
+                          ? "Spustit ověřovací kvíz"
+                          : "Dokončit kurz"}{" "}
                         <ArrowRight className="size-3.5" />
                       </Button>
                     )}
@@ -717,7 +850,13 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                 compact
                 typewriter
                 speech={
-                  isCorrect
+                  phase === "quiz" && hasAdaptiveQuiz
+                    ? isCorrect
+                      ? quizStreak >= QUIZ_STREAK_TARGET
+                        ? `Skvělá práce, 2 správně po sobě! ${slide.explanation || ""}`
+                        : `Správně! Ještě 1 správná v řadě a máš hotovo. ${slide.explanation || ""}`
+                      : `Špatně, série se vynulovala - dostaneš další otázku navíc! ${slide.explanation || ""}`
+                    : isCorrect
                     ? `Správně! ${slide.explanation || ""}`
                     : `Špatně - tohle by byla chyba! ${slide.explanation || ""}`
                 }
@@ -752,9 +891,17 @@ export function LessonView({ lesson, userId, onCompleted, onClose }: Props) {
                 >
                   {submitting
                     ? "Ukládám..."
-                    : index + 1 < slides.length
-                    ? "Pokračovat"
-                    : "Dokončit kurz"}
+                    : phase === "slides"
+                    ? index + 1 < walkthroughSlides.length
+                      ? "Pokračovat"
+                      : hasAdaptiveQuiz
+                      ? "Spustit ověřovací kvíz"
+                      : "Dokončit kurz"
+                    : quizStreak >= QUIZ_STREAK_TARGET
+                    ? "Dokončit kurz"
+                    : isCorrect
+                    ? "Další otázka (ještě 1 správně)"
+                    : "Zkusit další otázku"}
                   <ArrowRight className="size-4" />
                 </Button>
               )}

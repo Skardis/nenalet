@@ -23,9 +23,14 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PlayerAvatar } from "@/components/PlayerAvatar"
 import {
+  FALLBACK_TEACHER_SCENARIOS,
+  ScenarioFilterCard,
+} from "@/components/ScenarioFilterCard"
+import {
   api,
   type ClassInfo,
   type RoomInfo,
+  type TeacherScenarioOption,
   type TeacherStudentRow,
   type TeacherStudentRunAnalysis,
 } from "@/lib/api"
@@ -38,6 +43,9 @@ interface Props {
 export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
   const [rooms, setRooms] = useState<RoomInfo[]>([])
   const [classes, setClasses] = useState<ClassInfo[]>([])
+  const [availableScenarios, setAvailableScenarios] = useState<TeacherScenarioOption[]>(
+    FALLBACK_TEACHER_SCENARIOS
+  )
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null)
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null)
   const [roomStudents, setRoomStudents] = useState<TeacherStudentRow[]>([])
@@ -78,6 +86,9 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
     const res = await api.teacherOverview(token)
     setRooms(res.rooms)
     setClasses(res.classes)
+    if (res.scenarios && res.scenarios.length > 0) {
+      setAvailableScenarios(res.scenarios)
+    }
     if (!selectedRoomId && res.rooms.length > 0) setSelectedRoomId(res.rooms[0].id)
     if (!selectedClassId && res.classes.length > 0) setSelectedClassId(res.classes[0].id)
   }, [token, selectedRoomId, selectedClassId])
@@ -140,6 +151,22 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
     setStatusMsg("Whitelist uložen!")
     setTimeout(() => setStatusMsg(""), 2500)
     await loadOverview()
+  }
+
+  async function handleSaveRoomScenarios(nextJson: string) {
+    if (!activeRoom) return
+    const updated = await api.updateRoom(token, activeRoom.id, {
+      enabled_scenarios_json: nextJson,
+    })
+    setRooms((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+  }
+
+  async function handleSaveClassScenarios(nextJson: string) {
+    if (!activeClass) return
+    const updated = await api.updateClass(token, activeClass.id, {
+      enabled_scenarios_json: nextJson,
+    })
+    setClasses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
   }
 
   async function handleRemoveStudent(studentId: string) {
@@ -206,7 +233,8 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
           )}
 
           {activeRoom && (
-            <Card className="border-rose-500/35">
+            <div className="space-y-4 min-w-0 max-w-full overflow-x-clip">
+              <Card className="border-rose-500/35">
               <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <CardTitle className="text-lg">{activeRoom.name}</CardTitle>
@@ -301,7 +329,16 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
                   </div>
                 )}
               </CardContent>
-            </Card>
+              </Card>
+
+              <ScenarioFilterCard
+                targetKey={`room:${activeRoom.id}`}
+                targetLabel="místnost"
+                enabledScenariosJson={activeRoom.enabled_scenarios_json}
+                availableScenarios={availableScenarios}
+                onSave={handleSaveRoomScenarios}
+              />
+            </div>
           )}
         </TabsContent>
 
@@ -359,6 +396,7 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
           )}
 
           {activeClass && (
+            <div className="space-y-4 min-w-0 max-w-full overflow-x-clip">
             <div className="grid lg:grid-cols-3 gap-4">
               <Card className="lg:col-span-1">
                 <CardHeader>
@@ -470,6 +508,15 @@ export function TeacherDashboard({ token, isQuickTeacher = false }: Props) {
                   )}
                 </CardContent>
               </Card>
+            </div>
+
+            <ScenarioFilterCard
+              targetKey={`class:${activeClass.id}`}
+              targetLabel="třídu"
+              enabledScenariosJson={activeClass.enabled_scenarios_json}
+              availableScenarios={availableScenarios}
+              onSave={handleSaveClassScenarios}
+            />
             </div>
           )}
         </TabsContent>

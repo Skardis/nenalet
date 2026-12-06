@@ -74,6 +74,7 @@ export interface RoomInfo {
   name: string
   teacher_id: string
   active: number
+  enabled_scenarios_json?: string
   created_at: string
 }
 
@@ -83,7 +84,19 @@ export interface ClassInfo {
   name: string
   teacher_id: string
   whitelist_text: string
+  enabled_scenarios_json?: string
   created_at: string
+}
+
+export interface TeacherScenarioOption {
+  id: string
+  unit_id: string
+  sort_order: number
+  title: string
+  subtitle: string
+  platform: string
+  platform_display: string
+  difficulty: string
 }
 
 export interface TeacherStudentRow {
@@ -179,6 +192,7 @@ export interface Lesson {
   icon: string
   xp_reward: number
   slides: LessonSlide[]
+  quiz_pool?: LessonSlide[]
 }
 
 export type ParodyPlatform =
@@ -631,10 +645,25 @@ export const api = {
 
   // Teacher API
   teacherOverview: (token: string) =>
-    request<{ rooms: RoomInfo[]; classes: ClassInfo[] }>("/teacher/overview", undefined, token),
+    request<{ rooms: RoomInfo[]; classes: ClassInfo[]; scenarios?: TeacherScenarioOption[] }>(
+      "/teacher/overview",
+      undefined,
+      token
+    ),
 
   createRoom: (token: string, name: string) =>
     request<RoomInfo>("/teacher/rooms", { method: "POST", body: JSON.stringify({ name }) }, token),
+
+  updateRoom: (
+    token: string,
+    roomId: string,
+    payload: { name?: string; enabled_scenarios_json?: string }
+  ) =>
+    request<RoomInfo>(
+      `/teacher/rooms/${roomId}`,
+      { method: "PATCH", body: JSON.stringify(payload) },
+      token
+    ),
 
   getRoomDetail: (token: string, roomId: string) =>
     request<{ room: RoomInfo; students: TeacherStudentRow[] }>(
@@ -657,7 +686,11 @@ export const api = {
       token
     ),
 
-  updateClass: (token: string, classId: string, payload: { name?: string; whitelist_text?: string }) =>
+  updateClass: (
+    token: string,
+    classId: string,
+    payload: { name?: string; whitelist_text?: string; enabled_scenarios_json?: string }
+  ) =>
     request<ClassInfo>(
       `/teacher/classes/${classId}`,
       { method: "PATCH", body: JSON.stringify(payload) },
