@@ -265,6 +265,10 @@ export default function App() {
         onClose={() => setProfileModalOpen(false)}
         onUpdated={(updated) => {
           setUser(updated)
+          if (updated.email && isGuest) {
+            setIsGuest(false)
+            localStorage.removeItem(GUEST_FLAG_KEY)
+          }
           if (updated.role !== "teacher") {
             refreshData(updated.id, token)
           }
@@ -386,34 +390,36 @@ export default function App() {
 
             {inGroup ? (
               <Tabs defaultValue="path">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <TabsList className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex bg-[#100956] border border-[#7F7FF0]/35">
-                    <TabsTrigger value="path" className="gap-1.5">
-                      <Compass className="size-4" />
-                      <span>Cesta</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="leaderboard" className="gap-1.5">
-                      <Trophy className="size-4 text-[#FFD621]" />
-                      <span>TOP 3 Žebříček</span>
-                    </TabsTrigger>
-                  </TabsList>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleShareScore}
-                    className="border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] hover:bg-[#19126a]"
-                  >
-                    {sharedCopied ? (
-                      <>
-                        <Check className="size-3.5 text-[#FFD621]" /> Skóre zkopírováno!
-                      </>
-                    ) : (
-                      <>
-                        <Share2 className="size-3.5 text-[#FFD621]" /> Sdílet skóre
-                      </>
-                    )}
-                  </Button>
+                <div className="lg:pl-[264px] mb-3">
+                  <div className="max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                    <TabsList className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex bg-[#100956] border border-[#7F7FF0]/35">
+                      <TabsTrigger value="path" className="gap-1.5">
+                        <Compass className="size-4" />
+                        <span>Cesta</span>
+                      </TabsTrigger>
+                      <TabsTrigger value="leaderboard" className="gap-1.5">
+                        <Trophy className="size-4 text-[#FFD621]" />
+                        <span>TOP 3 Žebříček</span>
+                      </TabsTrigger>
+                    </TabsList>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleShareScore}
+                      className="border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] hover:bg-[#19126a]"
+                    >
+                      {sharedCopied ? (
+                        <>
+                          <Check className="size-3.5 text-[#FFD621]" /> Skóre zkopírováno!
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="size-3.5 text-[#FFD621]" /> Sdílet skóre
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
 
                 <TabsContent value="path">
@@ -493,28 +499,30 @@ export default function App() {
               </Tabs>
             ) : (
               <div className="space-y-4">
-                <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
-                  <div className="inline-flex items-center gap-2 rounded-xl bg-[#100956] border border-[#7F7FF0]/35 px-3 py-1.5 text-xs font-bold text-[#EDEDFE]">
-                    <Compass className="size-4 text-[#FFD621]" />
-                    <span>Sólo mise</span>
+                <div className="lg:pl-[264px]">
+                  <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+                    <div className="inline-flex items-center gap-2 rounded-xl bg-[#100956] border border-[#7F7FF0]/35 px-3 py-1.5 text-xs font-bold text-[#EDEDFE]">
+                      <Compass className="size-4 text-[#FFD621]" />
+                      <span>Sólo mise</span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleShareScore}
+                      className="border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] hover:bg-[#19126a]"
+                    >
+                      {sharedCopied ? (
+                        <>
+                          <Check className="size-3.5 text-[#FFD621]" /> Skóre zkopírováno!
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="size-3.5 text-[#FFD621]" /> Sdílet skóre
+                        </>
+                      )}
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleShareScore}
-                    className="border-[#7F7FF0]/45 bg-[#100956] text-[#EDEDFE] hover:bg-[#19126a]"
-                  >
-                    {sharedCopied ? (
-                      <>
-                        <Check className="size-3.5 text-[#FFD621]" /> Skóre zkopírováno!
-                      </>
-                    ) : (
-                      <>
-                        <Share2 className="size-3.5 text-[#FFD621]" /> Sdílet skóre
-                      </>
-                    )}
-                  </Button>
                 </div>
 
                 <LearningPath

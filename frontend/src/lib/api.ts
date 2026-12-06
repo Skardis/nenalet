@@ -548,6 +548,26 @@ export const api = {
           token
         ),
 
+  upgradeGuest: (
+    token: string | null,
+    payload: {
+      username?: string
+      avatar?: string
+      email: string
+      password: string
+    }
+  ) =>
+    USE_STATIC
+      ? staticEngine.upgradeGuest()
+      : request<{ user: UserProfile }>(
+          "/auth/upgrade-guest",
+          {
+            method: "POST",
+            body: JSON.stringify(payload),
+          },
+          token
+        ),
+
   getUser: (id: string) =>
     USE_STATIC
       ? staticEngine.getUser(id)
