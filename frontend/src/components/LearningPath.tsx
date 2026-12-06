@@ -3,7 +3,6 @@ import {
   Brain,
   Check,
   Lock,
-  Palette,
   Play,
   ScanSearch,
   ShieldAlert,
@@ -212,19 +211,15 @@ export function LearningPath({
               type="button"
               onClick={onOpenWardrobe}
               title="Otevřít šatník Aička"
-              className="w-full py-2 rounded-xl bg-[#070042]/70 border border-[#7F7FF0]/25 hover:border-[#FFD621]/60 transition cursor-pointer group"
+              className="w-full py-2.5 px-2 rounded-xl bg-[#070042]/70 border border-[#7F7FF0]/25 hover:border-[#FFD621]/60 transition cursor-pointer group space-y-1"
             >
-              <AicekSvg mood="happy" className="size-24 mx-auto group-hover:scale-105 transition-transform" />
+              <div className="size-24 mx-auto group-hover:scale-105 transition-transform">
+                <AicekSvg mood="happy" className="w-full h-full" />
+              </div>
+              <div className="text-[11px] font-semibold text-[#b8b8ea] group-hover:text-[#FFD621] transition">
+                Klikni pro změnu skinu
+              </div>
             </button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={onOpenWardrobe}
-              className="w-full rounded-xl bg-[#191170] hover:bg-[#23188f] text-[#FFD621] border border-[#FFD621]/40 font-bold text-xs gap-1.5 cursor-pointer"
-            >
-              <Palette className="size-3.5" />
-              Skiny Aička ({unlockedSkinsCount}/{totalSkinsCount})
-            </Button>
           </div>
         </aside>
 

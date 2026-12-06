@@ -203,9 +203,14 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#070042]/65 border border-[#7F7FF0]/35 p-2.5 flex items-center gap-2.5">
-            <AicekSvg mood={foundClues.length === 3 ? "cheer" : "hint"} animateFloat={false} className="size-10 shrink-0" />
-            <div className="text-xs text-[#EDEDFE]/90">
+          <div className="rounded-xl bg-[#070042]/65 border border-[#7F7FF0]/35 p-3 flex items-center gap-3">
+            <div className="size-12 shrink-0">
+              <AicekSvg mood={foundClues.length === 3 ? "cheer" : "hint"} animateFloat={false} className="w-full h-full" />
+            </div>
+            <div className="min-w-0 text-xs text-[#EDEDFE]/90 leading-relaxed">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#FFD621] mb-0.5">
+                Aiček
+              </div>
               {foundClues.length === 0
                 ? "Zkus kliknout na zvýrazněné části zprávy!"
                 : foundClues.length < 3
@@ -311,7 +316,7 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
           )}
           {demoVerdict === "safe" && (
             <div className="rounded-xl bg-rose-500/20 border border-rose-400/50 p-3 text-xs text-rose-100">
-              Au! Tohle byl podvodný trik — za špatný verdikt dostaneš 0 XP a Aiček ti v Rentgenu ukáže, kde byla past.
+              Au! Tohle byl podvodný trik — za špatný verdikt dostaneš 0 XP a Aiček ti v rozboru ukáže, kde byla past.
             </div>
           )}
         </div>
@@ -349,8 +354,16 @@ function InteractiveHowToPlay({ onStartNow }: { onStartNow: () => void }) {
   )
 }
 
+const PLAYER_HEADLINE = "Prokoukni podvod dřív,\nnež klikneš."
+const TEACHER_HEADLINE = "Výuka pro celou třídu\nna jedno kliknutí."
+
 export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated }: Props) {
   const [roleSwitchTeacher, setRoleSwitchTeacher] = useState(false)
+  const [displayedHeadline, setDisplayedHeadline] = useState(PLAYER_HEADLINE)
+  const [isMorphingHeadline, setIsMorphingHeadline] = useState(false)
+  const headlineMountRef = useRef(false)
+  const displayedHeadlineRef = useRef(PLAYER_HEADLINE)
+  displayedHeadlineRef.current = displayedHeadline
   const [overlay, setOverlay] = useState<"none" | "about" | "rules" | "play" | "teacher">("none")
   const [zoomModal, setZoomModal] = useState<"play" | "teacher" | null>(null)
   const [zoomClosing, setZoomClosing] = useState(false)
@@ -556,7 +569,58 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
     }
   }
 
+  useEffect(() => {
+    if (!headlineMountRef.current) {
+      headlineMountRef.current = true
+      return
+    }
+    const target = roleSwitchTeacher ? TEACHER_HEADLINE : PLAYER_HEADLINE
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplayedHeadline(target)
+      setIsMorphingHeadline(false)
+      return
+    }
+
+    let timer: number | undefined
+    let current = displayedHeadlineRef.current
+    let phase: "erase" | "type" = "erase"
+    let typeIndex = 0
+    setIsMorphingHeadline(true)
+
+    const tick = () => {
+      if (phase === "erase") {
+        if (current.length > 0) {
+          current = current.slice(0, Math.max(0, current.length - 2))
+          setDisplayedHeadline(current)
+          timer = window.setTimeout(tick, 10)
+        } else {
+          phase = "type"
+          typeIndex = 0
+          timer = window.setTimeout(tick, 30)
+        }
+      } else {
+        typeIndex += 1
+        current = target.slice(0, typeIndex)
+        setDisplayedHeadline(current)
+        if (typeIndex < target.length) {
+          timer = window.setTimeout(tick, 16)
+        } else {
+          setIsMorphingHeadline(false)
+        }
+      }
+    }
+
+    timer = window.setTimeout(tick, 10)
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+  }, [roleSwitchTeacher])
+
   const isCameraZoomed = overlay === "play" || overlay === "teacher"
+  const headlineParts = displayedHeadline.split("\n")
+  const firstHeadlineLine = headlineParts[0] ?? ""
+  const hasSecondHeadlineLine = headlineParts.length > 1
+  const secondHeadlineLine = headlineParts[1] ?? ""
 
   return (
     <div
@@ -638,7 +702,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         <div className="center-modal" onClick={(e) => e.stopPropagation()}>
           <div className="flex justify-between items-center pb-3 mb-3.5 border-b border-[#7F7FF0]/30">
             <h2 className="text-lg sm:text-xl font-bold text-[#EDEDFE] m-0 flex items-center gap-2">
-              <HelpCircle className="size-5 text-[#FFD621]" /> Jak hrát NeNaleť!
+              <HelpCircle className="size-5 text-[#FFD621]" /> Ukázková mise NeNaleť!
             </h2>
             <button
               type="button"
@@ -721,7 +785,7 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
                 className="flex items-center gap-2.5 text-left cursor-pointer group min-w-0"
               >
                 <div className="relative shrink-0">
-                  <PlayerAvatar avatar={avatar} className="size-10 transition-transform group-hover:scale-105 group-hover:ring-2 group-hover:ring-[#FFD621] rounded-xl" />
+                  <PlayerAvatar avatar={avatar} className="size-11 transition-transform group-hover:scale-105 drop-shadow-sm" />
                   <span className="absolute -bottom-1 -right-1 size-4 rounded-full bg-[#FFD621] text-[#070042] flex items-center justify-center shadow">
                     <Pencil className="size-2.5" />
                   </span>
@@ -1082,8 +1146,8 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
         </div>
       )}
 
-      {/* Minimal Studio-Grade Landing Stage */}
-      <div className="min-h-screen relative overflow-hidden flex flex-col bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.28),_#070042_62%)]">
+      {/* Minimal Studio-Grade Single-Screen Landing Stage */}
+      <div className="min-h-[100dvh] lg:h-[100dvh] relative overflow-hidden flex flex-col bg-[radial-gradient(ellipse_at_top,_rgba(127,127,240,0.28),_#070042_62%)]">
         {/* Ambient atmosphere glow */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <div className="absolute -top-32 left-1/3 w-[680px] h-[360px] rounded-full bg-[#7F7FF0]/20 blur-[100px]" />
@@ -1097,61 +1161,64 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
           />
         </div>
 
-        {/* Step 1 Reveal: Clean Top-Right "O nás" Only */}
-        <header className="reveal-step-1 relative z-20 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-5 flex items-center justify-end">
+        {/* Step 1 Reveal: Floating Top-Right "O nás" Only */}
+        <div className="reveal-step-1 absolute top-3 right-3 sm:top-4 sm:right-5 z-20">
           <button type="button" onClick={() => setOverlay("about")} className="top-corner-btn">
             <Users className="size-3.5 sm:size-4 text-[#FFD621]" /> O nás
           </button>
-        </header>
+        </div>
 
         {/* Main 2-Column Asymmetric Hero Stage */}
-        <main className="hero-stage-center relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-8 pb-6 flex flex-col justify-center">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <main className="hero-stage-center relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-11 sm:pt-6 pb-3 sm:pb-4 flex flex-col justify-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-10 items-center">
             {/* LEFT COLUMN: Zero-Jump Clean Typography + CTA */}
-            <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-6">
+            <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-2.5 sm:space-y-5">
               {/* Step 2 Reveal: Unique Animated Typewriter Logo */}
               <div className="reveal-step-2">
-                <NenaletTypewriterLogo className="text-4xl sm:text-6xl font-bold" />
+                <NenaletTypewriterLogo className="text-3xl sm:text-5xl lg:text-6xl font-bold" />
               </div>
 
-              {/* Step 3 Reveal: Fixed-height 2-line Headline (zero vertical jump on mode switch!) */}
+              {/* Step 3 Reveal: Fixed-height 2-line Headline with smooth erase-and-type transition */}
               <div className="reveal-step-3">
-                <h1 className="text-2xl sm:text-4xl lg:text-[44px] font-black tracking-tight text-white leading-[1.15] min-h-[2.35em]">
-                  {roleSwitchTeacher ? (
-                    <>
-                      Výuka pro celou třídu
-                      <br />
-                      <span className="text-[#FFD621]">na jedno kliknutí.</span>
-                    </>
-                  ) : (
-                    <>
-                      Prokoukni podvod dřív,
-                      <br />
-                      <span className="text-[#FFD621]">než klikneš.</span>
-                    </>
-                  )}
+                <h1 className="text-[22px] sm:text-4xl lg:text-[42px] font-black tracking-tight text-white leading-[1.14] min-h-[2.32em]">
+                  <span>
+                    {firstHeadlineLine}
+                    {isMorphingHeadline && !hasSecondHeadlineLine && (
+                      <span className="inline-block w-[0.09em] h-[0.88em] bg-[#FFD621] ml-0.5 align-middle animate-pulse" />
+                    )}
+                  </span>
+                  <br />
+                  <span className="text-[#FFD621]">
+                    {secondHeadlineLine}
+                    {isMorphingHeadline && hasSecondHeadlineLine && (
+                      <span className="inline-block w-[0.09em] h-[0.88em] bg-[#FFD621] ml-0.5 align-middle animate-pulse" />
+                    )}
+                  </span>
                 </h1>
               </div>
 
-              {/* Step 4 Reveal: Fixed-width Primary CTA + Vyzkoušet ukázku + Role Switch */}
-              <div className="reveal-step-4 w-full flex flex-col items-center lg:items-start gap-4">
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
+              {/* Step 4 Reveal: Fixed-width Primary CTA + Ukázka + Role Switch */}
+              <div className="reveal-step-4 w-full flex flex-col items-center lg:items-start gap-2.5 sm:gap-4">
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={openStart}
-                    className="min-w-[205px] inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-b from-[#FFD621] to-[#f0be00] hover:brightness-105 active:translate-y-0.5 text-[#070042] font-black text-sm sm:text-base px-6 py-3.5 border-b-4 border-[#9c7900] shadow-[0_12px_32px_rgba(255,214,33,0.32)] cursor-pointer transition"
+                    className="w-[186px] sm:w-[236px] inline-flex items-center justify-center gap-2 sm:gap-2.5 rounded-2xl bg-gradient-to-b from-[#FFD621] to-[#f0be00] hover:brightness-105 active:translate-y-0.5 text-[#070042] font-black text-xs sm:text-base px-3 sm:px-5 py-2.5 sm:py-3.5 border-b-4 border-[#9c7900] shadow-[0_12px_32px_rgba(255,214,33,0.32)] cursor-pointer transition whitespace-nowrap"
                   >
-                    <Play className="size-4 fill-[#070042] shrink-0" />
-                    <span>{roleSwitchTeacher ? "Vytvořit místnost" : "Začít hrát"}</span>
+                    <Play className="size-3.5 sm:size-4 fill-[#070042] shrink-0" />
+                    <span key={roleSwitchTeacher ? "teacher" : "play"} className="cta-label-swap">
+                      {roleSwitchTeacher ? "Vytvořit místnost" : "Začít hrát"}
+                    </span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setOverlay("rules")}
-                    className="inline-flex items-center gap-2 rounded-2xl border border-[#7F7FF0]/50 bg-[#100956]/85 hover:bg-[#1a1275] hover:border-[#7F7FF0] text-[#EDEDFE] font-bold text-sm px-5 py-3.5 cursor-pointer transition"
+                    className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl border border-[#7F7FF0]/50 bg-[#100956]/85 hover:bg-[#1a1275] hover:border-[#7F7FF0] text-[#EDEDFE] font-bold text-xs sm:text-sm px-3 sm:px-5 py-2.5 sm:py-3.5 cursor-pointer transition whitespace-nowrap"
                   >
-                    <HelpCircle className="size-4 text-[#FFD621]" />
-                    <span>Vyzkoušet ukázku</span>
+                    <HelpCircle className="size-3.5 sm:size-4 text-[#FFD621]" />
+                    <span className="sm:hidden">Ukázka</span>
+                    <span className="hidden sm:inline">Vyzkoušet ukázku</span>
                   </button>
                 </div>
 
@@ -1181,81 +1248,91 @@ export function LandingPage({ initialRoomCode, initialClassCode, onAuthenticated
             </div>
 
             {/* RIGHT COLUMN: Step 5 Reveal — Scattered Annotated Scam Snippets + Grounded Full-Body Aiček */}
-            <div className="reveal-step-5 lg:col-span-6 flex flex-col items-center space-y-5">
-              {/* Unboxed Scattered Collage of 3 Different Messages with Arrow Callouts */}
-              <div className="w-full max-w-lg flex flex-col gap-4 pt-3 px-1">
+            <div className="reveal-step-5 lg:col-span-6 flex flex-col items-center space-y-2 sm:space-y-3">
+              {/* Unboxed Scattered Collage with Direct Anchored Arrow Callouts */}
+              <div className="w-full max-w-lg flex flex-col gap-6 sm:gap-7 pt-1 pb-4 px-1">
                 {/* Snippet 1: WhatZapp (left, slight tilt left) */}
-                <div className="relative self-start w-[88%] sm:w-[82%] -rotate-[1.8deg] rounded-2xl border border-emerald-400/35 bg-[#0c1d18]/90 backdrop-blur-md p-3 shadow-xl">
-                  <div className="absolute -top-3.5 right-3 inline-flex items-center gap-1 rounded-full bg-[#FFD621] text-[#070042] px-2.5 py-0.5 text-[10px] font-black shadow-md">
-                    <span>Falešná autorita &amp; nátlak</span>
-                    <svg viewBox="0 0 12 8" className="w-2.5 h-2 text-[#FFD621] absolute -bottom-1.5 right-5" aria-hidden="true">
-                      <polygon points="0,0 12,0 6,8" fill="currentColor" />
-                    </svg>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300 mb-1">
-                    <PlatformLogo platform="whatzapp" className="size-4 rounded" />
+                <div className="relative z-10 self-start w-[88%] sm:w-[82%] -rotate-[1.8deg] rounded-2xl border border-emerald-400/35 bg-[#0c1d18]/90 backdrop-blur-md px-2.5 py-2 sm:p-2.5 shadow-xl">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300 mb-0.5">
+                    <PlatformLogo platform="whatzapp" className="size-3.5 sm:size-4 rounded" />
                     <span>WhatZapp · Cizí číslo</span>
                   </div>
-                  <p className="text-xs text-[#EDEDFE] leading-snug m-0">
-                    „Tady máma ❤️ Rozbil se mi mobil! Pošli hned{" "}
-                    <span className="px-1 rounded bg-[#FFD621]/25 text-[#FFD621] font-bold">SMS kód</span>, nebo nám odpojí internet!“
+                  <p className="text-[11px] sm:text-xs text-[#EDEDFE] leading-snug m-0">
+                    „Tady máma ❤️ Rozbil se mi mobil! Jinak odpojí internet — hned pošli{" "}
+                    <span className="relative inline-block whitespace-nowrap px-1 rounded bg-[#FFD621]/25 text-[#FFD621] font-bold">
+                      SMS kód
+                      <span className="pointer-events-none absolute top-full mt-1.5 right-0 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-20 inline-flex items-center rounded-full bg-[#FFD621] text-[#070042] px-2.5 py-0.5 text-[10px] font-black shadow-md whitespace-nowrap">
+                        <svg viewBox="0 0 12 8" className="w-2.5 h-2 text-[#FFD621] absolute -top-1.5 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2" aria-hidden="true">
+                          <polygon points="6,0 12,8 0,8" fill="currentColor" />
+                        </svg>
+                        <span>Falešná autorita &amp; nátlak</span>
+                      </span>
+                    </span>
+                    !“
                   </p>
                 </div>
 
                 {/* Snippet 2: FaceBazar (right, slight tilt right) */}
-                <div className="relative self-end w-[88%] sm:w-[82%] rotate-[1.8deg] rounded-2xl border border-sky-400/35 bg-[#0b1730]/90 backdrop-blur-md p-3 shadow-xl">
-                  <div className="absolute -top-3.5 left-3 inline-flex items-center gap-1 rounded-full bg-rose-400 text-[#070042] px-2.5 py-0.5 text-[10px] font-black shadow-md">
-                    <span>Záloha předem</span>
-                    <svg viewBox="0 0 12 8" className="w-2.5 h-2 text-rose-400 absolute -bottom-1.5 left-5" aria-hidden="true">
-                      <polygon points="0,0 12,0 6,8" fill="currentColor" />
-                    </svg>
+                <div className="relative z-10 self-end w-[88%] sm:w-[82%] rotate-[1.8deg] rounded-2xl border border-sky-400/35 bg-[#0b1730]/90 backdrop-blur-md px-2.5 py-2 sm:p-2.5 shadow-xl">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-sky-300 mb-0.5">
+                    <PlatformLogo platform="facebazar" className="size-3.5 sm:size-4 rounded" />
+                    <span>FaceBazar · Nově vytvořený účet</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-sky-300 mb-1">
-                    <PlatformLogo platform="facebazar" className="size-4 rounded" />
-                    <span>FaceBazar · Účet 2 dny</span>
-                  </div>
-                  <p className="text-xs text-[#EDEDFE] leading-snug m-0">
-                    „Osobně nestíhám, pošli{" "}
-                    <span className="px-1 rounded bg-rose-400/25 text-rose-200 font-bold">zálohu 500 Kč</span> předem na účet!“
+                  <p className="text-[11px] sm:text-xs text-[#EDEDFE] leading-snug m-0">
+                    „Osobně nestíhám, pošli na účet předem{" "}
+                    <span className="relative inline-block whitespace-nowrap px-1 rounded bg-rose-400/25 text-rose-200 font-bold">
+                      zálohu 500 Kč
+                      <span className="pointer-events-none absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-20 inline-flex items-center rounded-full bg-rose-400 text-[#070042] px-2.5 py-0.5 text-[10px] font-black shadow-md whitespace-nowrap">
+                        <svg viewBox="0 0 12 8" className="w-2.5 h-2 text-rose-400 absolute -top-1.5 left-1/2 -translate-x-1/2" aria-hidden="true">
+                          <polygon points="6,0 12,8 0,8" fill="currentColor" />
+                        </svg>
+                        <span>Záloha předem</span>
+                      </span>
+                    </span>
+                    !“
                   </p>
                 </div>
 
                 {/* Snippet 3: Vintex (left offset, slight tilt left) */}
-                <div className="relative self-start ml-3 sm:ml-6 w-[86%] sm:w-[80%] -rotate-[1deg] rounded-2xl border border-teal-400/35 bg-[#091c20]/90 backdrop-blur-md p-3 shadow-xl">
-                  <div className="absolute -top-3.5 right-4 inline-flex items-center gap-1 rounded-full bg-[#7F7FF0] text-[#070042] px-2.5 py-0.5 text-[10px] font-black shadow-md">
-                    <span>Phishing mimo appku</span>
-                    <svg viewBox="0 0 12 8" className="w-2.5 h-2 text-[#7F7FF0] absolute -bottom-1.5 right-6" aria-hidden="true">
-                      <polygon points="0,0 12,0 6,8" fill="currentColor" />
-                    </svg>
+                <div className="relative z-10 self-start ml-3 sm:ml-6 w-[86%] sm:w-[80%] -rotate-[1deg] rounded-2xl border border-teal-400/35 bg-[#091c20]/90 backdrop-blur-md px-2.5 py-2 sm:p-2.5 shadow-xl">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-teal-300 mb-0.5">
+                    <PlatformLogo platform="vintex" className="size-3.5 sm:size-4 rounded" />
+                    <span>Vintex · Podvodník předstírající kupce</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-teal-300 mb-1">
-                    <PlatformLogo platform="vintex" className="size-4 rounded" />
-                    <span>Vintex · Falešný kupující</span>
-                  </div>
-                  <p className="text-xs text-[#EDEDFE] leading-snug m-0">
-                    „Tlačítko Koupit hlásí chybu — pošli mi{" "}
-                    <span className="px-1 rounded bg-[#7F7FF0]/30 text-[#EDEDFE] font-bold">svůj e-mail</span>, přijde ti štítek!“
+                  <p className="text-[11px] sm:text-xs text-[#EDEDFE] leading-snug m-0">
+                    „Koupit hlásí chybu — na štítek mi pošli{" "}
+                    <span className="relative inline-block whitespace-nowrap px-1 rounded bg-[#7F7FF0]/30 text-[#EDEDFE] font-bold">
+                      svůj e-mail
+                      <span className="pointer-events-none absolute top-full mt-1.5 right-0 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-20 inline-flex items-center rounded-full bg-[#7F7FF0] text-[#070042] px-2.5 py-0.5 text-[10px] font-black shadow-md whitespace-nowrap">
+                        <svg viewBox="0 0 12 8" className="w-2.5 h-2 text-[#7F7FF0] absolute -top-1.5 right-5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2" aria-hidden="true">
+                          <polygon points="6,0 12,8 0,8" fill="currentColor" />
+                        </svg>
+                        <span>Phishing mimo appku</span>
+                      </span>
+                    </span>
+                    !“
                   </p>
                 </div>
               </div>
 
               {/* Grounded Full-Body Aiček right below the collage */}
-              <div className="w-52 sm:w-60 mx-auto">
+              <div className="w-28 sm:w-44 xl:w-52 mx-auto">
                 <BuiltinFullBodyScene
                   presetId={roleSwitchTeacher ? "detective" : "shield"}
                   skinOverride="default"
                 />
               </div>
 
-              {/* Balanced Single-Row Platform Dock on Desktop (3x2 on mobile) */}
-              <div className="reveal-step-6 grid grid-cols-3 sm:grid-cols-6 gap-1.5 w-full max-w-lg pb-2">
+              {/* Clean Icon-Only Platform Dock (no truncated labels) */}
+              <div className="reveal-step-6 flex items-center justify-center gap-2 sm:gap-2.5 pb-1">
                 {LANDING_PLATFORMS.map((plat) => (
                   <div
                     key={plat.id}
-                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#7F7FF0]/25 bg-[#100956]/75 px-2 py-1.5 text-[11px] font-semibold text-[#c2c2f0]"
+                    title={plat.name}
+                    aria-label={plat.name}
+                    className="size-8 sm:size-10 rounded-xl border border-[#7F7FF0]/30 bg-[#100956]/80 hover:border-[#FFD621]/60 hover:scale-105 transition flex items-center justify-center"
                   >
-                    <PlatformLogo platform={plat.id} className="size-3.5 rounded shrink-0" />
-                    <span className="truncate">{plat.name}</span>
+                    <PlatformLogo platform={plat.id} className="size-5 sm:size-6 rounded-md" />
                   </div>
                 ))}
               </div>

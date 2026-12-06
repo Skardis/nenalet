@@ -213,7 +213,7 @@ export function UserProfileModal({
               >
                 <PlayerAvatar
                   avatar={avatar}
-                  className="size-14 transition-transform group-hover:scale-105 group-hover:ring-2 group-hover:ring-[#FFD621] rounded-2xl"
+                  className="size-14 transition-transform group-hover:scale-105 drop-shadow-sm"
                 />
                 <span className="absolute -bottom-1 -right-1 size-6 rounded-full bg-[#FFD621] text-[#070042] border-2 border-[#100956] flex items-center justify-center shadow">
                   <Pencil className="size-3" />
